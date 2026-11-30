@@ -26,17 +26,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         guard !FirebaseRuntime.isLocalOnly else {
-            FirebaseManager.shared.configureOnAppLaunch()
+            configureServices()
             return true
         }
         FirebaseApp.configure()
-        FirebaseManager.shared.configureOnAppLaunch()
+        configureServices()
 #if canImport(FirebaseMessaging) && canImport(UserNotifications)
         UNUserNotificationCenter.current().delegate = self
         Messaging.messaging().delegate = self
         application.registerForRemoteNotifications()
 #endif
         return true
+    }
+
+    private func configureServices() {
+        FirebaseManager.shared.configureOnAppLaunch()
+        ReviewRequestCoordinator.shared.appLaunched(
+            afterCrash: FirebaseManager.shared.crashlytics.didCrashDuringPreviousExecution()
+        )
     }
 
 #if canImport(FirebaseMessaging)
@@ -67,6 +74,7 @@ struct unipadApp: App {
     @State private var router = AppRouter()
     @State private var midiBanner = MidiBannerCoordinator()
     @State private var midiBannerBottom: CGFloat = 0
+    private let reviewRequests = ReviewRequestCoordinator.shared
 #if DEBUG || UNIPAD_RELEASE_TESTS
     @State private var openedTestLink = false
     @State private var showedTestMidiBanner = false
@@ -100,6 +108,12 @@ struct unipadApp: App {
 #else
         return false
 #endif
+    }
+
+    /// The pack list is not the one thing in view.
+    private var isListOutOfView: Bool {
+        scenePhase != .active || router.showSplash || router.currentRoute != .main
+            || midiBanner.isVisible || modelStoreStatus.showsNotice
     }
 
     var body: some Scene {
@@ -155,6 +169,20 @@ struct unipadApp: App {
                         .frame(width: 1, height: 1)
                         .allowsHitTesting(false)
                 }
+#if os(iOS)
+                if ReviewRequestTestSupport.isRequested {
+                    ReviewRequestTestStatusView()
+                        .frame(width: 1, height: 1)
+                        .allowsHitTesting(false)
+                }
+#endif
+            }
+#endif
+#if os(iOS)
+            .background {
+                if reviewRequests.chance != .none {
+                    WindowTouchObserver { reviewRequests.interacted() }
+                }
             }
 #endif
             .preferredColorScheme(.dark)
@@ -200,12 +228,18 @@ struct unipadApp: App {
 #endif
                 modelStoreStatus.reportIfNeeded(to: FirebaseManager.shared.crashlytics)
             }
+            .onChange(of: isListOutOfView, initial: true) { _, isOutOfView in
+                reviewRequests.setBlocked(.app, isOutOfView)
+            }
             .onReceive(MidiManager.shared.$isConnected.removeDuplicates()) { connected in
                 midiBanner.handleConnectionStateChanged(connected, scenePhase: scenePhase, router: router)
             }
             .onChange(of: scenePhase) { _, newPhase in
                 midiBanner.handleScenePhaseChanged(newPhase, router: router)
                 Task { await DownloadAccountingService.shared.setActive(newPhase == .active) }
+                if newPhase == .active {
+                    reviewRequests.appBecameActive(isPlaying: router.isPlayOpen)
+                }
             }
 #if DEBUG || UNIPAD_RELEASE_TESTS
             .onChange(of: router.currentRoute) { _, route in

@@ -5,6 +5,11 @@ final class AppRouter {
     var path = NavigationPath()
     private(set) var routeStack: [Route] = []
     var showSplash = true
+    private let reviewRequests: ReviewRequestCoordinator
+
+    init(reviewRequests: ReviewRequestCoordinator = .shared) {
+        self.reviewRequests = reviewRequests
+    }
 
     var currentRoute: Route {
         routeStack.last ?? .main
@@ -15,6 +20,11 @@ final class AppRouter {
             return true
         }
         return false
+    }
+
+    /// A play screen is open, on top or under another screen.
+    var isPlayOpen: Bool {
+        routeStack.contains { if case .play = $0 { true } else { false } }
     }
 
     func navigate(to route: Route) {
@@ -81,7 +91,9 @@ final class AppRouter {
         let importer = UniPackImporter()
 
         do {
-            let importedFolder = try await importer.importPack(from: url, to: workspace, delegate: nil)
+            let importedFolder = try await reviewRequests.transferring {
+                try await importer.importPack(from: url, to: workspace, delegate: nil)
+            }
             UsageAnalytics.shared.packImportSucceeded(source: .openIn)
 
             NotificationCenter.default.post(

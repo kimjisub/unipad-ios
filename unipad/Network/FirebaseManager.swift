@@ -41,12 +41,23 @@ protocol CrashlyticsServiceProtocol: Sendable {
     func record(_ error: Error)
     /// Sets a key on every report from now on. A nil value removes the key.
     func setCustomValue(_ value: String?, forKey key: String)
+    func didCrashDuringPreviousExecution() -> Bool
+}
+
+/// An on/off value and when the server last confirmed it.
+struct ReceivedSwitch: Equatable, Sendable {
+    let isOn: Bool
+    let receivedAt: Date
 }
 
 /// Protocol for Firebase Remote Config.
 protocol RemoteConfigServiceProtocol: Sendable {
     func configureForAppLaunch() async
+    /// Asks for the values again, within the minimum fetch interval from what was received before.
+    func refresh() async
     func getString(_ key: String) -> String
+    /// Nil unless the latest refresh succeeded and the server has a value for the key.
+    func receivedSwitch(_ key: String) -> ReceivedSwitch?
 }
 
 // MARK: - Store Item Model
@@ -206,11 +217,15 @@ final class CrashlyticsServiceStub: CrashlyticsServiceProtocol {
     func setCustomValue(_ value: String?, forKey key: String) {
         _ = (value, key)
     }
+
+    func didCrashDuringPreviousExecution() -> Bool { false }
 }
 
 final class RemoteConfigServiceStub: RemoteConfigServiceProtocol {
     func configureForAppLaunch() async {}
+    func refresh() async {}
     func getString(_ key: String) -> String { "" }
+    func receivedSwitch(_ key: String) -> ReceivedSwitch? { nil }
 }
 
 #if canImport(FirebaseAnalytics)
@@ -256,23 +271,86 @@ final class CrashlyticsServiceLive: CrashlyticsServiceProtocol, @unchecked Senda
     func setCustomValue(_ value: String?, forKey key: String) {
         Crashlytics.crashlytics().setCustomValue(value, forKey: key)
     }
+
+    func didCrashDuringPreviousExecution() -> Bool {
+        Crashlytics.crashlytics().didCrashDuringPreviousExecution()
+    }
 }
 #endif
 
-#if canImport(FirebaseRemoteConfig)
+/// The part of Remote Config the app reads, so that what a refresh means can be checked without Firebase.
+protocol RemoteConfigClient {
+    func configure()
+    /// True only when the values last fetched are the ones in use. Within the minimum fetch interval
+    /// this reads what was fetched before and does not reach the server.
+    func fetchAndActivate() async throws -> Bool
+    /// When a fetch from the server last succeeded; nil when none has.
+    var lastSuccessfulFetch: Date? { get }
+    func string(_ key: String) -> String
+    /// Nil when the server has no value for the key.
+    func serverBool(_ key: String) -> Bool?
+}
+
 final class RemoteConfigServiceLive: RemoteConfigServiceProtocol, @unchecked Sendable {
+    private let client: RemoteConfigClient
+    private var isConfigured = false
+    private var isRefreshing = false
+    private var isConfirmed = false
+
+    init(client: RemoteConfigClient) {
+        self.client = client
+    }
+
     func configureForAppLaunch() async {
-        let remoteConfig = RemoteConfig.remoteConfig()
+        client.configure()
+        isConfigured = true
+        await refresh()
+    }
+
+    func refresh() async {
+        guard isConfigured, !isRefreshing else { return }
+        isRefreshing = true
+        isConfirmed = false
+        isConfirmed = (try? await client.fetchAndActivate()) ?? false
+        isRefreshing = false
+    }
+
+    func getString(_ key: String) -> String { client.string(key) }
+
+    func receivedSwitch(_ key: String) -> ReceivedSwitch? {
+        guard isConfirmed, let isOn = client.serverBool(key), let receivedAt = client.lastSuccessfulFetch else { return nil }
+        return ReceivedSwitch(isOn: isOn, receivedAt: receivedAt)
+    }
+}
+
+#if canImport(FirebaseRemoteConfig)
+struct FirebaseRemoteConfigClient: RemoteConfigClient {
+    func configure() {
         let settings = RemoteConfigSettings()
 #if DEBUG
         settings.minimumFetchInterval = 60
 #endif
-        remoteConfig.configSettings = settings
-        _ = try? await remoteConfig.fetchAndActivate()
+        RemoteConfig.remoteConfig().configSettings = settings
     }
 
-    func getString(_ key: String) -> String {
+    func fetchAndActivate() async throws -> Bool {
+        // The SDK reports this status for fetched values it activated, from the server or from its
+        // cache within the interval. It can also end in `.error` without throwing.
+        try await RemoteConfig.remoteConfig().fetchAndActivate() == .successFetchedFromRemote
+    }
+
+    /// The SDK moves `lastFetchTime` only when a fetch succeeds, and reports 1970 before the first.
+    var lastSuccessfulFetch: Date? {
+        RemoteConfig.remoteConfig().lastFetchTime.flatMap { $0.timeIntervalSince1970 > 0 ? $0 : nil }
+    }
+
+    func string(_ key: String) -> String {
         RemoteConfig.remoteConfig().configValue(forKey: key).stringValue  // non-optional since Firebase 12
+    }
+
+    func serverBool(_ key: String) -> Bool? {
+        let value = RemoteConfig.remoteConfig().configValue(forKey: key)
+        return value.source == .remote ? value.boolValue : nil
     }
 }
 #endif
@@ -368,7 +446,7 @@ final class FirebaseManager: ObservableObject {
         self.crashlytics = CrashlyticsServiceStub()
 #endif
 #if canImport(FirebaseRemoteConfig)
-        self.remoteConfig = RemoteConfigServiceLive()
+        self.remoteConfig = RemoteConfigServiceLive(client: FirebaseRemoteConfigClient())
 #else
         self.remoteConfig = RemoteConfigServiceStub()
 #endif

@@ -8,6 +8,12 @@ struct MainView: View {
     @State private var vm = MainViewModel()
     @State private var showDeleteConfirmation = false
     @State private var showImportResult = false
+    private let reviewRequests = ReviewRequestCoordinator.shared
+
+    /// Something of this screen's is over the list.
+    private var isListCovered: Bool {
+        vm.isImporting || vm.isImportingInProgress || showImportResult || showDeleteConfirmation || vm.deleteFailed
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -39,10 +45,17 @@ struct MainView: View {
                 vm.recordOpen(item)
                 router.navigate(to: .play(packPath: item.unipack.getPathString()))
             }
+            vm.onControllerPress = { reviewRequests.interacted() }
             vm.setupMidiController()
         }
         .onDisappear {
             vm.removeMidiController()
+        }
+        .onChange(of: isListCovered, initial: true) { _, isCovered in
+            reviewRequests.setBlocked(.list, isCovered)
+        }
+        .onChange(of: ListChoices(vm, showSearch: showSearch)) {
+            reviewRequests.interacted()
         }
         .onChange(of: router.currentRoute) { _, currentRoute in
             if currentRoute == .main {
@@ -98,7 +111,9 @@ struct MainView: View {
                     // The delegate already shows the error; the thrown value is only reported.
                     var importedFolder: URL?
                     do {
-                        importedFolder = try await importer.importPack(from: url, to: workspace, delegate: delegate)
+                        importedFolder = try await reviewRequests.transferring {
+                            try await importer.importPack(from: url, to: workspace, delegate: delegate)
+                        }
                         UsageAnalytics.shared.packImportSucceeded(source: .file)
                     } catch {
                         UsageAnalytics.shared.packImportFailed(source: .file, error: error)
@@ -386,6 +401,9 @@ struct MainView: View {
                         .padding(.vertical, 8)
                 }
                 .padding(.vertical, 4)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { _ in
+                    reviewRequests.listScrolled()
+                }
             }
             .accessibilityIdentifier("main.packList")
             .refreshable {
@@ -462,6 +480,23 @@ struct MainView: View {
             }
             .accessibilityIdentifier("main.guide.import")
         }
+    }
+}
+
+/// What the person chose on the list, by touch, keyboard, controller or assistive technology.
+private struct ListChoices: Equatable {
+    let selectedID: String?
+    let query: String
+    let sort: MainViewModel.SortMethod
+    let ascending: Bool
+    let showSearch: Bool
+
+    init(_ vm: MainViewModel, showSearch: Bool) {
+        selectedID = vm.selectedItem?.id
+        query = vm.searchQuery
+        sort = vm.sortMethod
+        ascending = vm.sortAscending
+        self.showSearch = showSearch
     }
 }
 

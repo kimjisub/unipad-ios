@@ -78,6 +78,8 @@ final class MainViewModel {
     // MARK: - MIDI
 
     var onLaunchpadPlay: ((UniPackItem) -> Void)?
+    /// A controller key or pad went down while the list had the controller.
+    @ObservationIgnored var onControllerPress: (() -> Void)?
     var scrollToItemId: String?
     private var lastPlayIndex: Int = -1
     private var midiControllerAdapter: MainMidiControllerAdapter?
@@ -572,6 +574,7 @@ final class MainMidiControllerAdapter: MidiController {
 
     func onPadTouch(x: Int, y: Int, upDown: Bool, velocity: Int) {
         let isWatermarkArea = (x == 3 || x == 4) && (y == 3 || y == 4)
+        if upDown { viewModel?.onControllerPress?() }
         guard !isWatermarkArea else { return }
 
         let driver = MidiManager.shared.driver
@@ -584,6 +587,7 @@ final class MainMidiControllerAdapter: MidiController {
 
     func onFunctionKeyTouch(f: Int, upDown: Bool) {
         guard upDown else { return }
+        viewModel?.onControllerPress?()
         switch f {
         case 0: viewModel?.navigatePrev()
         case 1: viewModel?.navigateNext()
@@ -595,7 +599,9 @@ final class MainMidiControllerAdapter: MidiController {
         }
     }
 
-    func onChainTouch(c: Int, upDown: Bool) {}
+    func onChainTouch(c: Int, upDown: Bool) {
+        if upDown { viewModel?.onControllerPress?() }
+    }
 
     func onUnknownEvent(cmd: Int, sig: Int, note: Int, velocity: Int) {
         if cmd == 7 && sig == 46 && note == 0 && velocity == -9 {

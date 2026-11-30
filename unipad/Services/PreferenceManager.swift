@@ -18,6 +18,7 @@ final class PreferenceManager: ObservableObject {
         static let traceLogClassic = "TraceLogClassic"
         static let slideEnabled = "SlideEnabled"
         static let watermark = "Watermark"
+        static let reviewRequestHistory = "ReviewRequestHistory"
     }
 
     private init() {}

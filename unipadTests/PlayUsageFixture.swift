@@ -19,9 +19,10 @@ final class PlayUsageScenario {
     /// `keyLed` maps a keyLED file name ("1 1 1") to its text.
     init(
         keySound: String = defaultKeySound, autoPlay: String = defaultAutoPlay, keyLed: [String: String] = [:],
-        grid: PackGrid = PackGrid()
+        grid: PackGrid = PackGrid(), reviewRequests: ReviewRequestCoordinator? = nil
     ) throws {
-        vm = PlayViewModel(usageAnalytics: UsageAnalytics(sink: sink), crashKeys: PlayCrashKeys(crashlytics: crashlytics))
+        vm = PlayViewModel(usageAnalytics: UsageAnalytics(sink: sink), reviewRequests: reviewRequests ?? ReviewRequestCoordinator(nil),
+                           crashKeys: PlayCrashKeys(crashlytics: crashlytics))
         packFolder = FileManager.default.temporaryDirectory.appendingPathComponent("PlayUsage-\(UUID().uuidString)")
         try Self.writePack(to: packFolder, keySound: keySound, autoPlay: autoPlay, keyLed: keyLed, grid: grid)
     }
@@ -31,9 +32,11 @@ final class PlayUsageScenario {
         autoPlay: String = defaultAutoPlay,
         keyLed: [String: String] = [:],
         grid: PackGrid = PackGrid(),
+        reviewRequests: ReviewRequestCoordinator? = nil,
         _ body: (PlayUsageScenario) async throws -> Void
     ) async throws {
-        let s = try PlayUsageScenario(keySound: keySound, autoPlay: autoPlay, keyLed: keyLed, grid: grid)
+        let s = try PlayUsageScenario(keySound: keySound, autoPlay: autoPlay, keyLed: keyLed, grid: grid,
+                                     reviewRequests: reviewRequests)
         defer { s.finish() }
         try await body(s)
     }

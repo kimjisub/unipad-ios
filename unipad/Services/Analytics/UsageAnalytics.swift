@@ -10,6 +10,8 @@ enum UsageEvent {
     static let playStart = "play_start"
     static let playFirstInput = "play_first_input"
     static let playEnd = "play_end"
+    /// The system was asked to show its review prompt. Whether it did, and what came of it, is unknown.
+    static let reviewRequest = "review_request"
 }
 
 enum UsageParam {
@@ -115,6 +117,11 @@ extension Error {
         if case .cancelled? = self as? UniPackDownloader.DownloadError { return true }
         return false
     }
+
+    /// Includes a file choice the person called off, which `isUsageCancellation` leaves out.
+    var isPersonCancellation: Bool {
+        isUsageCancellation || (self as? CocoaError)?.code == .userCancelled
+    }
 }
 
 /// Coarse duration ranges, so that timings are comparable without sending exact values.
@@ -136,12 +143,18 @@ enum DurationBucket {
 
 /// Sends the core usage events through the analytics service.
 final class UsageAnalytics {
-    static let shared = UsageAnalytics(sink: FirebaseManager.shared.analytics)
+    static let shared = UsageAnalytics(
+        sink: FirebaseManager.shared.analytics,
+        onImportFailure: { ReviewRequestCoordinator.shared.packFailed() }
+    )
 
     private let sink: AnalyticsServiceProtocol
+    private let onImportFailure: () -> Void
 
-    init(sink: AnalyticsServiceProtocol) {
+    /// `onImportFailure` hears of every failed download or import, not of one that was called off.
+    init(sink: AnalyticsServiceProtocol, onImportFailure: @escaping () -> Void = {}) {
         self.sink = sink
+        self.onImportFailure = onImportFailure
     }
 
     func packImportSucceeded(source: PackImportSource) {
@@ -152,6 +165,7 @@ final class UsageAnalytics {
     }
 
     func packImportFailed(source: PackImportSource, error: Error) {
+        if !error.isPersonCancellation { onImportFailure() }
         if error.isUsageCancellation {
             log(UsageEvent.packImport, [
                 UsageParam.result: UsageResult.cancelled.rawValue,
@@ -164,6 +178,10 @@ final class UsageAnalytics {
             UsageParam.importSource: source.rawValue,
             UsageParam.errorType: UsageErrorType.classify(error).rawValue,
         ])
+    }
+
+    func reviewRequested() {
+        log(UsageEvent.reviewRequest, [:])
     }
 
     func makePlaySession(now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) -> PlaySessionTracker {
