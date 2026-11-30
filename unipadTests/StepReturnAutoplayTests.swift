@@ -484,9 +484,9 @@ extension PlayUsageRecordTests {
             }
         }
 
-        @Test(arguments: ["beforeResumeTick", "pauseBeforeResumeTick", "waitingForChain"])
+        @Test(arguments: ["beforeResumeTick", "pauseBeforeResumeTick", "beforeChainWait", "waitingForChain"])
         func switchingResumedGuideToAutoplayNeverSoundsThePlayedChordMember(transition: String) async throws {
-            let chainWait = transition == "waitingForChain"
+            let chainWait = transition == "beforeChainWait" || transition == "waitingForChain"
             let gap = chainWait ? 100 : 1000
             let text = "d 1000\no 1 1\no 1 2\nf 1 1\nf 1 2\nd \(gap)\n"
                 + (chainWait ? "c 2\n" : "") + "o 2 1\nf 2 1\nd 1000\n"
@@ -506,7 +506,12 @@ extension PlayUsageRecordTests {
                 screen.clock.advance(2000)
                 let recorder = try #require(screen.outputs)
                 try await screen.resume()
-                if chainWait {
+                if transition == "beforeChainWait" {
+                    // The next chain's note is already inside the lookahead, but the opening guide
+                    // stays lit until its own time.
+                    try await screen.tick()
+                    #expect(screen.isGuided(Self.opening))
+                } else if transition == "waitingForChain" {
                     try await screen.tick()
                     try await screen.tick(at: screen.clock.read() + 2000)
                 } else if transition == "pauseBeforeResumeTick" {
@@ -515,14 +520,21 @@ extension PlayUsageRecordTests {
                 }
                 let before = recorder.inputs.count
                 let plays = s.vm.soundEngine?.playsStarted ?? 0
+                // Resuming after the hand-played chord restarts the song at that chord's time, so
+                // the first pass after resume is already the opening's time: the opening guide is
+                // shown and its time passes, whether the chain is still to be chosen or not. Autoplay
+                // continues after it instead of sounding it late, as in a song without a chain change.
+                let sounded = chainWait ? [Self.upperPad] : [Self.opening, Self.upperPad]
+                // Switching at the opening's time leaves the next chain's note one gap ahead.
+                let soundedAtSwitch: [Pad] = transition == "beforeChainWait" ? [] : Array(sounded.prefix(1))
                 s.vm.switchPlayMode(.autoPlay)
                 try await screen.tick()
-                #expect(recorder.inputs.dropFirst(before).map(\.pad) == [Self.opening])
+                #expect(recorder.inputs.dropFirst(before).map(\.pad) == soundedAtSwitch)
                 try await screen.tick(at: screen.clock.read() + Int64(gap))
-                #expect(recorder.inputs.dropFirst(before).map(\.pad) == [Self.opening, Self.upperPad])
+                #expect(recorder.inputs.dropFirst(before).map(\.pad) == sounded)
                 #expect(!recorder.inputs.dropFirst(before).contains { $0.pad == Self.lowerPad },
                         "the manually played chord member must never sound again")
-                #expect((s.vm.soundEngine?.playsStarted ?? 0) == plays + 2)
+                #expect((s.vm.soundEngine?.playsStarted ?? 0) == plays + sounded.count)
                 try await screen.tick(at: screen.clock.read() + 1000)
                 #expect(recorder.ends == 1)
             }

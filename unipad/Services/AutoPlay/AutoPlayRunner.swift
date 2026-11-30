@@ -54,7 +54,9 @@ final class AutoPlayRunner {
     private var pendingPauseMs: Int64 = 0
     var beforeStartPlaying: Bool = true
     var practiceGuide: Bool = false {
-        didSet { if practiceGuide { releaseHeldPads() } }
+        didSet {
+            if practiceGuide { releaseHeldPads() } else { heldPlace = nil }
+        }
     }
     var stepMode: Bool = false
     private(set) var isSuspended = false
@@ -155,6 +157,17 @@ final class AutoPlayRunner {
     private var guideIndex: Int = 0
     private var waitingForChain: Int = -1
     private var timedWaitStart: Int64?
+
+    /// Where the song was when a note on another chain came up while this chain's guides were still
+    /// lit. The wait for the chain starts once they are gone; choosing it then goes on from here, so
+    /// that note keeps the notice it would have had.
+    private struct HeldPlace {
+        let eventIndex: Int
+        let songTimeMs: Int64
+        var waited = false
+    }
+    private var heldPlace: HeldPlace?
+
     private var pendingWaitReset = false
     private var resumeRequested = false
 
@@ -235,16 +248,14 @@ final class AutoPlayRunner {
         }
     }
 
-    /// Turns the lit guides off and shows them again from `elapsed` into the song on the next pass.
-    private func restartGuide(at elapsed: Int64, fromProgress progress: Int? = nil) {
+    /// Turns the lit guides off and shows them again from the next unplayed line on the next pass.
+    /// The song's time can be behind its lines after a held place, so it does not decide the start.
+    private func restartGuide() {
         for key in drainGuides() {
             listener?.onGuideLedUpdate(x: key / 256, y: key % 256, velocity: 0)
         }
         listener?.onRemoveGuide()
-        guideIndex = guideTimeline.firstIndex { event in
-            if let progress { return event.index >= progress }
-            return event.timeMs >= elapsed
-        } ?? guideTimeline.count
+        guideIndex = guideTimeline.firstIndex { $0.index >= progress } ?? guideTimeline.count
     }
 
     private func buildGuideTimeline(autoPlay: AutoPlay) -> [GuideEvent] {
@@ -304,6 +315,7 @@ final class AutoPlayRunner {
             var rebaseSeekOnResume = false
             self.waitingForChain = -1
             self.timedWaitStart = nil
+            self.heldPlace = nil
             self.pendingWaitReset = false
             self.resumeRequested = false
 
@@ -341,7 +353,7 @@ final class AutoPlayRunner {
                 self.pendingSkipMs = 0
                 if skipped > 0 && self.playmode && self.waitingForChain < 0 {
                     startTime += skipped
-                    if self.practiceGuide { self.restartGuide(at: currTime - startTime) }
+                    if self.practiceGuide { self.restartGuide() }
                 }
 
                 // Settle a prepared resume even if it was paused again before this pass.
@@ -363,7 +375,7 @@ final class AutoPlayRunner {
                     finishChainWait(at: currTime)
                     if self.practiceGuide {
                         // The cursor still owes an overdue note, even if its song time has passed.
-                        self.restartGuide(at: currTime - startTime, fromProgress: self.progress)
+                        self.restartGuide()
                     }
                 }
 
@@ -374,7 +386,7 @@ final class AutoPlayRunner {
                     if self.playmode {
                         delayAccum = self.timeMs(at: self.progress, in: autoPlay)
                         startTime = currTime - delayAccum
-                        if self.practiceGuide { self.restartGuide(at: delayAccum) }
+                        if self.practiceGuide { self.restartGuide() }
                     }
                 }
 
@@ -389,7 +401,7 @@ final class AutoPlayRunner {
                     if self.practiceGuide {
                         self.guideTimeline = self.buildGuideTimeline(autoPlay: autoPlay)
                         // Lines autoplay already played are not guided again.
-                        self.restartGuide(at: currTime - startTime, fromProgress: self.progress)
+                        self.restartGuide()
                     } else {
                         for key in self.drainGuides() {
                             self.listener?.onGuideLedUpdate(x: key / 256, y: key % 256, velocity: 0)
@@ -412,7 +424,8 @@ final class AutoPlayRunner {
 
                         // Guide lookahead
                         if self.practiceGuide {
-                            let elapsed = currTime - startTime
+                            var elapsed = currTime - startTime
+                            var releasedHeldPlace = false
                             while self.guideIndex < self.guideTimeline.count {
                                 let event = self.guideTimeline[self.guideIndex]
                                 if self.skippedGuideLines.contains(event.index) {
@@ -421,20 +434,36 @@ final class AutoPlayRunner {
                                 }
                                 guard event.timeMs <= elapsed + Self.guideLookaheadMs else { break }
 
+                                let held = self.heldPlace.flatMap { $0.eventIndex == event.index ? $0 : nil }
                                 if event.chain != self.chain.value {
+                                    guard self.activeGuides.isEmpty else {
+                                        if held == nil {
+                                            self.heldPlace = HeldPlace(eventIndex: event.index, songTimeMs: elapsed)
+                                        }
+                                        break
+                                    }
+                                    if held != nil { self.heldPlace?.waited = true }
                                     self.waitingForChain = event.chain
                                     self.timedWaitStart = currTime
-                                    for key in self.drainGuides() {
-                                        self.listener?.onGuideLedUpdate(x: key / 256, y: key % 256, velocity: 0)
-                                    }
                                     self.listener?.onRemoveGuide()
                                     self.listener?.onGuideChainOn(c: event.chain)
                                     break
                                 }
 
+                                if let held {
+                                    self.heldPlace = nil
+                                    // The chain chosen before it was asked for leaves the song where it is.
+                                    if held.waited {
+                                        startTime = currTime - held.songTimeMs
+                                        elapsed = held.songTimeMs
+                                        releasedHeldPlace = true
+                                    }
+                                }
+
                                 let targetWallTimeMs = startTime + event.timeMs
                                 let key = self.guideKey(x: event.x, y: event.y)
-                                let needsVisiblePulse = targetWallTimeMs < currTime || (resuming && targetWallTimeMs == currTime)
+                                let needsVisiblePulse = targetWallTimeMs < currTime
+                                    || ((resuming || releasedHeldPlace) && targetWallTimeMs == currTime)
                                 let visibleUntil = needsVisiblePulse ? currTime + Self.guideLedUpdateIntervalMs : targetWallTimeMs
                                 self.withGuides { guides in
                                     // A following cue on the same pad cannot shorten a late cue's display.
@@ -476,9 +505,12 @@ final class AutoPlayRunner {
                             }
                         }
 
+                        // The guide does not pass a note it has not shown yet.
+                        let lineLimit = self.practiceGuide && self.guideIndex < self.guideTimeline.count
+                            ? self.guideTimeline[self.guideIndex].index : autoPlay.elements.count
                         while self.waitingForChain < 0
                                 && delayAccum <= currTime - startTime
-                                && self.progress < autoPlay.elements.count {
+                                && self.progress < lineLimit {
                             let element = autoPlay.elements[self.progress]
                             switch element {
                             case .on(let x, let y, let currChain, let num):
@@ -609,6 +641,7 @@ final class AutoPlayRunner {
         releaseHeldPads()
         listener?.onInputTimeThrough(nil)
         withGuides { $0.removeAll() }
+        heldPlace = nil
         resetStepState()
     }
 
@@ -648,11 +681,17 @@ final class AutoPlayRunner {
         }
     }
 
+    /// Choosing step practice leaves the timed guide; a pause that only offers steps does not.
+    func leaveTimedGuide() {
+        heldPlace = nil
+    }
+
     func progressOffset(_ offset: Int) {
         releaseHeldPads()
         pendingAutoplayStep = nil
         pendingGuideResume = nil
         skippedGuideLines.removeAll()
+        heldPlace = nil
         let target = progress + offset
         let count = unipack.autoPlayTable?.elements.count ?? 0
         progress = max(0, min(target, count))
@@ -676,6 +715,7 @@ final class AutoPlayRunner {
         let nextProgress = firstPendingStep(in: autoPlay)
             ?? (stepPlayedLines.isEmpty ? origin : _stepStartProgress)
         let playedSongTime = stepPlayedLines.max().map { timeMs(at: $0, in: autoPlay) }
+        if playedSongTime != nil { heldPlace = nil }
         // A second pause can scan before the first resumed pass: restore now, not in that pass.
         progress = nextProgress
         skippedGuideLines.formUnion(stepPlayedLines)
