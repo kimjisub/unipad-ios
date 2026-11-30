@@ -81,6 +81,15 @@ nonisolated enum MidiConnectionStatus: Equatable {
         }
     }
 
+    /// The pad-signal line the help repeats under its status, so its "press any pad" step can be
+    /// followed while the help covers the status box. Nil for states without a pad signal to watch.
+    var padSignal: String? {
+        switch self {
+        case .waiting, .padReceived: nextStep
+        case .noDevice, .openFailed, .unknownModel, .disconnected: nil
+        }
+    }
+
     /// Marks under the status: an unknown model, and firmware recognised on the connected device.
     /// A model chosen by hand never adds a firmware mark.
     func tags(customFirmware: MidiConnectionReport.CustomFirmware?) -> [String] {

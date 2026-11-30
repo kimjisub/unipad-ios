@@ -55,7 +55,7 @@ struct MidiSelectView: View {
                     Color.black.opacity(0.55)
                         .ignoresSafeArea()
                     MidiConnectionHelpView(
-                        statusTitle: status.title,
+                        status: status,
                         modelName: midiDevices.first(where: { $0.id == selectedIndex })?.name ?? "",
                         modelSource: status.isConnected ? selection.modelSource : nil,
                         firstQuestion: status.firstHelpQuestion(customFirmware: midiManager.connectionReport.customFirmware)
@@ -215,15 +215,8 @@ struct MidiSelectView: View {
                 Text(status.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(status.tone == .problem ? AppColors.red : AppColors.white)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if status.tone == .received {
-                        Image(systemName: "checkmark")
-                            .accessibilityHidden(true)
-                    }
-                    Text(status.nextStep)
-                }
-                .font(.footnote)
-                .foregroundStyle(status.tone == .received ? AppColors.green : AppColors.textPrimary)
+                MidiStatusStepLine(text: status.nextStep, received: status.tone == .received)
+                    .font(.footnote)
                 ForEach(tags, id: \.self) { tag in
                     Text(tag)
                         .font(.caption)
