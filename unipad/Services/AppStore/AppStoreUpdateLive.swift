@@ -28,7 +28,9 @@ extension AppStoreUpdateChecker {
         let client = AppStoreLookupClient()
         let checker = AppStoreUpdateChecker(context: context, cache: AppStoreUpdateCache(),
             installationAllowed: {
-#if DEBUG
+                // A simulator is never an App Store installation, and there reading the app
+                // transaction can make StoreKit show an Apple Account sign-in alert at launch.
+#if DEBUG || targetEnvironment(simulator)
                 return false
 #else
                 guard let result = try? await AppTransaction.shared,
