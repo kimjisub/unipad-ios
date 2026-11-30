@@ -86,7 +86,7 @@ nonisolated enum MidiHelpText {
 
 struct MidiConnectionHelpView: View {
     @Environment(\.openURL) private var openURL
-    let statusTitle: String
+    let status: MidiConnectionStatus
     let modelName: String
     let modelSource: MidiModelSource?
     let onClose: () -> Void
@@ -94,9 +94,9 @@ struct MidiConnectionHelpView: View {
     @State private var failedLink: URL?
     @AccessibilityFocusState private var titleFocused: Bool
 
-    init(statusTitle: String, modelName: String, modelSource: MidiModelSource?,
+    init(status: MidiConnectionStatus, modelName: String, modelSource: MidiModelSource?,
          firstQuestion: MidiHelpQuestion, onClose: @escaping () -> Void) {
-        self.statusTitle = statusTitle
+        self.status = status
         self.modelName = modelName
         self.modelSource = modelSource
         self.onClose = onClose
@@ -129,10 +129,15 @@ struct MidiConnectionHelpView: View {
                             .accessibilityIdentifier("midi.help.close")
                     }
                     .avoidingWindowControls()
-                    Text(String(format: MidiHelpText.text("midi_help_now"), statusTitle))
+                    Text(String(format: MidiHelpText.text("midi_help_now"), status.title))
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("midi.help.status")
+                    if let padSignal = status.padSignal {
+                        MidiStatusStepLine(text: padSignal, received: status.tone == .received)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("midi.help.signal")
+                    }
                     Text(selectedModelLine)
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
@@ -236,5 +241,25 @@ struct MidiConnectionHelpView: View {
     private func closeHelp() {
         titleFocused = false
         onClose()
+    }
+}
+
+/// The status's next step, marked green with a check once a pad signal arrived. Shared by the
+/// status box and the help so both show the signal the same way.
+struct MidiStatusStepLine: View {
+    let text: String
+    let received: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if received {
+                Image(systemName: "checkmark")
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(received ? AppColors.green : AppColors.textPrimary)
+        .accessibilityElement(children: .combine)
     }
 }

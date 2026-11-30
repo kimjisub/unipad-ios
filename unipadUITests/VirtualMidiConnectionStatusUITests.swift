@@ -114,11 +114,23 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["midi.help.model"].label.hasSuffix("Launchpad MK2 · " + labels.automatic))
             XCTAssertTrue(app.staticTexts[labels.korean ? "고른 뒤 '확인'을 눌러야 적용돼요." : "Tap OK to apply your choice."].exists,
                           "the 'pressing does nothing' question opens first")
+            let helpSignal = app.staticTexts["midi.help.signal"]
+            XCTAssertTrue(helpSignal.exists, "the help shows the pad signal line")
+            XCTAssertTrue([labels.waiting, labels.longWait].contains(helpSignal.label), helpSignal.label)
             UITestSupport.attachScreenshot("\(language)-help-connected-before-input", to: self)
-            closeHelp()
 
+            // The help's first step asks for a pad press, so the signal shows inside the open help.
             try device.send(0x90, 81, 100)
             try device.send(0x90, 81, 0)
+            let received = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                helpSignal.exists && helpSignal.label == labels.received
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [received], timeout: 10), .completed,
+                           "the help shows \(helpSignal.exists ? helpSignal.label : "nothing")")
+            XCTAssertTrue(app.staticTexts["midi.help.status"].label.hasSuffix(labels.connected("Launchpad MK2")))
+            UITestSupport.attachScreenshot("\(language)-help-pad-signal-received", to: self)
+            closeHelp()
+
             XCTAssertTrue(waitForStatus(containing: labels.received))
             UITestSupport.attachScreenshot("\(language)-pad-signal-received", to: self)
 

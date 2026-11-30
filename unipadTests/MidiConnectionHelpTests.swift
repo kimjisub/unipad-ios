@@ -227,6 +227,18 @@ struct MidiConnectionHelpTests {
         #expect(MidiConnectionStatus.disconnected.announcement != nil)
     }
 
+    /// The help covers the status box, and its "press any pad" step points at the signal, so the
+    /// help repeats it while a pad press is what the status waits for.
+    @Test func helpRepeatsThePadSignalWhileOneIsAwaitedOrReceived() {
+        #expect(Self.waiting.padSignal == MidiHelpText.text("midi_help_status_wait_next"))
+        #expect(MidiConnectionStatus.waiting(device: "x", longWait: true).padSignal
+                == MidiHelpText.text("midi_help_status_wait_long_next"))
+        #expect(MidiConnectionStatus.padReceived(device: "x").padSignal == MidiHelpText.text("midi_help_status_input_next"))
+        for status: MidiConnectionStatus in [.noDevice, .openFailed(device: "x"), .unknownModel(device: "x"), .disconnected] {
+            #expect(status.padSignal == nil)
+        }
+    }
+
     @Test func firmwareIsMarkedOnlyWhileItsDeviceIsConnected() {
         #expect(Self.waiting.tags(customFirmware: .coreFW) == [String(format: MidiHelpText.text("midi_help_tag_custom_firmware"), "CoreFW")])
         #expect(Self.waiting.tags(customFirmware: .launchpadOpen).first?.hasSuffix("Launchpad Open") == true)
