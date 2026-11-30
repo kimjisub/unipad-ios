@@ -24,22 +24,33 @@ from audio_output import assess, select_process
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = [
-    ("normal-a", [1], 0, ((440,), (880,))),
-    ("normal-b", [2], 0, ((662,), (998,))),
-    ("left", [3], 0, ((1110,), ())),
-    ("right", [4], 0, ((), (1374,))),
-    ("no-press", [], 0, ((), ())),
-    ("unmapped", [8], 0, ((), ())),
-    ("silent", [5], 0, ((), ())),
-    ("loop-stop", [6], 1.2, ((440,), (880,))),
-    ("mixed", [1, 2], 0, ((440, 662), (880, 998))),
+    ("normal-a", 1, [1], 0, ((440,), (880,))),
+    ("normal-b", 1, [2], 0, ((662,), (998,))),
+    ("left", 1, [3], 0, ((1110,), ())),
+    ("right", 1, [4], 0, ((), (1374,))),
+    ("no-press", 1, [], 0, ((), ())),
+    ("unmapped", 1, [8], 0, ((), ())),
+    ("silent", 1, [5], 0, ((), ())),
+    ("loop-stop", 1, [6], 1.2, ((440,), (880,))),
+    ("mixed", 1, [1, 2], 0, ((440, 662), (880, 998))),
+    # Compressed sounds reach the same player only after decoding and resampling.
+    ("mp3", 2, [1], 0, ((520,), (1240,))),
+    ("ogg-vorbis", 2, [2], 0, ((760,), (1520,))),
 ]
+# A passing one-shot must also fail against another pad's reference, so a pass
+# cannot come from whichever sound happened to play.
+WRONG_REFERENCES = {
+    "normal-a": ((662,), (998,)),
+    "normal-b": ((440,), (880,)),
+    "mp3": ((760,), (1520,)),
+    "ogg-vorbis": ((520,), (1240,)),
+}
 
 
 def make_cases(repeats):
-    return [{"name": f"{repetition + 1:02}-{kind}", "kind": kind, "columns": columns,
+    return [{"name": f"{repetition + 1:02}-{kind}", "kind": kind, "row": row, "columns": columns,
              "hold": hold, "expected": expected}
-            for repetition in range(repeats) for kind, columns, hold, expected in SCENARIOS]
+            for repetition in range(repeats) for kind, row, columns, hold, expected in SCENARIOS]
 
 
 def digest(path):
@@ -248,8 +259,8 @@ class Run:
         gesture = self.wait(step / "input.json", ui, 2)
         verdict = assess(step / "output.wav", ready, gesture, case["expected"],
                          mixed=case["kind"] == "mixed", stopped=case["kind"] == "loop-stop")
-        if case["kind"] in ("normal-a", "normal-b") and verdict["status"] == "pass":
-            wrong = ((662,), (998,)) if case["kind"] == "normal-a" else ((440,), (880,))
+        wrong = WRONG_REFERENCES.get(case["kind"])
+        if wrong and verdict["status"] == "pass":
             verdict["wrong_reference_rejected"] = assess(step / "output.wav", ready, gesture, wrong)["status"] == "fail"
             if not verdict["wrong_reference_rejected"]:
                 verdict.update(status="fail", reason="an unrelated reference was accepted")
