@@ -46,8 +46,15 @@ nonisolated enum DownloadAccountingChecks {
         func records(_ file: URL) throws -> [DownloadAccountingService.Pending] {
             try JSONDecoder().decode([DownloadAccountingService.Pending].self, from: Data(contentsOf: file))
         }
+        let neighbour = root.appendingPathComponent("neighbour.json")
+        try Data("[]".utf8).write(to: neighbour)
+        func excluded(_ url: URL) throws -> Bool {
+            try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+        }
         let queue = service(file)
         await queue.setActive(true)
+        try check(excluded(file), "the first save keeps the queue file out of device backups")
+        try check(!excluded(root) && !excluded(neighbour), "only the queue file is excluded")
         let issued = await queue.issueReceipt(code: "pack")
         try check(issued != nil)
         try check(await server.count("completeDownload") == 0, "issuing a receipt is not a completed save")
@@ -55,12 +62,15 @@ nonisolated enum DownloadAccountingChecks {
         await queue.saved(code: "pack", receipt: issued!, at: clock.read())
         try check(await server.count("completeDownload") == 1)
         try check(records(file).count == 1)
+        try check(excluded(file), "every atomic save marks the replaced queue file again")
         await queue.flush()
         try check(await server.count("completeDownload") == 1, "one minute minimum")
         clock.advance(60)
         let restarted = service(file)
         await restarted.setActive(true)
         try check(await server.count("completeDownload") == 2, "retry survives restart")
+        try check(excluded(file), "every atomic save marks the replaced queue file again")
+        try check(!excluded(root) && !excluded(neighbour), "only the queue file is excluded")
         clock.advance(60)
         await restarted.flush()
         clock.advance(60)

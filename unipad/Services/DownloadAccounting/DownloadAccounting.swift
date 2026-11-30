@@ -119,6 +119,11 @@ actor DownloadAccountingService: DownloadAccounting {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(pending).write(to: file, options: .atomic)
+            // An atomic write replaces the file and drops the flag, so it is set again after every save.
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var stored = file
+            try? stored.setResourceValues(values)
             return true
         } catch {
             // Accounting storage failure never changes the pack or its successful installation.
