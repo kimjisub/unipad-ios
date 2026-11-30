@@ -140,6 +140,8 @@ final class AutoPlayRunnerChainWaitTimingTests: XCTestCase {
         XCTAssertEqual(playback.guides, [1000, 1001])
         XCTAssertTrue(playback.hints.isEmpty)
         try await playback.tick(1300)
+        XCTAssertTrue(playback.hints.isEmpty, "The second note's guide ends in this pass; the wait starts in the next")
+        try await playback.tick(1300)
         XCTAssertEqual(playback.hints, [1])
         try await playback.tick(5300)
         XCTAssertTrue(playback.chainChanges.isEmpty)

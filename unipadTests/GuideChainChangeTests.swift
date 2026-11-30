@@ -131,8 +131,9 @@ struct GuideChainChangeTests {
 
     private func expect(_ cue: Cue?, on: Int64, off: Int64, _ comment: Comment) {
         guard let cue else { Issue.record(comment); return }
-        #expect(Self.near(cue.on, on), comment)
-        #expect(Self.near(cue.off, off), comment)
+        let shown: Comment = "\(comment): lit at \(cue.on), out at \(cue.off ?? -1), due \(cue.target)"
+        #expect(Self.near(cue.on, on), shown)
+        #expect(Self.near(cue.off, off), shown)
     }
 
     // MARK: - The chain is chosen when it is asked for
@@ -272,8 +273,8 @@ struct GuideChainChangeTests {
             Run.choose(1, at: 3000),
         ])
         try await run.finish()
-        // The line before the next chain's note is at that note's own song time.
-        #expect(Self.near(run.cues(of: Self.second).last?.target, 3000))
+        // The line before the next chain is its written 300 ms gap.
+        #expect(Self.near(run.cues(of: Self.second).last?.target, 3300))
     }
 
     @Test func turningTheGuideOffAndOnForgetsTheKeptPlace() async throws {

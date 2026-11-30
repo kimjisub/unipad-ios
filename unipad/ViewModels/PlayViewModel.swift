@@ -1001,6 +1001,7 @@ final class PlayViewModel {
             isAutoPlayPlaying = true
             runner.beforeStartPlaying = true
         case .stepPractice:
+            runner.leaveTimedGuide()
             runner.practiceGuide = true
             runner.playmode = false
             isPracticeMode = true
