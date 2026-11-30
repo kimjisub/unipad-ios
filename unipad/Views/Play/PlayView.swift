@@ -132,7 +132,7 @@ struct PlayView: View {
                 vm.screenCovered()
             } else {
                 vm.cleanup()
-                ReviewRequestCoordinator.shared.playScreenLeft()
+                vm.screenLeft()
             }
         }
         .onChange(of: router.path.count) { _, count in

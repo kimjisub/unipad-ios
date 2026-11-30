@@ -46,14 +46,17 @@ final class StoreViewModel {
     private let workspaceManager = WorkspaceManager.shared
     private let accounting: any DownloadAccounting
     private let makeDownloader: () -> UniPackDownloader
+    private let reviewRequests: ReviewRequestCoordinator
 
     init(
         store: (any FirestoreServiceProtocol)? = nil,
         accounting: any DownloadAccounting = DownloadAccountingService.shared,
+        reviewRequests: ReviewRequestCoordinator = .shared,
         makeDownloader: @escaping () -> UniPackDownloader = { UniPackDownloader() }
     ) {
         self.store = store ?? FirebaseManager.shared.firestore
         self.accounting = accounting
+        self.reviewRequests = reviewRequests
         self.makeDownloader = makeDownloader
     }
 
@@ -149,26 +152,26 @@ final class StoreViewModel {
         let workspace = workspaceManager.downloadWorkspace.url
         let downloader = makeDownloader()
 
-        ReviewRequestCoordinator.shared.transferStarted()
         Task {
-            defer { ReviewRequestCoordinator.shared.transferEnded() }
             let receipt = Task { await accounting.issueReceipt(code: itemId) }
             let delegate = StoreDownloadDelegate(viewModel: self, itemId: itemId, accounting: accounting, receipt: receipt)
-            let resolvedURL: String
-            do {
-                resolvedURL = try await StoreDownloadURL.resolve(downloadURL)
-            } catch {
-                delegate.onError(error)
-                return
+            await reviewRequests.transferring {
+                let resolvedURL: String
+                do {
+                    resolvedURL = try await StoreDownloadURL.resolve(downloadURL)
+                } catch {
+                    delegate.onError(error)
+                    return
+                }
+                await downloader.download(
+                    title: title,
+                    url: resolvedURL,
+                    workspace: workspace,
+                    folderName: itemId,
+                    preKnownFileSize: fileSize,
+                    delegate: delegate
+                )
             }
-            await downloader.download(
-                title: title,
-                url: resolvedURL,
-                workspace: workspace,
-                folderName: itemId,
-                preKnownFileSize: fileSize,
-                delegate: delegate
-            )
         }
     }
 

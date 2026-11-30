@@ -54,7 +54,7 @@ enum ReviewRequestTestSupport {
         for daysAgo in stride(from: UserDefaults.standard.integer(forKey: "UniPadReviewDays"), to: 0, by: -1) {
             _ = history.recordSuccess(on: LocalDay(Date(timeIntervalSinceNow: -86_400 * Double(daysAgo)), in: timeZone), in: timeZone)
         }
-        try? store.save(history)
+        try? store.save(history, durably: true)
     }
 
     private final class FixedRemoteConfig: RemoteConfigServiceProtocol {

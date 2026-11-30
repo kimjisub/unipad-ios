@@ -5,6 +5,11 @@ final class AppRouter {
     var path = NavigationPath()
     private(set) var routeStack: [Route] = []
     var showSplash = true
+    private let reviewRequests: ReviewRequestCoordinator
+
+    init(reviewRequests: ReviewRequestCoordinator = .shared) {
+        self.reviewRequests = reviewRequests
+    }
 
     var currentRoute: Route {
         routeStack.last ?? .main
@@ -84,11 +89,11 @@ final class AppRouter {
     private func importFile(at url: URL) async {
         let workspace = WorkspaceManager.shared.downloadWorkspace.url
         let importer = UniPackImporter()
-        ReviewRequestCoordinator.shared.transferStarted()
-        defer { ReviewRequestCoordinator.shared.transferEnded() }
 
         do {
-            let importedFolder = try await importer.importPack(from: url, to: workspace, delegate: nil)
+            let importedFolder = try await reviewRequests.transferring {
+                try await importer.importPack(from: url, to: workspace, delegate: nil)
+            }
             UsageAnalytics.shared.packImportSucceeded(source: .openIn)
 
             NotificationCenter.default.post(

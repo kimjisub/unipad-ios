@@ -38,6 +38,19 @@ nonisolated struct ReviewRequestHistory: Codable, Equatable, Sendable {
     private(set) var hasUnfinishedPlay = false
     private(set) var timeZoneIdentifier: String?
 
+    init() {}
+
+    /// A field missing from what is stored keeps its starting value, so a later version that adds one
+    /// still reads what an earlier version wrote.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        successDays = try container.decodeIfPresent([LocalDay].self, forKey: .successDays) ?? []
+        lastRequest = try container.decodeIfPresent(Request.self, forKey: .lastRequest)
+        excludedDay = try container.decodeIfPresent(LocalDay.self, forKey: .excludedDay)
+        hasUnfinishedPlay = try container.decodeIfPresent(Bool.self, forKey: .hasUnfinishedPlay) ?? false
+        timeZoneIdentifier = try container.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
+    }
+
     /// A stored value this code could not have written is not trusted.
     var isConsistent: Bool {
         successDays.count <= Self.requiredDays && zip(successDays, successDays.dropFirst()).allSatisfy { $0 < $1 }
@@ -105,8 +118,8 @@ nonisolated struct ReviewRequestHistory: Codable, Equatable, Sendable {
 protocol ReviewRequestHistoryStore {
     /// An empty history when nothing is stored yet; throws when what is stored cannot be read.
     func load() throws -> ReviewRequestHistory
-    /// Returns only once the history is stored.
-    func save(_ history: ReviewRequestHistory) throws
+    /// With `durably`, returns only once the history has left this process.
+    func save(_ history: ReviewRequestHistory, durably: Bool) throws
 }
 
 struct ReviewRequestDefaultsStore: ReviewRequestHistoryStore {
@@ -123,10 +136,10 @@ struct ReviewRequestDefaultsStore: ReviewRequestHistoryStore {
         return history
     }
 
-    func save(_ history: ReviewRequestHistory) throws {
+    func save(_ history: ReviewRequestHistory, durably: Bool) throws {
         let data = try JSONEncoder().encode(history)
         defaults.set(data, forKey: key)
-        // A request may follow at once, so wait until the value left this process.
-        guard defaults.synchronize(), defaults.data(forKey: key) == data else { throw StoreError.notSaved }
+        guard defaults.data(forKey: key) == data else { throw StoreError.notSaved }
+        if durably, !defaults.synchronize() { throw StoreError.notSaved }
     }
 }

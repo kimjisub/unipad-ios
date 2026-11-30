@@ -1232,6 +1232,11 @@ final class PlayViewModel {
         reviewSession.quitByPerson()
     }
 
+    /// The play screen finished leaving; the screen under it is in full view.
+    func screenLeft() {
+        reviewSession.screenLeft()
+    }
+
     // MARK: - Volume Control
 
     func setVolume(level: Int) {

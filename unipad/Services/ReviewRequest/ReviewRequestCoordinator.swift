@@ -89,12 +89,13 @@ final class ReviewRequestCoordinator {
         update { $0.packFailed(on: $1) }
     }
 
-    func transferStarted() {
+    /// A download or import runs; no request while any does.
+    func transferring<T>(_ work: () async throws -> T) async rethrows -> T {
         transfers += 1
         drop()
+        defer { transfers -= 1 }
+        return try await work()
     }
-
-    func transferEnded() { transfers -= 1 }
 
     // MARK: - Performances
 
@@ -160,8 +161,10 @@ final class ReviewRequestCoordinator {
         guard chance == .resting else { return }
         drop()
         guard conditionsHold(dependencies), let request = dependencies.makeRequest() else { return }
-        // Saved first: a request that cannot be remembered could be repeated.
-        guard update({ history, _ in history.requested(at: dependencies.now(), version: dependencies.version) }) else { return }
+        // Saved first, and waited for: a request that cannot be remembered could be repeated.
+        guard update(durably: true, { history, _ in
+            history.requested(at: dependencies.now(), version: dependencies.version)
+        }) else { return }
         request()
         dependencies.recordRequest()
     }
@@ -180,7 +183,7 @@ final class ReviewRequestCoordinator {
 
     /// False when the change could not be stored; nothing is asked for the rest of this run then.
     @discardableResult
-    private func update(_ change: (inout ReviewRequestHistory, LocalDay) -> Void) -> Bool {
+    private func update(durably: Bool = false, _ change: (inout ReviewRequestHistory, LocalDay) -> Void) -> Bool {
         guard let dependencies else { return false }
         do {
             let stored = try dependencies.store.load()
@@ -189,7 +192,7 @@ final class ReviewRequestCoordinator {
             let today = LocalDay(dependencies.now(), in: timeZone)
             history.noteTimeZone(timeZone.identifier, today: today)
             change(&history, today)
-            if history != stored { try dependencies.store.save(history) }
+            if history != stored { try dependencies.store.save(history, durably: durably) }
             return true
         } catch {
             storageFailed = true

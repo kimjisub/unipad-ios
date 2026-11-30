@@ -36,7 +36,7 @@ struct ReviewRequestHistoryTests {
             let counted = history.recordSuccess(on: LocalDay(ReviewRequestFixture.firstNoon + 86_400, in: seoul), in: seoul)
             #expect(counted)
             history.playOpened()
-            try store.save(history)
+            try store.save(history, durably: true)
             let loaded = try ReviewRequestDefaultsStore(defaults: store.defaults).load()
             #expect(loaded == history)
         }
@@ -55,6 +55,19 @@ struct ReviewRequestHistoryTests {
                 store.defaults.set(Data("{\"successDays\":[\(list)],\"hasUnfinishedPlay\":false}".utf8), forKey: store.key)
                 #expect(throws: (any Error).self) { try store.load() }
             }
+        }
+    }
+
+    /// A later version may add a field; what an earlier one stored still reads, the rest at its start.
+    @Test func aStoredValueWithoutSomeFieldsIsRead() throws {
+        try withStore { store in
+            store.defaults.set(Data("{\"successDays\":[{\"value\":20261201}]}".utf8), forKey: store.key)
+            let history = try store.load()
+            #expect(history.successDays == [LocalDay(ReviewRequestFixture.firstNoon, in: seoul)])
+            #expect(history.lastRequest == nil)
+            #expect(history.excludedDay == nil)
+            #expect(!history.hasUnfinishedPlay)
+            #expect(history.timeZoneIdentifier == nil)
         }
     }
 

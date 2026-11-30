@@ -367,7 +367,7 @@ struct ReviewRequestCoordinatorTests {
         case .scroll: f.coordinator.listScrolled()
         case .otherScreenOrAppAway: f.coordinator.setBlocked(.app, true); f.coordinator.setBlocked(.app, false)
         case .dialog: f.coordinator.setBlocked(.list, true); f.coordinator.setBlocked(.list, false)
-        case .transfer: f.coordinator.transferStarted(); f.coordinator.transferEnded()
+        case .transfer: await f.coordinator.transferring {}
         case .anotherPack: f.coordinator.playOpened(); f.coordinator.playClosed()
         }
         #expect(f.coordinator.chance == .none)
@@ -420,10 +420,13 @@ struct ReviewRequestCoordinatorTests {
         let f = ReviewRequestFixture()
         f.playOnDays(2)
         f.nextDay()
-        f.coordinator.transferStarted()
+        let (finish, finished) = AsyncStream.makeStream(of: Void.self)
+        let transfer = Task { await f.coordinator.transferring { for await _ in finish {} } }
+        await f.settle()
         f.play()
         await f.restOnList()
-        f.coordinator.transferEnded()
+        finished.finish()
+        await transfer.value
         #expect(f.requests == 0)
     }
 
@@ -615,6 +618,18 @@ struct ReviewRequestCoordinatorTests {
         f.play()
         await f.restOnList()
         #expect(f.requests == 0)
+    }
+
+    /// Opening and closing the play screen does not wait for the disk; only the request does.
+    @Test func onlyTheRequestWaitsForItsSave() async {
+        let f = ReviewRequestFixture()
+        f.playOnDays(3)
+        #expect(f.store.saves > 0)
+        #expect(f.store.durableSaves == 0)
+        await f.restOnList()
+        #expect(f.requests == 1)
+        #expect(f.store.durableSaves == 1)
+        #expect(f.historyAtRequest?.lastRequest != nil)
     }
 
     @Test func aHistoryThatCannotBeReadIsNeitherUsedNorReplaced() async {

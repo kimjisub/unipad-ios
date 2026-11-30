@@ -11,15 +11,17 @@ final class ReviewRequestFixture {
         var loadFails = false
         var saveFails = false
         private(set) var saves = 0
+        private(set) var durableSaves = 0
 
         func load() throws -> ReviewRequestHistory {
             if loadFails { throw Failure() }
             return history
         }
 
-        func save(_ history: ReviewRequestHistory) throws {
+        func save(_ history: ReviewRequestHistory, durably: Bool) throws {
             if saveFails { throw Failure() }
             saves += 1
+            if durably { durableSaves += 1 }
             self.history = history
         }
     }

@@ -104,18 +104,16 @@ struct MainView: View {
 
                 // The importer copies the file from where it is; access lasts until it is done.
                 Task {
-                    reviewRequests.transferStarted()
-                    defer {
-                        url.stopAccessingSecurityScopedResource()
-                        reviewRequests.transferEnded()
-                    }
+                    defer { url.stopAccessingSecurityScopedResource() }
                     let workspace = WorkspaceManager.shared.downloadWorkspace.url
                     let importer = UniPackImporter()
                     let delegate = MainViewImportDelegate(viewModel: vm)
                     // The delegate already shows the error; the thrown value is only reported.
                     var importedFolder: URL?
                     do {
-                        importedFolder = try await importer.importPack(from: url, to: workspace, delegate: delegate)
+                        importedFolder = try await reviewRequests.transferring {
+                            try await importer.importPack(from: url, to: workspace, delegate: delegate)
+                        }
                         UsageAnalytics.shared.packImportSucceeded(source: .file)
                     } catch {
                         UsageAnalytics.shared.packImportFailed(source: .file, error: error)

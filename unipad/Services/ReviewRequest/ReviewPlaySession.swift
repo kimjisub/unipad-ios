@@ -75,6 +75,9 @@ final class ReviewPlaySession {
         }
     }
 
+    /// The play screen finished leaving, so the screen under it is in full view.
+    func screenLeft() { coordinator.playScreenLeft() }
+
     /// The play screen is gone, however it was left.
     func closed() {
         isFinished = true
