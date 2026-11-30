@@ -62,6 +62,39 @@ struct AutoMappingChainTimingTests {
         }
     }
 
+    /// Pressing pads by hand turns a pad's sounds; the song still counts its presses from the first.
+    @Test(arguments: 0...3)
+    func mappingAfterPressesUsesTheLengthsOfTheSongsSounds(presses: Int) async throws {
+        let pack = try Pack(
+            keySound: "1 1 1 first.wav\n1 1 1 voice.wav\n",
+            autoPlay: "t 1 1\nd 100\nt 1 1\nd 100\nt 1 1\n")
+        defer { pack.remove() }
+        let opened = pack.open()
+        for _ in 0..<presses { opened.soundPush(c: 0, x: 0, y: 0) }
+
+        try await pack.map(opened, lengths: ["first.wav": 400, "voice.wav": 250])
+
+        #expect((try pack.autoPlayText()) == "d 1000\nt 1 1\nd 400\nt 1 1\nd 250\nt 1 1\n")
+    }
+
+    @Test(arguments: 0...3)
+    func rereadingAfterPressesKeepsThePageOfEveryPress(presses: Int) throws {
+        let pack = try Pack(
+            keySound: "1 1 1 first.wav\n1 1 1 move.wav 1 2\n2 1 2 drum.wav\n",
+            autoPlay: "t 1 1\nd 200\nt 1 2\nd 200\nt 1 2\n")
+        defer { pack.remove() }
+        let opened = pack.open()
+        for _ in 0..<presses { opened.soundPush(c: 0, x: 0, y: 0) }
+
+        opened.reloadAutoPlay()
+
+        let pages = try #require(opened.autoPlayTable).elements.compactMap { element -> Int? in
+            guard case .on(_, _, let chain, _) = element else { return nil }
+            return chain
+        }
+        #expect(pages == [0, 0, 0])
+    }
+
     private final class Listener: UniPackAutoMapperListener {
         var error: Error?
         var done = false
@@ -104,9 +137,13 @@ struct AutoMappingChainTimingTests {
             }
         }
 
-        func map(lengths: [String: Int]) async throws {
+        func autoPlayText() throws -> String {
+            try String(contentsOf: root.appending(path: "autoPlay"), encoding: .utf8)
+        }
+
+        func map(_ opened: UniPackFolder? = nil, lengths: [String: Int]) async throws {
             let listener = Listener()
-            await UniPackAutoMapper(unipack: open(), listener: listener, soundLength: { url in
+            await UniPackAutoMapper(unipack: opened ?? open(), listener: listener, soundLength: { url in
                 lengths[url.lastPathComponent].map(Double.init)
             }).start().value
             if let error = listener.error { throw error }

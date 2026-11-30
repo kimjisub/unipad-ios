@@ -124,12 +124,14 @@ nonisolated class UniPack: Equatable, Hashable {
         return sounds.first
     }
 
+    /// The sound of the pad's press number `num` from the first, wherever presses have turned its queue to.
     func soundGet(c: Int, x: Int, y: Int, num: Int) -> Sound? {
         tableLock.lock()
         defer { tableLock.unlock() }
         guard let sounds = soundTable?[safe: c]?[safe: x]?[safe: y] ?? nil else { return nil }
         guard !sounds.isEmpty else { return nil }
-        return sounds[num % sounds.count]
+        let targetNum = num % sounds.count
+        return sounds.first { $0.num == targetNum }
     }
 
     func soundPush(c: Int, x: Int, y: Int) {
