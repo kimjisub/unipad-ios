@@ -892,7 +892,7 @@ final class PlaybackStopTests: XCTestCase {
         )
     }
 
-    /// Runs `work` on the audio worker, where the engine's taps and its start and stop belong.
+    /// Runs `work` on the audio worker, where the engine's start and stop belong.
     private func onAudioWorker(_ work: @escaping @Sendable () -> Void) async {
         await withCheckedContinuation { continuation in
             AudioSessionWorker.shared.run(work) { continuation.resume() }
@@ -901,26 +901,6 @@ final class PlaybackStopTests: XCTestCase {
 
     private func audioEngine(of engine: SoundEngine) throws -> AVAudioEngine {
         try XCTUnwrap(Mirror(reflecting: engine).children.first { $0.label == "engine" }?.value as? AVAudioEngine)
-    }
-
-    /// Records the final mix of the real-time engine while `body` runs, and has removed the tap by the
-    /// time this returns, so the screen model's clean-up stops an engine nobody records any more. The
-    /// recording is attached as `final-mix.wav`.
-    private func recordingMix(
-        of engine: SoundEngine,
-        _ body: (MixRecording, Double) async throws -> Void
-    ) async throws {
-        let audio = try audioEngine(of: engine)
-        let mix = MixRecording()
-        await onAudioWorker {
-            audio.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in mix.record(buffer) }
-        }
-        let rate = audio.mainMixerNode.outputFormat(forBus: 0).sampleRate
-        var failure: Error?
-        do { try await body(mix, rate) } catch { failure = error }
-        await onAudioWorker { audio.mainMixerNode.removeTap(onBus: 0) }
-        try attachMix(mix, rate: rate)
-        if let failure { throw failure }
     }
 
     private func attachMix(_ mix: MixRecording, rate: Double) throws {
@@ -1152,6 +1132,11 @@ final class PlaybackStopTests: XCTestCase {
 
     /// A pad takes an idle player node without stopping it. A node that played to its end before the
     /// engine stopped and started again (a route change) still has to play the next sound in full.
+    ///
+    /// Rendered offline, as the one-shot test above: a hosted CI simulator's real-time output once
+    /// replaced 604 frames in the middle of the next sound with silence while keeping its length. The
+    /// engine stops and restarts through the same calls as in the app; manual rendering stays on
+    /// across the restart.
     func testIdleVoicePlaysInFullAfterTheEngineRestarts() async throws {
         let root = try pack(loop: 1)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -1161,25 +1146,40 @@ final class PlaybackStopTests: XCTestCase {
         let vm = try await loaded(root)
         defer { vm.cleanup() }
         let engine = try XCTUnwrap(vm.soundEngine)
-        let audio = try audioEngine(of: engine)
-        try await recordingMix(of: engine) { mix, rate in
+        try await recordingOfflineMix(of: engine) { audio, mix, rate in
+            let output = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: audio.manualRenderingFormat, frameCapacity: 480))
+            func render(_ cycles: Int) throws {
+                for _ in 0..<cycles {
+                    XCTAssertEqual(try audio.renderOffline(480, to: output), .success)
+                    XCTAssertEqual(output.frameLength, 480)
+                    mix.record(output)
+                }
+            }
             vm.padTouch(x: 0, y: 0, isDown: true, trigger: .pad(.screen))
+            // 200 ms holds the first sound and the silence after it.
+            try render(20)
             try await wait(for: "the first sound", until: { engine.activeVoiceCount == 0 })
             await onAudioWorker { audio.stop() }
             // The gate finds the engine stopped, ignores this pad and restarts the engine.
             vm.padTouch(x: 0, y: 1, isDown: true, trigger: .pad(.screen))
             XCTAssertEqual(engine.playsStarted, 1)
             try await wait(for: "the engine restart", until: { !engine.isPlaybackSuppressed })
+            XCTAssertTrue(audio.isRunning)
+            XCTAssertTrue(audio.isInManualRenderingMode)
             vm.padTouch(x: 0, y: 1, isDown: true, trigger: .pad(.screen))
             XCTAssertEqual(engine.playsStarted, 2)
-            try await wait(for: "the next pad", until: { engine.activeVoiceCount == 0 })
-            try await wait(for: "the mix after the next sound", until: {
-                mix.samples.contains { abs($0 - 0.25) < 0.02 } && mix.silentFramesAfterLastSound(below: 0.01) >= Int(rate * 0.2)
-            })
+            // 300 ms holds the next sound and 200 ms of silence.
+            try render(30)
 
-            let next = try XCTUnwrap(stretch(at: 0.25, in: mix.samples))
-            report("MIX restart rate=\(rate) unbrokenNextFrames=\(next.count) expected=\(Int(rate * 0.1))")
+            // Read before waiting for the next sound's release: a node that stays silent never
+            // releases its voice.
+            let samples = mix.samples
+            let first = try XCTUnwrap(stretch(at: 0.125, in: samples))
+            let next = try XCTUnwrap(stretch(at: 0.25, in: samples, from: first.upperBound), "the idle node played nothing after the engine restarted")
+            report("MIX restart rate=\(rate) unbrokenFirstFrames=\(first.count) unbrokenNextFrames=\(next.count) expected=\(Int(rate * 0.1))")
+            XCTAssertEqual(Double(first.count), rate * 0.1, accuracy: rate * 0.003, "the first sound did not play in full")
             XCTAssertEqual(Double(next.count), rate * 0.1, accuracy: rate * 0.003, "the idle node did not play after the engine restarted")
+            try await wait(for: "the next pad", until: { engine.activeVoiceCount == 0 })
         }
     }
 
@@ -1289,7 +1289,7 @@ final class PlaybackStopTests: XCTestCase {
     }
 }
 
-/// The first channel of everything a tap hands over, in order.
+/// The first channel of every rendered buffer, in order.
 private nonisolated final class MixRecording: @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [Float] = []
@@ -1299,14 +1299,6 @@ private nonisolated final class MixRecording: @unchecked Sendable {
         guard let channel = buffer.floatChannelData?[0] else { return }
         let frames = UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))
         lock.withLock { recorded.append(contentsOf: frames) }
-    }
-
-    /// Zero until something louder than `threshold` has been recorded.
-    func silentFramesAfterLastSound(below threshold: Float) -> Int {
-        lock.withLock {
-            guard let last = recorded.lastIndex(where: { abs($0) >= threshold }) else { return 0 }
-            return recorded.count - last - 1
-        }
     }
 
     func write(to url: URL, sampleRate: Double) throws {
