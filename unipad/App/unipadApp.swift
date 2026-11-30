@@ -169,11 +169,13 @@ struct unipadApp: App {
                         .frame(width: 1, height: 1)
                         .allowsHitTesting(false)
                 }
+#if os(iOS)
                 if ReviewRequestTestSupport.isRequested {
                     ReviewRequestTestStatusView()
                         .frame(width: 1, height: 1)
                         .allowsHitTesting(false)
                 }
+#endif
             }
 #endif
 #if os(iOS)
