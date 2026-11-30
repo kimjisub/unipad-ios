@@ -163,10 +163,13 @@ final class PlayViewModel {
     @ObservationIgnored private var userPausedTimedPlayback = false
 
     @ObservationIgnored private let usageSession: PlaySessionTracker
+    @ObservationIgnored private let reviewSession: ReviewPlaySession
     @ObservationIgnored private let crashKeys: PlayCrashKeys
 
-    init(usageAnalytics: UsageAnalytics = .shared, crashKeys: PlayCrashKeys? = nil) {
+    init(usageAnalytics: UsageAnalytics = .shared, reviewRequests: ReviewRequestCoordinator = .shared,
+         crashKeys: PlayCrashKeys? = nil) {
         usageSession = usageAnalytics.makePlaySession()
+        reviewSession = reviewRequests.makePlaySession()
         self.crashKeys = crashKeys ?? PlayCrashKeys(crashlytics: FirebaseManager.shared.crashlytics)
         scbWatermark.setCheckedSilently(PreferenceManager.shared.watermark)
     }
@@ -199,6 +202,7 @@ final class PlayViewModel {
         guard unipack == nil else { return }
         logger.info("loadUnipack: path=\(path)")
         usageSession.loadStarted()
+        reviewSession.opened()
         unipackLoading = true
         loadingPhase = "info"
         loadingPhaseIndex = 0
@@ -219,6 +223,7 @@ final class PlayViewModel {
             unipackLoadError = pack.errorDetail
             unipackLoading = false
             usageSession.loadFailed(.invalidPack)
+            reviewSession.failed()
             return
         }
 
@@ -678,6 +683,7 @@ final class PlayViewModel {
             let owner = padHolds[hold]?[input] ?? UUID()
             padHolds[hold, default: [:]][input] = owner
             usageSession.playTriggered(trigger)
+            reviewSession.triggered(trigger)
             logger.debug("padTouch DOWN x=\(x) y=\(y) chain=\(self.chain.value)")
 
             if autoPlayRunner?.stepMode == true {
@@ -983,6 +989,7 @@ final class PlayViewModel {
     private func applyModeFlags(_ runner: AutoPlayRunner, _ mode: PlayMode) {
         switch mode {
         case .autoPlay:
+            reviewSession.autoPlayTurnedOn()
             runner.prepareStepForAutoplay()
             runner.practiceGuide = false
             runner.stepMode = false
@@ -1202,7 +1209,7 @@ final class PlayViewModel {
                 case 4: scbHideUI.toggleChecked()
                 case 5: scbWatermark.toggleChecked()
                 case 6: scbProLightMode.toggleChecked()
-                case 7: quitRequested = true
+                case 7: requestQuit(byPerson: true)
                 default: break
                 }
             } else if f >= Self.chainIndexOffset, f < Self.chainIndexOffset + Self.topBarCount {
@@ -1211,7 +1218,19 @@ final class PlayViewModel {
         }
     }
 
-    var quitRequested = false
+    /// Asks the play screen to close; `quitIsByPerson` tells a person's choice from a failure.
+    private(set) var quitRequested = false
+    private(set) var quitIsByPerson = false
+
+    private func requestQuit(byPerson: Bool) {
+        quitIsByPerson = byPerson
+        quitRequested = true
+    }
+
+    /// The person chose to leave the performance; the screen closes next.
+    func leftByPerson() {
+        reviewSession.quitByPerson()
+    }
 
     // MARK: - Volume Control
 
@@ -1270,6 +1289,7 @@ final class PlayViewModel {
 
     func onPause() {
         isAppAway = true
+        reviewSession.setInFront(false)
         suspendPlayback()
         autoPlayRunner?.appWentAway()
         ledRunner?.appWentAway()
@@ -1283,6 +1303,7 @@ final class PlayViewModel {
     func onResume() {
         guard enable else { return }
         isAppAway = false
+        reviewSession.setInFront(!isCovered)
         autoPlayRunner?.appReturned()
         ledRunner?.appReturned()
         soundEngine?.appBecameActive()
@@ -1321,7 +1342,7 @@ final class PlayViewModel {
         isCovered = false
         crashKeys.screenShown()
         onResume()
-        if quitsWhenShown { quitRequested = true }
+        if quitsWhenShown { requestQuit(byPerson: false) }
     }
 
     /// The launchpad this screen lights; none while another screen covers it and has the launchpad.
@@ -1348,6 +1369,7 @@ final class PlayViewModel {
         scbTraceLog.setCheckedSilently(false)
         padHolds.removeAll()
         usageSession.ended()
+        reviewSession.closed()
         enable = false
         stopVolumeObserver()
         if let adapter = midiControllerAdapter {
@@ -1397,10 +1419,12 @@ final class PlayViewModel {
         if report.nothingPlays {
             soundLoadFailure = report
             usageSession.loadFailed(.soundEngine)
+            reviewSession.failed()
             return
         }
         if !report.entries.isEmpty { soundLoadNotice = report }
         usageSession.loadSucceeded()
+        reviewSession.ready()
         startReady = true
         // onResume() is gated on this and nothing set it: after backgrounding, MIDI input, the
         // launchpad LEDs and the volume observer stayed dead until the screen was re-entered.
@@ -1418,9 +1442,10 @@ final class PlayViewModel {
         guard enable else { return }
         soundLoadingActive = false
         usageSession.loadFailed(.soundEngine)
+        reviewSession.failed()
         toastMessage = String(localized: "outOfCPU")
         // PlayView closes the screen on top, which is not this one while another covers it.
-        if isCovered { quitsWhenShown = true } else { quitRequested = true }
+        if isCovered { quitsWhenShown = true } else { requestQuit(byPerson: false) }
     }
 
     /// One line per reason, with how many files it covers, in a fixed order.
@@ -1449,6 +1474,7 @@ final class PlayViewModel {
     func onLoadFailed(_ error: Error) {
         unipackLoadError = error.localizedDescription
         usageSession.loadFailed(UsageErrorType.classify(error))
+        if !error.isPersonCancellation { reviewSession.failed() }
     }
 }
 

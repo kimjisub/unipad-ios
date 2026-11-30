@@ -17,6 +17,11 @@ final class AppRouter {
         return false
     }
 
+    /// A play screen is open, on top or under another screen.
+    var isPlayOpen: Bool {
+        routeStack.contains { if case .play = $0 { true } else { false } }
+    }
+
     func navigate(to route: Route) {
         routeStack.append(route)
         path.append(route)
@@ -79,6 +84,8 @@ final class AppRouter {
     private func importFile(at url: URL) async {
         let workspace = WorkspaceManager.shared.downloadWorkspace.url
         let importer = UniPackImporter()
+        ReviewRequestCoordinator.shared.transferStarted()
+        defer { ReviewRequestCoordinator.shared.transferEnded() }
 
         do {
             let importedFolder = try await importer.importPack(from: url, to: workspace, delegate: nil)

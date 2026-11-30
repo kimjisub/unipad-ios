@@ -13,6 +13,7 @@ private final class RecordingCrashlytics: CrashlyticsServiceProtocol, @unchecked
     }
 
     func setCustomValue(_ value: String?, forKey key: String) {}
+    func didCrashDuringPreviousExecution() -> Bool { false }
 }
 
 @MainActor

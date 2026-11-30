@@ -103,7 +103,7 @@ struct PlayView: View {
             return .handled
         }
         .onChange(of: vm.quitRequested) { _, quit in
-            if quit { router.pop() }
+            if quit { leave(vm.quitIsByPerson ? .person : .failure) }
         }
         .onAppear {
             stackDepth = router.path.count
@@ -132,6 +132,7 @@ struct PlayView: View {
                 vm.screenCovered()
             } else {
                 vm.cleanup()
+                ReviewRequestCoordinator.shared.playScreenLeft()
             }
         }
         .onChange(of: router.path.count) { _, count in
@@ -409,7 +410,7 @@ struct PlayView: View {
             PlayOptionPanel(
                 vm: vm,
                 theme: theme,
-                onQuit: { router.pop() }
+                onQuit: { leave(.person) }
             )
             .transition(.asymmetric(
                 insertion: .move(edge: .trailing).animation(.easeOut(duration: 0.3)),
@@ -449,7 +450,7 @@ struct PlayView: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
                     Button {
-                        router.pop()
+                        leave(.failure)
                     } label: {
                         Text(String(localized: "quit"))
                             .font(.system(size: 15, weight: .semibold))
@@ -494,7 +495,7 @@ struct PlayView: View {
                             retryLoad()
                         }
                         soundFailureButton("sound_load_pack_list", id: "soundLoadPackListButton", prominent: true) {
-                            router.pop()
+                            leave(.failure)
                         }
                     }
                     .padding(.top, 8)
@@ -528,6 +529,18 @@ struct PlayView: View {
     }
 
     // MARK: - Back Action
+
+    private enum LeaveCause {
+        /// The quit control, on this screen's menu or on the controller.
+        case person
+        /// The pack or its sounds could not be opened.
+        case failure
+    }
+
+    private func leave(_ cause: LeaveCause) {
+        if cause == .person { vm.leftByPerson() }
+        router.pop()
+    }
 
     private func handleBackAction() {
         vm.toggleOptionWindow(!vm.isOptionWindowVisible)

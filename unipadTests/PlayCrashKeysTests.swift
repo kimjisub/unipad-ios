@@ -19,6 +19,8 @@ struct PlayCrashKeysTests {
             writes += 1
             onWrite()
         }
+
+        func didCrashDuringPreviousExecution() -> Bool { false }
     }
 
     private let crashlytics = RecordingCrashlytics()

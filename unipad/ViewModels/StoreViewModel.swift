@@ -149,7 +149,9 @@ final class StoreViewModel {
         let workspace = workspaceManager.downloadWorkspace.url
         let downloader = makeDownloader()
 
+        ReviewRequestCoordinator.shared.transferStarted()
         Task {
+            defer { ReviewRequestCoordinator.shared.transferEnded() }
             let receipt = Task { await accounting.issueReceipt(code: itemId) }
             let delegate = StoreDownloadDelegate(viewModel: self, itemId: itemId, accounting: accounting, receipt: receipt)
             let resolvedURL: String
