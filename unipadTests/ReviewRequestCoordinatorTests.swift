@@ -218,6 +218,25 @@ struct ReviewRequestCoordinatorTests {
         #expect(f.successDays.count == 3)
     }
 
+    /// The app stays in front, so nothing but the end of the wait sees the new time zone.
+    @Test func aTimeZoneChangedWhileWaitingInFrontStopsTheRequest() async {
+        let f = ReviewRequestFixture()
+        f.playOnDays(3)
+        f.returnToList()
+        await f.settle { f.rest.waits.count == 1 }
+        f.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        f.rest.end()
+        await f.settle { f.coordinator.chance == .none }
+        #expect(f.requests == 0)
+        #expect(f.store.history.lastRequest == nil)
+        #expect(f.store.history.timeZoneIdentifier == "Asia/Tokyo")
+        #expect(f.successDays.count == 3)
+        f.nextDay()
+        f.play()
+        await f.restOnList()
+        #expect(f.requests == 1)
+    }
+
     // MARK: - Failures and recovery
 
     @Test func aFailureTakesTheDaySuccessAndItsRequestAlsoAfterARelaunch() async {
@@ -250,6 +269,31 @@ struct ReviewRequestCoordinatorTests {
         f.play()
         await f.restOnList()
         #expect(f.requests == 1)
+    }
+
+    /// 23:58: 100 s with a moment away, then the sounds fail; after midnight a new try lasts 30 s.
+    @Test(arguments: [false, true])
+    func timeBeforeAFailureDoesNotCountForTheNextTry(awayAfterTheFailure: Bool) {
+        let f = ReviewRequestFixture()
+        f.now += 11 * 3_600 + 58 * 60
+        f.turnOn()
+        let session = f.coordinator.makePlaySession()
+        session.opened()
+        session.ready()
+        session.triggered(.pad(.screen))
+        f.uptime += 100
+        if awayAfterTheFailure { session.failed() }
+        session.setInFront(false)
+        session.setInFront(true)
+        if !awayAfterTheFailure { session.failed() }
+        f.now += 3 * 60
+        f.uptime += 3 * 60
+        session.ready()
+        session.triggered(.pad(.screen))
+        f.uptime += 30
+        session.quitByPerson()
+        session.closed()
+        #expect(f.successDays.isEmpty)
     }
 
     @Test func aFailureWhileWaitingStopsTheRequest() async {

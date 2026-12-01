@@ -107,9 +107,11 @@ final class ReviewRequestCoordinator {
 
     func playSucceeded() {
         guard let dependencies else { return }
-        var counted = false
-        let saved = update { counted = $0.recordSuccess(on: $1, in: dependencies.timeZone()) }
-        guard saved, counted, conditionsHold(dependencies) else { return }
+        var mayAsk = false
+        let saved = update { history, today in
+            mayAsk = history.recordSuccess(on: today, in: dependencies.timeZone()) && allowsRequest(history, dependencies)
+        }
+        guard saved, mayAsk else { return }
         chance = .returning
     }
 
@@ -160,19 +162,24 @@ final class ReviewRequestCoordinator {
     private func rested(_ dependencies: Dependencies) {
         guard chance == .resting else { return }
         drop()
-        guard conditionsHold(dependencies), let request = dependencies.makeRequest() else { return }
+        guard let request = dependencies.makeRequest() else { return }
+        // Decided again on the history as it is now, with a time zone changed during the wait noted.
         // Saved first, and waited for: a request that cannot be remembered could be repeated.
+        var asks = false
         guard update(durably: true, { history, _ in
+            guard allowsRequest(history, dependencies) else { return }
             history.requested(at: dependencies.now(), version: dependencies.version)
-        }) else { return }
+            asks = true
+        }), asks else { return }
         request()
         dependencies.recordRequest()
     }
 
     // MARK: - Conditions
 
-    private func conditionsHold(_ dependencies: Dependencies) -> Bool {
-        guard !storageFailed, isRemotelyOn(dependencies), let history = try? dependencies.store.load() else { return false }
+    /// `history` must already have this moment's time zone noted, as `update` does.
+    private func allowsRequest(_ history: ReviewRequestHistory, _ dependencies: Dependencies) -> Bool {
+        guard !storageFailed, isRemotelyOn(dependencies) else { return false }
         return history.mayRequest(at: dependencies.now(), in: dependencies.timeZone(), version: dependencies.version)
     }
 

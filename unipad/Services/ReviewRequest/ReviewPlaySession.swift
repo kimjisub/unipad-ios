@@ -34,10 +34,12 @@ final class ReviewPlaySession {
 
     func ready() { isReady = true }
 
-    /// The pack or its sounds could not be opened.
+    /// The pack or its sounds could not be opened. A later try starts its time from its own press.
     func failed() {
         isReady = false
         startedByHuman = false
+        countedTime = 0
+        countingSince = nil
         coordinator.packFailed()
     }
 

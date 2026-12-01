@@ -50,9 +50,14 @@ enum ReviewRequestTestSupport {
     private static func seed(_ store: ReviewRequestDefaultsStore) {
         guard store.defaults.object(forKey: store.key) == nil else { return }
         let timeZone = TimeZone.autoupdatingCurrent
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let now = Date()
         var history = ReviewRequestHistory()
+        // Calendar days, not 24-hour steps: a daylight saving change would put two steps on one day.
         for daysAgo in stride(from: UserDefaults.standard.integer(forKey: "UniPadReviewDays"), to: 0, by: -1) {
-            _ = history.recordSuccess(on: LocalDay(Date(timeIntervalSinceNow: -86_400 * Double(daysAgo)), in: timeZone), in: timeZone)
+            guard let date = calendar.date(byAdding: .day, value: -daysAgo, to: now) else { continue }
+            _ = history.recordSuccess(on: LocalDay(date, in: timeZone), in: timeZone)
         }
         try? store.save(history, durably: true)
     }
