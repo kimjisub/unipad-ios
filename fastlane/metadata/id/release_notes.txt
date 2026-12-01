@@ -1,0 +1,8 @@
+- Perbaiki suara Putar Otomatis salah jelang ganti halaman.
+- Langkah jaga nada selesai saat ganti halaman manual.
+- Perbaiki pad senyap di sebagian suara Vorbis.
+- Pemetaan Otomatis: perbaiki durasi suara & halaman usai main pad.
+- Latihan Panduan: panduan tetap nyala hingga waktunya bila nada berikut beda halaman.
+- Label Putar Otomatis di Pustaka & Toko sesuai bahasa aplikasi.
+- Tambah bahasa Indonesia & Portugis Brasil ke Panduan memulai.
+- Bantuan koneksi tampilkan apakah sinyal pad masuk.

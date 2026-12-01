@@ -1,7 +1,8 @@
-- The Launchpad selection screen shows connection status and what to try next, with help tailored to the current state. It stays open when a device is missing, cannot be opened, has an unknown model, or disconnects.
-- Play continues when a disconnected audio output is replaced by another external output. If only the device speaker remains, AutoPlay pauses and playing sounds stop; tap Play to resume AutoPlay.
-- The play options panel uses your theme's accent color. Themes without a custom accent keep the existing colors.
-- Themes without a version in theme.json now import successfully and show version 1.0.
-- "Create your own theme" opens the theme creation guide, in Korean when the app is set to Korean and in English otherwise.
-- Fixed the store's Back button being covered by the status bar in some window positions.
-- Fixed incorrect pad light colors on Launchpad S and Launchpad Mini mk1 running CoreFW after confirming "Launchpad (CoreFW)", either manually or automatically after five seconds.
+- Fixed wrong AutoPlay sounds just before a page change.
+- Step practice keeps completed notes on manual page switches.
+- Fixed silent pads with some Vorbis sounds.
+- Fixed auto mapping sound lengths and pages after playing pads.
+- Guide practice keeps lit guides on until due if the next note is on another page.
+- Library and Store AutoPlay labels now use the app language.
+- Added Indonesian and Brazilian Portuguese to the first-pack guide.
+- Connection help shows if a pad signal arrived.
