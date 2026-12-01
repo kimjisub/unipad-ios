@@ -151,7 +151,7 @@ final class RealtimeDatabaseService: FirestoreServiceProtocol {
     }
 
     func incrementDownloadCount(for itemId: String) async throws {
-        // Kept for existing conformers; store saves use DownloadAccounting instead of the legacy counter.
+        // Store download count updates are handled by backend download endpoint in current architecture.
     }
 
     private func fetchRealtimeData(path: String) async throws -> Data {
