@@ -4,3 +4,5 @@
 1 1 4 right.wav 1
 1 1 5 silence.wav 1
 1 1 6 pad-a.wav 0
+1 2 1 pad-mp3.mp3 1
+1 2 2 pad-ogg.ogg 1

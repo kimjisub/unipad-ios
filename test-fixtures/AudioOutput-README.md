@@ -6,7 +6,7 @@ The first and last 10 ms fade to zero. Peak amplitude is 8000 (about -12.25 dBFS
 The committed WAVs are the reference waveforms; `manifest.json` records their
 SHA-256 hashes, channel order, frequencies, and exact pad mapping.
 
-All pads use chain 1, row 1:
+Row 1 holds the PCM references, all on chain 1:
 
 | Column | Left | Right | Behavior |
 | --- | --- | --- | --- |
@@ -18,7 +18,26 @@ All pads use chain 1, row 1:
 | 6 | 440 Hz | 880 Hz | Repeat while held; release stops it |
 | 8 | No mapping | No mapping | Press without a playback request |
 
-Columns 1 and 2 can overlap to check mixed output. There are no LEDs or autoplay
+Row 2 holds compressed references. Most compressed sounds in real packs are MP3,
+which the system decodes; the UniPack guide recommends Ogg Vorbis, which the app
+falls back to its own decoder for when the system reader cannot open it. Each is
+encoded from a one-second 44.1 kHz stereo tone with the same 10 ms fades and peak,
+so it is also resampled to the 48 kHz the app plays at:
+
+| Column | File | Left | Right | Encoder |
+| --- | --- | --- | --- | --- |
+| 1 | `pad-mp3.mp3` | 520 Hz | 1240 Hz | LAME 3.100, `--noreplaygain -b 192` |
+| 2 | `pad-ogg.ogg` | 760 Hz | 1520 Hz | oggenc (vorbis-tools 1.4.3), `-q 6 -s 1` |
+
+Encoder output depends on its version, so the generator refuses any other version.
+Without these encoders, `--reuse-encoded test-fixtures/AudioOutput` copies the
+committed compressed files after checking their hashes, and the fixture tests
+decode them with Core Audio (`afconvert`) to check their tones and length. The
+existing thresholds apply unchanged: decoded at 48 kHz, every full 40 ms window
+of these files fits its reference by at least 0.993 (threshold 0.85), and each
+one-shot measures 0.96 s of tone in a synthetic capture, like the WAV pads.
+
+Columns 1 and 2 of row 1 can overlap to check mixed output. There are no LEDs or autoplay
 instructions that could start a sample before a screen press. Never substitute
 playing these WAVs in the recorder for pressing the actual app's pads.
 The mixed case crosses these adjacent pads with one fast screen gesture and
@@ -31,6 +50,7 @@ Generate a new copy without overwriting an existing reference or result:
 
 ```sh
 python3 ci/audio_output_fixture.py /path/to/new/reference-pack
+python3 ci/audio_output_fixture.py --reuse-encoded test-fixtures/AudioOutput /path/to/new/reference-pack
 python3 -m unittest discover -s ci -p test_audio_output_fixture.py -v
 ```
 

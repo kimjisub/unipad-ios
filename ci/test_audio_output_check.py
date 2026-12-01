@@ -92,12 +92,29 @@ class AudioOutputCheckTests(unittest.TestCase):
 
     def test_every_round_includes_all_controls_with_distinct_paths(self):
         cases = check.make_cases(3)
-        self.assertEqual(len(cases), 27)
-        self.assertEqual(len({case["name"] for case in cases}), 27)
+        self.assertEqual(len(cases), 33)
+        self.assertEqual(len({case["name"] for case in cases}), 33)
         self.assertEqual({case["kind"] for case in cases},
                          {"normal-a", "normal-b", "left", "right", "no-press",
-                          "unmapped", "silent", "loop-stop", "mixed"})
+                          "unmapped", "silent", "loop-stop", "mixed", "mp3", "ogg-vorbis"})
         self.assertEqual(next(case for case in cases if case["kind"] == "no-press")["columns"], [])
+
+    def test_single_pad_cases_expect_the_tones_of_the_mapped_reference(self):
+        manifest = json.loads((check.ROOT / "test-fixtures/AudioOutput/manifest.json").read_text())
+        mapped = {(pad["row"], pad["column"]): pad["sound"] for pad in manifest["pads"]}
+        for case in check.make_cases(1):
+            if len(case["columns"]) != 1 or not any(case["expected"]):
+                continue
+            sound = mapped[(case["row"], case["columns"][0])]
+            tones = manifest["frequencies_hz"][sound]
+            self.assertEqual([list(channel) for channel in case["expected"]],
+                             [[hz] if hz else [] for hz in tones], case["kind"])
+            wrong = check.WRONG_REFERENCES.get(case["kind"])
+            if wrong:
+                self.assertNotEqual(wrong, case["expected"], case["kind"])
+        self.assertEqual({sound for sound in mapped.values() if not sound.endswith(".wav")},
+                         {"pad-mp3.mp3", "pad-ogg.ogg"})
+        self.assertTrue({"mp3", "ogg-vorbis"} <= set(check.WRONG_REFERENCES))
 
     def test_blocked_trial_changes_mapping_but_never_the_owned_references(self):
         with tempfile.TemporaryDirectory() as scratch:

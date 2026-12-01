@@ -6,6 +6,7 @@ import XCTest
 final class AudioOutputUITests: XCTestCase {
     private struct Scenario: Decodable {
         let name: String
+        let row: Int
         let columns: [Int]
         let hold: Double
     }
@@ -40,9 +41,9 @@ final class AudioOutputUITests: XCTestCase {
                           userInfo: [NSLocalizedDescriptionKey: "audio loading did not finish before recording"])
         }
         UITestSupport.attachScreenshot("audio-output-reference-grid", to: self)
-        let pad: (Int) -> XCUICoordinate = { column in
+        let pad: (Int, Int) -> XCUICoordinate = { row, column in
             grid.coordinate(withNormalizedOffset:
-                CGVector(dx: (Double(column) - 0.5) / 8, dy: 0.5 / 8))
+                CGVector(dx: (Double(column) - 0.5) / 8, dy: (Double(row) - 0.5) / 8))
         }
 
         for scenario in scenarios {
@@ -61,17 +62,17 @@ final class AudioOutputUITests: XCTestCase {
             // Do not spend this quiet baseline in an app gesture or screenshot operation.
             Thread.sleep(forTimeInterval: 0.5)
             let invoked = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
-            if scenario.columns == [1, 2] {
+            if scenario.row == 1 && scenario.columns == [1, 2] {
                 // Two separate taps each wait for UI idleness; on iPad the
                 // first one-second sample can end before the second starts.
                 // Cross adjacent pads in one public gesture so their one-shot
                 // sounds overlap. This checks mixing, not two-finger input.
-                pad(1).press(forDuration: 0.05, thenDragTo: pad(2),
-                             withVelocity: .fast, thenHoldForDuration: 0.05)
+                pad(1, 1).press(forDuration: 0.05, thenDragTo: pad(1, 2),
+                                withVelocity: .fast, thenHoldForDuration: 0.05)
             } else {
                 for column in scenario.columns {
-                    if scenario.hold > 0 { pad(column).press(forDuration: scenario.hold) }
-                    else { pad(column).tap() }
+                    if scenario.hold > 0 { pad(scenario.row, column).press(forDuration: scenario.hold) }
+                    else { pad(scenario.row, column).tap() }
                 }
             }
             let completed = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
