@@ -156,6 +156,7 @@ struct unipadApp: App {
             .environment(modelStoreStatus)
             .environment(\.midiBannerBottom, midiBanner.isVisible ? midiBannerBottom : 0)
             .publishingWindowFillsScreen()
+            .cappingTextSize()
 #if (DEBUG || UNIPAD_RELEASE_TESTS) && canImport(UIKit)
             .background(alignment: .topLeading) {
                 if let gate = ReleaseTestSupport.soundLoadGate {

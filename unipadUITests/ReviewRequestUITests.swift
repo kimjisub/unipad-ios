@@ -156,7 +156,8 @@ final class ReviewRequestUITests: XCTestCase {
         }
     }
 
-    /// The prompt as Korean users see it, and over the list at the largest text size.
+    /// The prompt as Korean users see it, and over the list at the largest text size. The prompt is
+    /// drawn by the system at the system size; the list behind it at the app's cap.
     func testPromptInKoreanAndAtTheLargestText() throws {
         try XCTSkipIf(UITestSupport.isPad, "only an iPhone asks")
         let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]

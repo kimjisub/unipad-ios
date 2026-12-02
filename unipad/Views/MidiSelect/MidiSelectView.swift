@@ -8,7 +8,6 @@ enum DeviceIcon {
 struct MidiSelectView: View {
     @Environment(AppRouter.self) private var router
     @ObservedObject private var midiManager = MidiManager.shared
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.midiBannerBottom) private var midiBannerBottom
     /// The lowest banner bottom seen while the help is open. The help keeps clear of it until it
     /// closes, so a banner going away never moves the Close button from under a finger.
@@ -122,35 +121,21 @@ struct MidiSelectView: View {
 
     private var leftPanel: some View {
         // The scroll view is its own VoiceOver group, so the status and the help button sit outside
-        // it to be read before the model. At accessibility text sizes both scroll with the model
-        // instead, in the same order, so the status is never cut off on a short landscape screen.
-        let statusScrolls = dynamicTypeSize.isAccessibilitySize
-        return VStack(spacing: 0) {
-            if !statusScrolls {
-                statusBox
-                    .accessibilitySortPriority(3)
-            }
+        // it to be read before the model.
+        VStack(spacing: 0) {
+            statusBox
+                .accessibilitySortPriority(3)
             ScrollView {
-                VStack(spacing: 0) {
-                    if statusScrolls {
-                        statusBox
-                        helpButton
-                            .padding(.horizontal, 16)
-                            .padding(.top, 8)
-                    }
-                    devicePreview
-                }
+                devicePreview
             }
             .frame(maxHeight: .infinity)
             .accessibilitySortPriority(1)
             .accessibilityIdentifier("midi.selection.column")
 
             VStack(spacing: 8) {
-                if !statusScrolls {
-                    helpButton
-                        // Read right after the status it explains, before the model shown above it.
-                        .accessibilitySortPriority(2)
-                }
+                helpButton
+                    // Read right after the status it explains, before the model shown above it.
+                    .accessibilitySortPriority(2)
 
                 Button {
                     cancelAutorun()
@@ -172,7 +157,6 @@ struct MidiSelectView: View {
                 }
                 .accessibilityIdentifier("midi.confirm")
             }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
