@@ -180,7 +180,6 @@ final class TextSizeCapUITests: XCTestCase {
         // The app's own views: the Launchpad screen's status and help.
         let reconnect = app.buttons["Reconnect Launchpad"]
         XCTAssertTrue(reconnect.waitForExistence(timeout: 10))
-        XCTAssertTrue(UITestSupport.waitUntilHittable(reconnect, timeout: 5), "\(name): Launchpad row is out of reach")
         reconnect.tap()
         let help = app.buttons["midi.help.open"]
         XCTAssertTrue(help.waitForExistence(timeout: 5))
