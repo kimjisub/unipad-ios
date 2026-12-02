@@ -18,7 +18,7 @@ struct MainPanelTile: View {
             Text(value)
                 .font(.callout)
                 .foregroundStyle(AppColors.white)
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.6)
                 .accessibilityLabel(label)
                 .accessibilityValue(value)
@@ -26,7 +26,7 @@ struct MainPanelTile: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: height)
+        .frame(minHeight: height, maxHeight: .infinity)
         .background(AppColors.darkSurfaceHigh, in: RoundedRectangle(cornerRadius: 8))
     }
 }

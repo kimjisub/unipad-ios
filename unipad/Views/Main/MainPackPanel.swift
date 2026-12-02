@@ -11,6 +11,7 @@ struct MainPackPanel: View {
     var onPlay: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var hasMoreBelow = false
 
     private var unipack: UniPack { item.unipack }
 
@@ -77,19 +78,34 @@ struct MainPackPanel: View {
         }
     }
 
-    /// Scrolls only when it does not fit; the faded edge shows that more follows.
+    private static let detailsBottomPadding: CGFloat = 16
+
+    /// Scrolls only when it does not fit. A row can end exactly at the faded edge, so an arrow says
+    /// that more follows.
     private func details<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 content()
             }
-            .padding(EdgeInsets(top: 12, leading: 14, bottom: 16, trailing: 14))
+            .padding(EdgeInsets(top: 12, leading: 14, bottom: Self.detailsBottomPadding, trailing: 14))
+            .onGeometryChange(for: Bool.self) { proxy in
+                guard let visible = proxy.bounds(of: .scrollView) else { return false }
+                return visible.maxY < proxy.size.height - Self.detailsBottomPadding
+            } action: { hasMoreBelow = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
         .overlay(alignment: .bottom) {
             LinearGradient(colors: [AppColors.darkSurface.opacity(0), AppColors.darkSurface],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: 16)
+                .overlay {
+                    if hasMoreBelow {
+                        Image(systemName: "chevron.compact.down")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(AppColors.textPrimary)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .allowsHitTesting(false)
         }
         .accessibilityIdentifier("main.pack.details")
