@@ -323,14 +323,25 @@ final class FirstPackGuideTests: XCTestCase {
             XCTAssertTrue(browse.waitForExistence(timeout: 5), "the phone picker must offer Browse beside Recents")
             browse.tap()
             let picker: XCUIApplication = app
+            let content = UITestSupport.filePickerBrowseContent(in: app)
+            // Browse can open a folder that hides the tabs. Then Browse's own folder or
+            // Locations must be on screen; Recents merely disappearing is not enough.
             let switched = NSPredicate { _, _ in
                 let recentsTab = UITestSupport.filePickerRecents(in: picker)
-                return browse.exists && browse.isSelected && !(recentsTab.exists && recentsTab.isSelected)
+                if recentsTab.exists && recentsTab.isSelected { return false }
+                return browse.exists ? browse.isSelected : content.exists
             }
             XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: switched, object: nil)],
                                             timeout: 10), .completed,
                            "the picker must leave Recents for Browse before choosing the prepared archive")
+            let arrival = "Browse tab shown: \(browse.exists), selected: \(browse.isSelected); " +
+                "Browse folder or Locations shown: \(content.exists)"
+            XCTContext.runActivity(named: arrival) { _ in }
             shot(Self.korean, "picker-browse")
+            let browseTree = XCTAttachment(string: app.debugDescription)
+            browseTree.name = "picker-browse-tree"
+            browseTree.lifetime = .keepAlways
+            add(browseTree)
         }
         try UITestSupport.selectPreparedArchive(token: token, in: app)
         XCTAssertTrue(text("불러오기 성공!").waitForExistence(timeout: 60))

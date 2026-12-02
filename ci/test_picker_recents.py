@@ -20,6 +20,16 @@ func XCTUnwrap<T>(_ value: T?, _ message: String = "") throws -> T {
     return value
 }
 func shot() {}
+enum XCTContext {
+    static func runActivity(named name: String, block: (Any?) -> Void) { print("  activity:", name); block(nil) }
+}
+final class XCTAttachment {
+    enum Lifetime { case keepAlways }
+    var name = ""
+    var lifetime = Lifetime.keepAlways
+    init(string: String) {}
+}
+func add(_ attachment: XCTAttachment) {}
 final class XCTNSPredicateExpectation {
     let predicate: NSPredicate
     let object: Any?
@@ -37,7 +47,7 @@ struct XCTWaiter {
     }
 }
 final class XCUIElement: NSObject {
-    enum ElementType { case button, cell, tabBar }
+    enum ElementType { case any, button, cell, other, tabBar }
     let elementType: ElementType
     @objc dynamic let label: String
     @objc dynamic let identifier: String
@@ -83,6 +93,10 @@ final class XCUIApplication {
     var cells: Query { Query { self.elements.filter { $0.elementType == .cell } } }
     var tabBars: Query { Query { self.elements.filter { $0.elementType == .tabBar } } }
     var buttons: Query { Query { self.elements.filter { $0.elementType == .button } } }
+    var debugDescription: String { "" }
+    func descendants(matching type: XCUIElement.ElementType) -> Query {
+        Query { self.elements.flatMap { [$0] + $0.descendants }.filter { type == .any || $0.elementType == type } }
+    }
 }
 enum UITestSupport {
     static var isPad = false
@@ -334,28 +348,45 @@ func leave(_ app: XCUIApplication) {
 }
 var passed = true
 for (recentsLabel, browseLabel) in [("Recents", "Browse"), ("최근 항목", "둘러보기")] {
-    for (name, pad, hasBrowse, tapSelects, recentsStays, delay, shouldPass) in [
-        ("phone-switches", false, true, true, false, 0.0, true),
-        ("phone-switches-late", false, true, true, false, 1.0, true),
-        ("phone-tap-ignored", false, true, false, false, 0.0, false),
-        ("phone-recents-stays-selected", false, true, true, true, 0.0, false),
-        ("phone-no-browse-tab", false, false, true, false, 0.0, false),
-        ("ipad-sidebar-left-to-helper", true, false, false, false, 0.0, true),
+    // After the tap the tabs either stay, or iOS hides them while showing a Browse
+    // folder or Locations, or (never a pass) they vanish while only Recents is left.
+    for (name, pad, hasBrowse, tapSelects, recentsStays, delay, hides, shouldPass) in [
+        ("phone-switches", false, true, true, false, 0.0, "", true),
+        ("phone-switches-late", false, true, true, false, 1.0, "", true),
+        ("phone-tap-ignored", false, true, false, false, 0.0, "", false),
+        ("phone-recents-stays-selected", false, true, true, true, 0.0, "", false),
+        ("phone-no-browse-tab", false, false, true, false, 0.0, "", false),
+        ("phone-restored-folder-hides-tabs", false, true, true, false, 0.0, "folder", true),
+        ("phone-restored-folder-hides-tabs-late", false, true, true, false, 1.0, "folder", true),
+        ("phone-locations-hides-tabs", false, true, true, false, 0.0, "locations", true),
+        ("phone-tabs-vanish-on-recents", false, true, false, false, 0.0, "recents", false),
+        ("ipad-sidebar-left-to-helper", true, false, false, false, 0.0, "", true),
     ] {
         now = 0; assertionsPassed = true; UITestSupport.isPad = pad
         var tappedAt: TimeInterval? = nil
-        var browseSelected: Bool { tapSelects && tappedAt.map { now >= $0 + delay } ?? false }
-        let recents = XCUIElement(.button, recentsLabel,
+        var arrived: Bool { tappedAt.map { now >= $0 + delay } ?? false }
+        var browseSelected: Bool { tapSelects && arrived }
+        var tabsShown: Bool { hides.isEmpty || !arrived }
+        let recents = XCUIElement(.button, recentsLabel, present: { tabsShown },
             selected: { recentsStays || !browseSelected })
-        let browse = XCUIElement(.button, browseLabel, present: { hasBrowse },
+        let browse = XCUIElement(.button, browseLabel, present: { hasBrowse && tabsShown },
             selected: { browseSelected }, action: { tappedAt = now })
-        let tabs = XCUIElement(.tabBar, children: pad ? [] : [recents, browse])
+        let tabs = XCUIElement(.tabBar, present: { tabsShown }, children: pad ? [] : [recents, browse])
         let row = XCUIElement(.cell, recentsLabel, identifier: "DOC.sidebar.item.\(recentsLabel)",
             present: { pad }, selected: { true })
         // A file named like the Browse tab must never count as the tab.
         let file = XCUIElement(.cell, browseLabel, identifier: "DOC.item.\(browseLabel)", selected: { true })
+        // Recents is itself a browsing root with a back button; neither means Browse.
+        let recentsRoot = XCUIElement(.other,
+            identifier: "DOC.browsingRoot Source: com.apple.DocumentManager.RecentDocuments, Title: \(recentsLabel)",
+            children: [XCUIElement(.button, "Back", identifier: "DOC.navBarButton.backInHistory")])
+        let folder = XCUIElement(.other,
+            identifier: "DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage, Title: UniPad",
+            present: { hides == "folder" && arrived })
+        let storage = XCUIElement(.cell, "On My iPhone", identifier: "DOC.sidebar.item.On My iPhone",
+            present: { hides == "locations" && arrived })
         let app = XCUIApplication()
-        app.elements = [file, row, tabs]
+        app.elements = [file, recentsRoot, row, tabs, folder, storage]
         leave(app)
         let tapped = tappedAt != nil
         let correct = assertionsPassed == shouldPass && tapped == (!pad && hasBrowse)
