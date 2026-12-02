@@ -313,6 +313,14 @@ enum UITestSupport {
         app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", filePickerBrowseLabels)).firstMatch
     }
 
+    /// What a phone's Browse shows: a folder, whose browsing root is not Recents', or
+    /// Locations with its storage rows. Recents shows neither.
+    static func filePickerBrowseContent(in app: XCUIApplication) -> XCUIElement {
+        let browsing = "(identifier BEGINSWITH 'DOC.browsingRoot' AND NOT (identifier CONTAINS 'RecentDocuments'))"
+        return app.descendants(matching: .any)
+            .matching(NSPredicate(format: browsing + " OR identifier BEGINSWITH 'DOC.sidebar.item.'")).firstMatch
+    }
+
     /// Clears system alerts left over the app when a test starts. The app itself
     /// asks for notification permission only when a store download starts, never
     /// at launch, so on a fresh install there is normally nothing to clear here.
