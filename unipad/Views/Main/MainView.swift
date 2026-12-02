@@ -383,7 +383,7 @@ struct MainView: View {
                                     systemImage: item.isBookmarked ? "bookmark.slash" : "bookmark.fill"
                                 )
                             }
-                            .tint(AppColors.green)
+                            .tint(AppColors.logoCyan)
                         }
                     }
 
