@@ -104,6 +104,8 @@ final class ExternalFileImportTests: XCTestCase {
         XCTAssertTrue(pack.waitForExistence(timeout: 15))
         pack.tap()
         XCTAssertTrue(app.buttons["Play"].firstMatch.waitForExistence(timeout: 15))
+        app.buttons["main.pack.more"].tap()
+        XCTAssertTrue(app.buttons["trash"].waitForExistence(timeout: 5), "the pack's menu did not open")
         XCTAssertFalse(app.buttons["main.pack.website"].exists)
         UITestSupport.attachScreenshot("empty-website-pack-panel", to: self)
     }
@@ -117,6 +119,9 @@ final class ExternalFileImportTests: XCTestCase {
         let pack = list.staticTexts["Website Address"].firstMatch
         XCTAssertTrue(pack.waitForExistence(timeout: 15))
         pack.tap()
+        let more = app.buttons["main.pack.more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15))
+        more.tap()
         let website = app.buttons["main.pack.website"]
         XCTAssertTrue(website.waitForExistence(timeout: 15))
         website.tap()

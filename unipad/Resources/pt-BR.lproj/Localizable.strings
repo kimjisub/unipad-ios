@@ -112,9 +112,12 @@
 "guide_download_new" = "Baixar novos packs";
 "guide_import_external" = "Importar packs baixados";
 "guide_restore_packs" = "Recuperar packs perdidos";
+"main_search" = "Buscar";
+"main_search_close" = "Fechar busca";
+"main_sort" = "Ordenar";
+"main_sort_hint" = "Escolha a mesma opção de novo para inverter a ordem";
+"main_more" = "Mais";
 "main_empty_title" = "Toque seu primeiro UniPack";
-"main_empty_step_get_pack" = "Consiga um pack: toque em **Baixar novos packs** para usar a Loja, ou em **Importar packs baixados** se você já tem um arquivo .zip.";
-"main_empty_step_play" = "Toque no pack na lista e depois toque em **Play**.";
 "main_empty_step_no_launchpad" = "Não tem Launchpad? Basta tocar nos pads na tela.";
 "main_empty_guide_link" = "Guia para começar";
 "unipack_play" = "Play";

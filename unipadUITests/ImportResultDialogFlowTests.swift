@@ -63,7 +63,7 @@ final class ImportResultDialogFlowTests: XCTestCase {
     /// Stable identifier of the total count, independent of translation and text layout.
     private func playCount() -> String? {
         let count = app.staticTexts["main.total.playCount"].firstMatch
-        return count.waitForExistence(timeout: 5) ? count.label : nil
+        return count.waitForExistence(timeout: 5) ? count.value as? String : nil
     }
 
     private func importPack(_ language: Language) throws {

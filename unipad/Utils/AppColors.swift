@@ -15,6 +15,9 @@ enum AppColors {
     /// Dark surface high - Android Compose DarkSurfaceHigh
     static let darkSurfaceHigh = Color(hex: 0x283446)
 
+    /// Home screen's icon rail
+    static let rail = Color(hex: 0x111823)
+
     // MARK: - Text Colors
 
     /// Primary text - Android gray1
@@ -33,6 +36,9 @@ enum AppColors {
 
     /// Logo orange - Android ic_launcher quadrant
     static let logoOrange = Color(hex: 0xFF8F00)
+
+    /// Text and icons on the logo orange
+    static let onLogoOrange = Color(hex: 0x1B1103)
 
     /// Logo cyan - Android ic_launcher quadrant
     static let logoCyan = Color(hex: 0x00B8D4)

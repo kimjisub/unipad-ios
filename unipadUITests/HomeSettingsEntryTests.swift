@@ -2,13 +2,11 @@
 //  HomeSettingsEntryTests.swift
 //  unipadUITests
 //
-//  Settings used to be an unlabeled gear at the bottom of the left panel, and it
-//  disappeared whenever a pack was selected. It now sits in the home screen's top
-//  bar with its name. These tests require, in each shipped language checked here
-//  and at the largest text size, that the button says "Settings" in that language,
-//  sits near the top, is fully on screen and large enough to tap, and opens
-//  Settings — also while a pack is selected. Recent packs in the left panel must
-//  not cover the download and import cards.
+//  Settings is the last icon of the home screen's rail. These tests require, in
+//  each shipped language checked here and at the largest text size, that the button
+//  is named "Settings" in that language, sits in the rail, is fully on screen and
+//  large enough to tap, and opens Settings — also while a pack is selected. Recent
+//  packs in the panel must not cover the download and import cards.
 //
 
 import XCTest
@@ -56,7 +54,8 @@ final class HomeSettingsEntryTests: XCTestCase {
             XCTAssertEqual(settingsButton.label, language.settings, "[\(language.code)] \(state): settings is not named")
             XCTAssertTrue(settingsButton.isHittable, "[\(language.code)] \(state): settings is not hittable")
             XCTAssertTrue(window.contains(frame), "[\(language.code)] \(state): settings runs off screen")
-            XCTAssertLessThan(frame.midY, window.height / 4, "[\(language.code)] \(state): settings is not at the top")
+            XCTAssertLessThan(frame.midX, window.width / 4, "[\(language.code)] \(state): settings is not in the rail")
+            XCTAssertGreaterThanOrEqual(frame.width, Self.minimumTouchSize, "[\(language.code)] \(state): settings is too narrow to tap")
             XCTAssertGreaterThanOrEqual(frame.height, Self.minimumTouchSize, "[\(language.code)] \(state): settings is too short to tap")
         }
     }
@@ -73,7 +72,7 @@ final class HomeSettingsEntryTests: XCTestCase {
     }
 
     /// The download and import cards stay reachable, and recent packs, when any, sit
-    /// inside the left panel without overlapping the cards.
+    /// inside the panel without overlapping the cards.
     private func assertHomeContentUncovered(_ language: Language) {
         let download = UITestSupport.revealHomeCard(.download, in: app)
         let importCard = UITestSupport.revealHomeCard(.import, in: app)
@@ -114,7 +113,7 @@ final class HomeSettingsEntryTests: XCTestCase {
         XCTAssertTrue(recent.waitForExistence(timeout: 5), "playing must create a recent pack")
         XCTAssertTrue(recent.isHittable, "the recent pack is not hittable")
         recent.tap()
-        XCTAssertTrue(app.buttons["trash"].waitForExistence(timeout: 5), "the pack's details never appeared")
+        XCTAssertTrue(app.buttons["main.pack.more"].waitForExistence(timeout: 5), "the pack's details never appeared")
         UITestSupport.attachScreenshot("en-recent-selected", to: self)
         assertSettingsEntry(Self.english, "recent pack selected")
     }

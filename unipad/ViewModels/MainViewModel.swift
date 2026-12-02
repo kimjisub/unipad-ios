@@ -386,6 +386,15 @@ final class MainViewModel {
         refreshList()
     }
 
+    /// Picking the method in use again turns the order around.
+    func chooseSort(_ method: SortMethod) {
+        if method == sortMethod {
+            toggleSortOrder()
+        } else {
+            updateSortMethod(method)
+        }
+    }
+
     func toggleSortOrder() {
         sortAscending.toggle()
         persistSort()

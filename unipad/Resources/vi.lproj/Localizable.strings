@@ -112,9 +112,12 @@
 "guide_download_new" = "Tải pack mới";
 "guide_import_external" = "Nhập pack đã tải";
 "guide_restore_packs" = "Khôi phục pack bị mất";
+"main_search" = "Tìm kiếm";
+"main_search_close" = "Đóng tìm kiếm";
+"main_sort" = "Sắp xếp";
+"main_sort_hint" = "Chọn lại cùng một mục để đảo thứ tự";
+"main_more" = "Thêm";
 "main_empty_title" = "Play your first UniPack";
-"main_empty_step_get_pack" = "Get a pack: tap **Download new packs** to use the Store, or **Import downloaded packs** for a .zip you already have.";
-"main_empty_step_play" = "Tap the pack in the list, then tap **Play**.";
 "main_empty_step_no_launchpad" = "No Launchpad? Just tap the pads on screen.";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

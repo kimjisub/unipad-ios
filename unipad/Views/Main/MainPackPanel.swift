@@ -1,18 +1,25 @@
 import SwiftUI
 
+/// The selected pack: what it is, and the one button that plays it.
 struct MainPackPanel: View {
     let item: UniPackItem
+    let isNarrow: Bool
     var onBookmarkToggle: () -> Void
     var onDelete: () -> Void
     var onYouTube: () -> Void
     var onWebsite: (() -> Void)?
+    var onPlay: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var unipack: UniPack { item.unipack }
 
+    /// Today and yesterday by name, other days by date: the tiles are small.
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateStyle = .medium
         f.timeStyle = .none
+        f.doesRelativeDateFormatting = true
         return f
     }()
 
@@ -21,191 +28,208 @@ struct MainPackPanel: View {
         return Self.dateFormatter.string(from: date)
     }
 
-    private var fileSizeString: String {
+    private var fileSizeString: String? {
         let bytes = unipack.getByteSize()
-        guard bytes > 0 else { return "" }
+        guard bytes > 0 else { return nil }
         return String(format: "%.1f MB", Double(bytes) / 1_048_576.0)
     }
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.white)
+        if isNarrow {
+            narrowBody
+        } else {
+            wideBody
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 0) {
-                // Header: bookmark + delete
-                HStack {
-                    Button(action: onBookmarkToggle) {
-                        Image(systemName: item.isBookmarked ? "bookmark.fill" : "bookmark")
-                            .font(.system(size: 16))
-                            .foregroundStyle(Color(hex: 0x555555))
-                    }
-                    .frame(width: 40, height: 40)
+    private var wideBody: some View {
+        VStack(spacing: 0) {
+            details {
+                heading(titleLines: 2)
+                features
+                MainPanelTiles { facts }
+            }
 
-                    Spacer()
+            HStack(spacing: 8) {
+                bookmarkButton
+                youTubeButton
+                Spacer(minLength: 0)
+                playButton
+            }
+            .padding(EdgeInsets(top: 8, leading: 8, bottom: 14, trailing: 14))
+        }
+        .overlay(alignment: .topTrailing) { moreMenu.padding(4) }
+    }
 
-                    Button(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 16))
-                            .foregroundStyle(Color(hex: 0x555555))
-                    }
-                    .frame(width: 40, height: 40)
-                }
+    /// Under the list: the bookmark and YouTube move into the menu, and play stays in the corner.
+    private var narrowBody: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            details {
+                heading(titleLines: 1)
+                MainPanelTiles(columns: dynamicTypeSize >= .xxLarge ? 2 : 3) { facts }
+            }
+            VStack {
+                moreMenu
+                Spacer(minLength: 0)
+                playButton
+            }
+            .padding(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 12))
+        }
+    }
 
-                // Title
-                MarqueeText(
-                    text: unipack.displayTitle,
-                    font: .system(size: 16),
-                    color: Color(hex: 0x1A1A1A),
-                    fontSize: 16
-                )
+    /// Scrolls only when it does not fit; the faded edge shows that more follows.
+    private func details<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                content()
+            }
+            .padding(EdgeInsets(top: 12, leading: 14, bottom: 16, trailing: 14))
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .overlay(alignment: .bottom) {
+            LinearGradient(colors: [AppColors.darkSurface.opacity(0), AppColors.darkSurface],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 16)
+                .allowsHitTesting(false)
+        }
+        .accessibilityIdentifier("main.pack.details")
+    }
+
+    private func heading(titleLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(unipack.displayTitle)
+                .font(.headline)
+                .foregroundStyle(AppColors.white)
+                .lineLimit(titleLines)
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("main.pack.title")
+            Text(unipack.producerName)
+                .font(.footnote)
+                .foregroundStyle(AppColors.textPrimary)
+                .lineLimit(1)
+        }
+        // Clear of the menu in the corner.
+        .padding(.trailing, isNarrow ? 0 : 36)
+    }
 
-                // Producer + action buttons
-                HStack {
-                    MarqueeText(
-                        text: unipack.producerName,
-                        font: .system(size: 12),
-                        color: Color(hex: 0x666666)
-                    )
-
-                    Spacer()
-
-                    Button(action: onYouTube) {
-                        Image(systemName: "play.rectangle")
-                            .foregroundStyle(Color(hex: 0x555555))
-                    }
-                    .frame(width: 32, height: 32)
-
-                    if let onWebsite {
-                        Button(action: onWebsite) {
-                            Image(systemName: "globe")
-                                .foregroundStyle(Color(hex: 0x555555))
-                        }
-                        .frame(width: 32, height: 32)
-                        .accessibilityIdentifier("main.pack.website")
-                    }
+    @ViewBuilder
+    private var features: some View {
+        if unipack.keyLedExist || unipack.autoPlayExist {
+            HStack(spacing: 12) {
+                if unipack.keyLedExist {
+                    feature("lightbulb", String(localized: "led"))
                 }
-
-                Spacer().frame(height: 8)
-
-                // Stats: play count + dates
-                HStack(alignment: .center) {
-                    VStack {
-                        Text(String(localized: "MPP_playCount"))
-                            .font(.system(size: 10))
-                            .foregroundStyle(Color(hex: 0x888888))
-                        Text("\(item.openCount)")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(Color(hex: 0x1A1A1A))
-                            .accessibilityIdentifier("main.pack.playCount")
-                    }
-
-                    Spacer()
-
-                    VStack(alignment: .trailing, spacing: 2) {
-                        DateRow(
-                            label: String(localized: "MPP_downloadedDate"),
-                            value: formatDate(item.createdAt)
-                        )
-                        DateRow(
-                            label: String(localized: "MPP_lastPlayed"),
-                            value: formatDate(item.lastOpenedAt),
-                            valueIdentifier: "main.pack.lastPlayed"
-                        )
-                    }
-                }
-
-                Spacer().frame(height: 8)
-
-                // 2x2 property grid
-                VStack(spacing: 2) {
-                    HStack(spacing: 2) {
-                        PropertyBlock(
-                            icon: "square.grid.3x3",
-                            title: String(localized: "MPP_padSize"),
-                            value: "\(unipack.buttonX) × \(unipack.buttonY)"
-                        )
-                        PropertyBlock(
-                            icon: "link",
-                            title: String(localized: "MPP_chain"),
-                            value: "\(unipack.chain)"
-                        )
-                    }
-                    HStack(spacing: 2) {
-                        PropertyBlock(
-                            icon: "music.note",
-                            title: String(localized: "MPP_soundFiles"),
-                            value: unipack.detailLoaded ? "\(unipack.soundCount)" : String(localized: "measuring")
-                        )
-                        PropertyBlock(
-                            icon: "lightbulb",
-                            title: String(localized: "MPP_ledEvents"),
-                            value: unipack.detailLoaded ? "\(unipack.ledTableCount)" : String(localized: "measuring")
-                        )
-                    }
-                }
-
-                Spacer()
-
-                // File size
-                if !fileSizeString.isEmpty {
-                    HStack {
-                        Spacer()
-                        Text(fileSizeString)
-                            .font(.system(size: 10))
-                            .foregroundStyle(Color(hex: 0x888888))
-                    }
+                if unipack.autoPlayExist {
+                    feature("livephoto.play", String(localized: "autoPlay"))
                 }
             }
-            .padding(16)
         }
     }
-}
 
-private struct DateRow: View {
-    let label: String
-    let value: String
-    var valueIdentifier: String?
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(Color(hex: 0x888888))
-            Text(value)
-                .font(.system(size: 10))
-                .foregroundStyle(Color(hex: 0x333333))
-                .accessibilityIdentifier(valueIdentifier ?? "")
-        }
-    }
-}
-
-private struct PropertyBlock: View {
-    let icon: String
-    let title: String
-    let value: String
-
-    var body: some View {
-        HStack(spacing: 8) {
+    private func feature(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 18))
-                .foregroundStyle(Color(hex: 0x888888))
-                .frame(width: 20, height: 20)
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color(hex: 0x888888))
-                Text(value)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color(hex: 0x1A1A1A))
-            }
+                .accessibilityHidden(true)
+            Text(text)
+                .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(Color(hex: 0xF2F2F2))
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .font(.caption)
+        .foregroundStyle(AppColors.textPrimary)
+    }
+
+    @ViewBuilder
+    private var facts: some View {
+        MainPanelTile(icon: "square.grid.3x3", label: String(localized: "MPP_padSize"),
+                      value: "\(unipack.buttonX) × \(unipack.buttonY)")
+        MainPanelTile(icon: "link", label: String(localized: "MPP_chain"), value: "\(unipack.chain)")
+        MainPanelTile(icon: "music.note", label: String(localized: "MPP_soundFiles"),
+                      value: unipack.detailLoaded ? "\(unipack.soundCount)" : String(localized: "measuring"))
+        MainPanelTile(icon: "lightbulb", label: String(localized: "MPP_ledEvents"),
+                      value: unipack.detailLoaded ? "\(unipack.ledTableCount)" : String(localized: "measuring"))
+        MainPanelTile(icon: "play", label: String(localized: "MPP_playCount"),
+                      value: "\(item.openCount)", identifier: "main.pack.playCount")
+        MainPanelTile(icon: "clock.arrow.circlepath", label: String(localized: "MPP_lastPlayed"),
+                      value: formatDate(item.lastOpenedAt), identifier: "main.pack.lastPlayed")
+        if let fileSizeString {
+            MainPanelTile(icon: "internaldrive", label: String(localized: "MPP_fileSize"), value: fileSizeString)
+        }
+        MainPanelTile(icon: "arrow.down.to.line", label: String(localized: "MPP_downloadedDate"),
+                      value: formatDate(item.createdAt))
+    }
+
+    // MARK: - Actions
+
+    private var bookmarkIcon: String { item.isBookmarked ? "bookmark.fill" : "bookmark" }
+    private var bookmarkLabel: String {
+        String(localized: item.isBookmarked ? "remove_bookmark" : "add_bookmark")
+    }
+
+    private var bookmarkButton: some View {
+        iconButton(bookmarkIcon, bookmarkLabel, action: onBookmarkToggle)
+    }
+
+    private var youTubeButton: some View {
+        iconButton("play.rectangle", "YouTube", action: onYouTube)
+    }
+
+    private func iconButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundStyle(AppColors.white)
+                .frame(width: MainLayout.touchSize, height: MainLayout.touchSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(icon)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if isNarrow {
+                Button(action: onBookmarkToggle) {
+                    Label(bookmarkLabel, systemImage: bookmarkIcon)
+                }
+                Button(action: onYouTube) {
+                    Label("YouTube", systemImage: "play.rectangle")
+                }
+            }
+            if let onWebsite {
+                Button(action: onWebsite) {
+                    Label(String(localized: "website"), systemImage: "globe")
+                }
+                .accessibilityIdentifier("main.pack.website")
+            }
+            Button(role: .destructive, action: onDelete) {
+                Label(String(localized: "delete"), systemImage: "trash")
+            }
+            .accessibilityIdentifier("trash")
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 20))
+                .foregroundStyle(AppColors.white)
+                .frame(width: MainLayout.touchSize, height: MainLayout.touchSize)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(String(localized: "main_more"))
+        .accessibilityIdentifier("main.pack.more")
+    }
+
+    private var playButton: some View {
+        Button(action: onPlay) {
+            Image(systemName: "play.fill")
+                .font(.system(size: 26))
+                .foregroundStyle(AppColors.onLogoOrange)
+                // The triangle's weight sits left of its box.
+                .offset(x: 2)
+                .frame(width: MainLayout.playButtonSize, height: MainLayout.playButtonSize)
+                .background(AppColors.logoOrange, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "unipack_play"))
+        .accessibilityValue(unipack.displayTitle)
+        .accessibilityIdentifier("main.pack.play")
     }
 }

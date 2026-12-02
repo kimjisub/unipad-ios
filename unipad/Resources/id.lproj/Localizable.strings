@@ -112,9 +112,12 @@
 "guide_download_new" = "Unduh pack baru";
 "guide_import_external" = "Impor pack yang diunduh";
 "guide_restore_packs" = "Pulihkan pack yang hilang";
+"main_search" = "Cari";
+"main_search_close" = "Tutup pencarian";
+"main_sort" = "Urutkan";
+"main_sort_hint" = "Pilih lagi opsi yang sama untuk membalik urutan";
+"main_more" = "Lainnya";
 "main_empty_title" = "Mainkan UniPack pertama Anda";
-"main_empty_step_get_pack" = "Dapatkan pack: ketuk **Unduh pack baru** untuk memakai Toko, atau **Impor pack yang diunduh** untuk file .zip yang sudah Anda miliki.";
-"main_empty_step_play" = "Ketuk pack di daftar, lalu ketuk **Play**.";
 "main_empty_step_no_launchpad" = "Tidak punya Launchpad? Cukup ketuk pad di layar.";
 "main_empty_guide_link" = "Panduan memulai";
 "unipack_play" = "Play";

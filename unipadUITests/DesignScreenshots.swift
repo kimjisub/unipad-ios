@@ -132,7 +132,7 @@ final class DesignScreenshots: XCTestCase {
             sleep(1)
             shot("05-pack-selected")
 
-            // Selecting reveals a Play control in the flag area.
+            // Selecting reveals the panel's Play button.
             let play = app.buttons["Play"].firstMatch
             if play.waitForExistence(timeout: 5) {
                 play.tap()

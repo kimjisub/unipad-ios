@@ -170,19 +170,13 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         try touchHomeTopControls("home-upside-down")
     }
 
-    /// Every control along the top of the home screen, each touched where a finger would and
+    /// Every control of the home screen, each touched where a finger would and
     /// put back the way it was.
     private func touchHomeTopControls(_ name: String) throws {
         let search = app.buttons["magnifyingglass"]
         let field = app.textFields.firstMatch
         touch(search, "\(name)-search-open", responds: { field.waitForExistence(timeout: 5) })
         touch(search, "\(name)-search-close", responds: { field.waitForNonExistence(timeout: 5) })
-
-        let order = sortOrderButton
-        let orderIdentifier = order.identifier
-        let flipped = app.buttons[orderIdentifier == "chevron.down" ? "chevron.up" : "chevron.down"]
-        touch(order, "\(name)-sort-order", responds: { flipped.waitForExistence(timeout: 5) })
-        touch(flipped, "\(name)-sort-order-back", responds: { self.app.buttons[orderIdentifier].waitForExistence(timeout: 5) })
 
         touchSortMenu(name)
 
@@ -195,7 +189,9 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         touch(bookmarked, "\(name)-bookmark-back", responds: { bookmark.waitForExistence(timeout: 5) })
 
         let alert = app.alerts.firstMatch
-        touch(app.buttons["trash"], "\(name)-delete", responds: { alert.waitForExistence(timeout: 5) })
+        let delete = app.buttons["trash"]
+        touch(app.buttons["main.pack.more"], "\(name)-more", responds: { delete.waitForExistence(timeout: 5) })
+        touch(delete, "\(name)-delete", responds: { alert.waitForExistence(timeout: 5) })
         alert.buttons["Cancel"].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the delete question did not close")
 
@@ -210,29 +206,19 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 5), "Settings' back chevron did not return home")
     }
 
-    private var sortOrderButton: XCUIElement {
-        let down = app.buttons["chevron.down"]
-        return down.waitForExistence(timeout: 5) ? down : app.buttons["chevron.up"]
-    }
-
-    /// Opens the sort menu and picks the method already in use. Picking it resets the order to
-    /// that method's default, so the order the test found is put back afterwards.
+    /// Opens the sort menu and picks the method already in use, twice: each pick turns the order
+    /// around, so the second puts back the order the test found.
     private func touchSortMenu(_ name: String) {
-        let orderIdentifier = sortOrderButton.identifier
-        let names = app.buttons.matching(NSPredicate(format: "label IN %@", Self.sortMethodNames))
-        let menu = names.firstMatch
+        let menu = app.buttons["main.rail.sort"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "the sort menu is not on the home screen")
-        let menuFrame = menu.frame
-        let current = menu.label
-        touch(menu, "\(name)-sort-menu", responds: { names.element(boundBy: 1).waitForExistence(timeout: 5) })
-        let item = app.buttons.matching(NSPredicate(format: "label == %@", current)).allElementsBoundByIndex
-            .first { $0.frame != menuFrame }
-        XCTAssertNotNil(item, "the sort menu lists no \(current)")
-        item?.tap()
-        XCTAssertTrue(names.element(boundBy: 1).waitForNonExistence(timeout: 5), "the sort menu did not close")
-        if sortOrderButton.identifier != orderIdentifier {
-            UITestSupport.tapOnScreen(sortOrderButton, in: app)
-            XCTAssertTrue(app.buttons[orderIdentifier].waitForExistence(timeout: 5), "the sort order was not put back")
+        let current = menu.value as? String ?? ""
+        XCTAssertTrue(Self.sortMethodNames.contains(current), "the sort menu does not say its method: \(current)")
+        let item = app.buttons.matching(NSPredicate(format: "label == %@", current)).firstMatch
+        for pick in 1...2 {
+            touch(menu, "\(name)-sort-menu-\(pick)", responds: { item.waitForExistence(timeout: 5) })
+            item.tap()
+            XCTAssertTrue(item.waitForNonExistence(timeout: 5), "the sort menu did not close")
+            XCTAssertEqual(menu.value as? String, current, "picking the method in use changed the method")
         }
     }
 
