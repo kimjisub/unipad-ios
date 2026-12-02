@@ -97,7 +97,9 @@ final class HomeSettingsEntryTests: XCTestCase {
 
         let packTitles = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", " - "))
         XCTAssertTrue(packTitles.element(boundBy: 0).waitForExistence(timeout: 30), "the fixture must prepare a pack")
-        packTitles.element(boundBy: 0).tap()
+        // The walk to the cards left the list scrolled, so the first pack can be half out of view.
+        let pack = try XCTUnwrap(packTitles.allElementsBoundByIndex.first(where: \.isHittable), "no pack is on screen")
+        pack.tap()
         sleep(1)
         UITestSupport.attachScreenshot("\(language.code)\(largeText ? "-large" : "")-pack-selected", to: self)
         assertSettingsEntry(language, "pack selected")

@@ -22,7 +22,7 @@ struct MainView: View {
                 rail(layout)
                     .ignoresSafeArea(.keyboard)
 
-                content(layout, size: geometry.size)
+                content(layout, size: geometry.size, bottomInset: geometry.safeAreaInsets.bottom)
             }
         }
         .background(AppColors.background1)
@@ -234,12 +234,12 @@ struct MainView: View {
     }
 
     @ViewBuilder
-    private func content(_ layout: MainLayout, size: CGSize) -> some View {
+    private func content(_ layout: MainLayout, size: CGSize, bottomInset: CGFloat) -> some View {
         if isLibraryEmpty {
             emptyStateView(layout)
         } else if layout.isNarrow {
             VStack(spacing: 8) {
-                listColumn(layout)
+                listColumn(layout, bottomInset: 0)
                 panel(layout)
                     .frame(height: min(narrowPanelHeight, size.height / 2))
             }
@@ -247,7 +247,7 @@ struct MainView: View {
             .padding(.bottom, 8)
         } else {
             HStack(spacing: 8) {
-                listColumn(layout)
+                listColumn(layout, bottomInset: bottomInset)
                 panel(layout)
                     .frame(width: layout.panelWidth)
                     .padding(.vertical, layout.padding)
@@ -259,7 +259,7 @@ struct MainView: View {
         }
     }
 
-    private func listColumn(_ layout: MainLayout) -> some View {
+    private func listColumn(_ layout: MainLayout, bottomInset: CGFloat) -> some View {
         VStack(spacing: 0) {
             if showSearch {
                 SearchBar(
@@ -277,7 +277,7 @@ struct MainView: View {
             if vm.unipackItems.isEmpty && !vm.searchQuery.isEmpty {
                 searchEmptyView
             } else {
-                packList
+                packList(bottomInset: bottomInset)
             }
         }
         .frame(maxWidth: .infinity)
@@ -342,7 +342,7 @@ struct MainView: View {
 
     // MARK: - Pack List
 
-    private var packList: some View {
+    private func packList(bottomInset: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
@@ -398,13 +398,10 @@ struct MainView: View {
             .accessibilityIdentifier("main.packList")
             // Rows scroll under the home indicator; this keeps the indicator readable over them.
             .overlay(alignment: .bottom) {
-                Color.clear
-                    .frame(height: 0)
-                    .background(
-                        LinearGradient(colors: [AppColors.background1.opacity(0), AppColors.background1.opacity(0.9)],
-                                       startPoint: .top, endPoint: .bottom),
-                        ignoresSafeAreaEdges: .bottom
-                    )
+                LinearGradient(colors: [AppColors.background1.opacity(0), AppColors.background1.opacity(0.9)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: bottomInset)
+                    .offset(y: bottomInset)
                     .allowsHitTesting(false)
             }
             .refreshable {
