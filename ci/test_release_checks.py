@@ -80,7 +80,7 @@ class ResultTests(unittest.TestCase):
     def test_connection_status_cases_cannot_disappear_from_a_green_midi_result(self):
         required = required_midi_tests()
         status = [name for name in required if name.startswith("VirtualMidiConnectionStatusUITests/")]
-        self.assertEqual(len(status), 7)
+        self.assertEqual(len(status), 8)
         self.assertEqual(set(status), set(midi_suite_tests("unipadUITests/VirtualMidiConnectionStatusUITests")))
         for missing in [status, *[[name] for name in status]]:
             with self.subTest(missing=missing):

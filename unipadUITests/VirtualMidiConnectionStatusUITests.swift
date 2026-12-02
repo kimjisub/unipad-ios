@@ -10,8 +10,15 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
 
     private struct Labels {
         let korean: Bool
-        init(_ language: String) { korean = language == "ko" }
-        var reconnect: String { korean ? "런치패드 다시 연결하기" : "Reconnect Launchpad" }
+        /// German translates only the settings row; the rest of these texts fall back to English.
+        let german: Bool
+        init(_ language: String) {
+            korean = language == "ko"
+            german = language == "de"
+        }
+        var reconnect: String {
+            korean ? "런치패드 다시 연결하기" : german ? "Launchpad neu verbinden" : "Reconnect Launchpad"
+        }
         func connected(_ name: String) -> String { (korean ? "연결됨: " : "Connected: ") + name }
         var waiting: String { korean ? "아무 패드나 눌러 보세요. 신호가 오면 여기에 표시돼요." : "Press any pad. You'll see it here when a signal arrives." }
         var longWait: String { korean ? "아직 패드 신호가 없어요. 눌러도 그대로라면 '연결이 안 되나요?'를 봐 주세요." : "No pad signal yet. If pressing doesn't change this, tap “Not connecting?”." }
@@ -51,7 +58,7 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
         let labels = Labels(language)
         if let name { try device.run("open \(name)") } else { try device.run("close") }
         app.launchArguments = UITestSupport.launchArguments(
-            language: language, locale: language == "ko" ? "ko_KR" : "en_US"
+            language: language, locale: ["ko": "ko_KR", "de": "de_DE"][language, default: "en_US"]
         ) + ["-LaunchpadConnectMethod", "0"] + extra
         app.launch()
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
@@ -257,6 +264,152 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
             UITestSupport.attachScreenshot("\(language)-help-custom-firmware", to: self)
             app.terminate()
         }
+    }
+
+    /// The longest statuses, a long device name with a long text and a mark under it, at the app's
+    /// largest text size and at a system size above it: all of the status, the help button, the model
+    /// source and OK can be reached and pressed. An iPad shows it in a window of the smallest landscape
+    /// iPhone screen, 667 by 375 points, held upright as in MidiConnectionHelpTests; an iPhone on its screen.
+    @MainActor
+    func testLongStatusIsReachableAtTheLargestTextSizes() throws {
+        let texts = [("XXXL", "UICTContentSizeCategoryXXXL"), ("AX5", "UICTContentSizeCategoryAccessibilityXXXL")]
+        if UITestSupport.isPad {
+            XCUIDevice.shared.orientation = .portrait
+            sleep(2)
+            app.launchArguments = UITestSupport.launchArguments(language: "en", locale: "en_US")
+            app.launch()
+            XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
+            UITestSupport.resizeWindow(of: app, to: CGSize(width: 375, height: 667))
+            let window = try app.windows.firstMatch.snapshot().frame
+            XCTAssertEqual(window.width, 667, accuracy: 30, "\(window)")
+            XCTAssertEqual(window.height, 375, accuracy: 30, "\(window)")
+        }
+        defer {
+            if UITestSupport.isPad {
+                UITestSupport.resizeWindow(of: app, to: XCUIScreen.main.screenshot().image.size)
+                app.terminate()
+                XCUIDevice.shared.orientation = .landscapeLeft
+                sleep(2)
+            }
+        }
+        for language in ["ko", "de"] {
+            for (size, category) in texts {
+                for (state, device) in [("firmware", "Pro MK3 (MIDI) Second Launchpad"),
+                                        ("unknown", "Test Synth With A Long Device Name")] {
+                    let name = "\(language)-\(size)-\(state)"
+                    let labels = try openSelection(with: device, language: language,
+                                                   extra: ["-UIPreferredContentSizeCategoryName", category],
+                                                   keepCountdown: true)
+                    // Choosing a model by hand stops the countdown and shows the longest source text.
+                    app.buttons["Launchpad S"].firstMatch.tap()
+                    XCTAssertTrue(waitForStatus(containing: labels.connected(device)), name)
+                    if state == "firmware" {
+                        XCTAssertTrue(waitForStatus(containing: labels.longWait, timeout: 30), name)
+                        XCTAssertTrue(status.label.contains(labels.firmware("CoreFW")), "\(name): \(status.label)")
+                    } else {
+                        XCTAssertTrue(status.label.contains(labels.unknownTag), "\(name): \(status.label)")
+                    }
+                    try checkLongStatus(name, labels)
+                    app.terminate()
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func checkLongStatus(_ name: String, _ labels: Labels) throws {
+        let help = app.buttons["midi.help.open"]
+        let window = try app.windows.firstMatch.snapshot().frame
+        let frames = try [status, help, confirm, column].map { try $0.snapshot().frame }
+        let report = XCTAttachment(string: "window \(window)\nstatus \(frames[0])\nhelp \(frames[1])"
+                                   + "\nOK \(frames[2])\ncolumn \(frames[3])\n\(status.label)")
+        report.name = "\(name)-frames"
+        report.lifetime = .keepAlways
+        add(report)
+        attachWindow("\(name)-selection")
+
+        XCTAssertTrue(window.contains(frames[2]), "\(name): OK \(frames[2]) outside \(window)")
+        XCTAssertGreaterThanOrEqual(frames[2].height, 44, "\(name): OK is too short to tap")
+        XCTAssertGreaterThanOrEqual(frames[0].minY, window.minY, "\(name): the status starts outside \(window)")
+        XCTAssertGreaterThanOrEqual(frames[1].minY, frames[0].maxY - 1, "\(name): the help button covers the status")
+        try reach(status, name)
+        try reach(help, name)
+        XCTAssertGreaterThanOrEqual(try help.snapshot().frame.height, 44, "\(name): the help button is too short to tap")
+        XCTAssertTrue(UITestSupport.waitUntilHittable(help, timeout: 3), "\(name): the help button is covered")
+        attachWindow("\(name)-help-button")
+        openHelp()
+        closeHelp()
+
+        XCTAssertEqual(source.label, labels.manual, name)
+        try reach(source, name)
+        attachWindow("\(name)-source")
+        XCTAssertTrue(UITestSupport.waitUntilHittable(confirm, timeout: 3), "\(name): OK is covered")
+        confirm.tap()
+        XCTAssertTrue(app.buttons[labels.reconnect].waitForExistence(timeout: 5), "\(name): OK did not close the screen")
+    }
+
+    private var column: XCUIElement { app.scrollViews["midi.selection.column"] }
+
+    /// Requires all of `element` to be on screen, scrolling the left column when the element is in it.
+    /// Of an element taller than the column the end is what has to come into view.
+    @MainActor
+    private func reach(_ element: XCUIElement, _ name: String) throws {
+        let window = try app.windows.firstMatch.snapshot().frame
+        guard column.descendants(matching: .any).matching(identifier: element.identifier).firstMatch.exists else {
+            let frame = try element.snapshot().frame
+            XCTAssertTrue(window.contains(frame), "\(name): \(element.identifier) \(frame) outside \(window)")
+            XCTAssertLessThanOrEqual(frame.maxY, try confirm.snapshot().frame.minY, "\(name): OK covers \(element.identifier)")
+            return
+        }
+        for _ in 0..<8 {
+            let view = try column.snapshot().frame.intersection(window), frame = try element.snapshot().frame
+            let past = frame.maxY - view.maxY, before = view.minY - frame.minY
+            if past <= 0.5, before <= 0.5 || frame.height > view.height { return }
+            let distance = past > 0 ? past + 16 : -before - 16
+            dragColumn(view, up: min(max(distance, -view.height * 0.6), view.height * 0.6))
+        }
+        let frame = try element.snapshot().frame
+        XCTFail("\(name): \(element.identifier) \(frame) cannot be scrolled into \(try column.snapshot().frame)")
+    }
+
+    /// Drags the column's content up by about `distance` (negative: down) and holds, so it stops there.
+    /// In an upright iPad the landscape app lies a quarter turn from the screen, either way round, so
+    /// the drag is made in screen points, turned as OK is.
+    @MainActor
+    private func dragColumn(_ view: CGRect, up distance: CGFloat) {
+        let travel = distance + (distance > 0 ? 12 : -12)
+        let start = CGPoint(x: view.midX, y: view.midY + travel / 2), end = CGPoint(x: view.midX, y: view.midY - travel / 2)
+        guard UITestSupport.isPad, let window = UITestSupport.currentFrame(of: app.windows.firstMatch),
+              let inWindow = UITestSupport.currentFrame(of: confirm) else {
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: start.x, dy: start.y))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: end.x, dy: end.y)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+            return
+        }
+        let screen = app.windows.firstMatch.frame, onScreen = confirm.frame
+        let turns: [(CGPoint) -> CGPoint] = [
+            { CGPoint(x: screen.maxX - ($0.y - window.minY), y: screen.minY + $0.x - window.minX) },
+            { CGPoint(x: screen.minX + $0.y - window.minY, y: screen.maxY - ($0.x - window.minX)) },
+        ]
+        func miss(_ turn: (CGPoint) -> CGPoint) -> CGFloat {
+            let point = turn(CGPoint(x: inWindow.midX, y: inWindow.midY))
+            return hypot(point.x - onScreen.midX, point.y - onScreen.midY)
+        }
+        let turn = turns.min { miss($0) < miss($1) }!
+        let origin = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+        let from = turn(start), to = turn(end)
+        origin.withOffset(CGVector(dx: from.x, dy: from.y))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: to.x, dy: to.y)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    @MainActor
+    private func attachWindow(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     @MainActor
