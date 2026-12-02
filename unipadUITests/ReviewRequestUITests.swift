@@ -78,8 +78,8 @@ final class ReviewRequestUITests: XCTestCase {
 
     /// The system decides whether to show its prompt, so a missing one is not a failure. Another process
     /// draws it out of the app's reach, so its lower button is tapped by place; the app has nothing there.
-    private func closePrompt() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.755)).tap()
+    private func closePrompt(buttonAt height: CGFloat = 0.755) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height)).tap()
         sleep(2)
     }
 
@@ -156,17 +156,26 @@ final class ReviewRequestUITests: XCTestCase {
         }
     }
 
-    /// The prompt as Korean users see it, and over the list at the largest text size. The prompt is
-    /// drawn by the system at the system size; the list behind it at the app's cap.
+    /// The prompt as Korean users see it, and over the list at the largest text size, which the app's cap
+    /// keeps on the screen: its lower button can be tapped, and the list takes taps again after it.
     func testPromptInKoreanAndAtTheLargestText() throws {
         try XCTSkipIf(UITestSupport.isPad, "only an iPhone asks")
         let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        for (name, extra) in [("korean", []), ("korean-largest", largest)] {
+        for (name, extra, buttonHeight) in [("korean", [], 0.755), ("korean-largest", largest, 0.873)] {
             launch(language: "ko", locale: "ko_KR", extra: extra)
             playAndQuit()
             XCTAssertTrue(waitForStatus(containing: "requests=1"), "\(name): \(status)")
             sleep(10)
             shot(name)
+            // The prompt is modal: without it this tap would open the settings.
+            app.buttons["gearshape"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            sleep(2)
+            XCTAssertTrue(app.buttons["gearshape"].exists, "\(name): no prompt over the list")
+            shot("\(name)-tapped-outside")
+            closePrompt(buttonAt: buttonHeight)
+            shot("\(name)-closed")
+            playAndQuit()
+            XCTAssertEqual(requests, "requests=1", "\(name): asked again: \(status)")
             app.terminate()
         }
     }
