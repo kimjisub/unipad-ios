@@ -97,7 +97,7 @@ final class ImportResultDialogFlowTests: XCTestCase {
     private func runOKFlow(_ language: Language) throws {
         launch(language)
         shot(language, "01-home")
-        let before = try XCTUnwrap(playCount(), "the total play count must be shown")
+        // An empty library shows no totals; the imported pack brings them, with nothing played.
 
         try importPack(language)
         assertDialog(language, "02")
@@ -105,7 +105,7 @@ final class ImportResultDialogFlowTests: XCTestCase {
         XCTAssertFalse(dialogTitle.waitForExistence(timeout: 2), "[\(language.code)] OK did not close the card")
         XCTAssertTrue(home.waitForExistence(timeout: 5), "[\(language.code)] OK did not return home")
         XCTAssertFalse(playGrid.exists, "[\(language.code)] OK opened the play screen")
-        XCTAssertEqual(playCount(), before, "[\(language.code)] OK counted a play")
+        XCTAssertEqual(playCount(), "0", "[\(language.code)] OK counted a play")
         shot(language, "03-after-ok")
     }
 
