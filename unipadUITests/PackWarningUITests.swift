@@ -33,8 +33,8 @@ final class PackWarningUITests: XCTestCase {
 
         let list = app.scrollViews["main.packList"]
         XCTAssertTrue(list.waitForExistence(timeout: 30))
-        // The metadata-error sample has an empty title. Its only card still has an LED label.
-        let card = list.staticTexts.matching(identifier: "LED ●")
+        // The metadata-error sample has an empty title. Its row still says that it has LEDs.
+        let card = list.buttons.matching(NSPredicate(format: "label CONTAINS %@", "LED"))
         XCTAssertTrue(card.firstMatch.waitForExistence(timeout: 30))
         XCTAssertEqual(card.count, 1, "the isolated library must contain exactly one pack")
         UITestSupport.attachScreenshot("01-pack-list", to: self)
