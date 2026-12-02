@@ -175,7 +175,11 @@ final class ReviewRequestUITests: XCTestCase {
             closePrompt(buttonAt: buttonHeight)
             shot("\(name)-closed")
             playAndQuit()
+            XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 10), "\(name): never back on the list")
+            // Longer than the wait on the list that comes before a request.
+            Thread.sleep(forTimeInterval: 5)
             XCTAssertEqual(requests, "requests=1", "\(name): asked again: \(status)")
+            shot("\(name)-after-second-performance")
             app.terminate()
         }
     }
