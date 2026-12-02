@@ -396,6 +396,17 @@ struct MainView: View {
                 }
             }
             .accessibilityIdentifier("main.packList")
+            // Rows scroll under the home indicator; this keeps the indicator readable over them.
+            .overlay(alignment: .bottom) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(
+                        LinearGradient(colors: [AppColors.background1.opacity(0), AppColors.background1.opacity(0.9)],
+                                       startPoint: .top, endPoint: .bottom),
+                        ignoresSafeAreaEdges: .bottom
+                    )
+                    .allowsHitTesting(false)
+            }
             .refreshable {
                 vm.refreshList()
             }
