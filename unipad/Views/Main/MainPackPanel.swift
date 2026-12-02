@@ -225,6 +225,9 @@ struct MainPackPanel: View {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 20))
                 .foregroundStyle(AppColors.white)
+                // The details scroll under it.
+                .padding(4)
+                .background(AppColors.darkSurface, in: Circle())
                 .frame(width: MainLayout.touchSize, height: MainLayout.touchSize)
                 .contentShape(Rectangle())
         }

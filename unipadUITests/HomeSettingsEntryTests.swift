@@ -97,7 +97,9 @@ final class HomeSettingsEntryTests: XCTestCase {
 
         let packTitles = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", " - "))
         XCTAssertTrue(packTitles.element(boundBy: 0).waitForExistence(timeout: 30), "the fixture must prepare a pack")
-        // The walk to the cards left the list scrolled, so the first pack can be half out of view.
+        // The walk to the cards left the list scrolled: at the largest text no pack is in view, and
+        // the first can be half out of it.
+        app.scrollViews["main.packList"].swipeDown()
         let pack = try XCTUnwrap(packTitles.allElementsBoundByIndex.first(where: \.isHittable), "no pack is on screen")
         pack.tap()
         sleep(1)
