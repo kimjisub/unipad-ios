@@ -1,4 +1,4 @@
-"""Exercise the actual Recents navigation while the picker arrives late."""
+"""Exercise the actual Recents navigation and the switch from Recents to Browse."""
 import os
 from pathlib import Path
 import subprocess
@@ -6,10 +6,94 @@ import tempfile
 import unittest
 
 
+FAKES = r"""
+import Foundation
+var now: TimeInterval = 0
+enum Failure: Error { case assertion }
+var assertionsPassed = true
+func XCTAssertTrue(_ value: Bool, _ message: String = "") { assertionsPassed = assertionsPassed && value }
+func XCTAssertEqual<T: Equatable>(_ value: T, _ expected: T, _ message: String = "") {
+    assertionsPassed = assertionsPassed && value == expected
+}
+func XCTUnwrap<T>(_ value: T?, _ message: String = "") throws -> T {
+    guard let value else { throw Failure.assertion }
+    return value
+}
+func shot() {}
+final class XCTNSPredicateExpectation {
+    let predicate: NSPredicate
+    let object: Any?
+    init(predicate: NSPredicate, object: Any?) { self.predicate = predicate; self.object = object }
+}
+struct XCTWaiter {
+    enum Result { case completed, timedOut }
+    func wait(for expectations: [XCTNSPredicateExpectation], timeout: TimeInterval) -> Result {
+        let end = now + timeout
+        repeat {
+            if expectations.allSatisfy({ $0.predicate.evaluate(with: $0.object) }) { return .completed }
+            now += 0.25
+        } while now <= end
+        return .timedOut
+    }
+}
+final class XCUIElement: NSObject {
+    enum ElementType { case button, cell, tabBar }
+    let elementType: ElementType
+    @objc dynamic let label: String
+    @objc dynamic let identifier: String
+    let present: () -> Bool
+    let selected: () -> Bool
+    let action: () -> Void
+    let children: [XCUIElement]
+    @objc dynamic var exists: Bool { present() }
+    @objc dynamic var isSelected: Bool { exists && selected() }
+    var isEnabled: Bool { exists }
+    init(_ type: ElementType, _ label: String = "", identifier: String = "",
+         present: @escaping () -> Bool = { true }, selected: @escaping () -> Bool = { false },
+         action: @escaping () -> Void = {}, children: [XCUIElement] = []) {
+        elementType = type; self.label = label; self.identifier = identifier
+        self.present = present; self.selected = selected; self.action = action; self.children = children
+    }
+    var descendants: [XCUIElement] { children.flatMap { [$0] + $0.descendants } }
+    func tap() { if exists { action() } }
+    func waitForExistence(timeout: TimeInterval) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in self.exists }, object: nil)], timeout: timeout) == .completed
+    }
+}
+struct Query {
+    let resolve: () -> [XCUIElement]
+    var buttons: Query { Query { resolve().flatMap { $0.descendants }.filter { $0.elementType == .button } } }
+    var firstMatch: XCUIElement {
+        // Model XCUITest's lazy query: the element can arrive later, but its query scope stays fixed.
+        XCUIElement(resolve().first?.elementType ?? .cell,
+            present: { self.resolve().contains(where: { $0.exists }) },
+            selected: { self.resolve().first(where: { $0.exists })?.isSelected ?? false },
+            action: { self.resolve().first(where: { $0.exists })?.tap() })
+    }
+    func matching(_ predicate: NSPredicate) -> Query {
+        Query { resolve().filter { predicate.evaluate(with: $0) } }
+    }
+    subscript(_ identifier: String) -> XCUIElement {
+        matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
+    }
+}
+final class XCUIApplication {
+    var elements: [XCUIElement] = []
+    var cells: Query { Query { self.elements.filter { $0.elementType == .cell } } }
+    var tabBars: Query { Query { self.elements.filter { $0.elementType == .tabBar } } }
+    var buttons: Query { Query { self.elements.filter { $0.elementType == .button } } }
+}
+enum UITestSupport {
+    static var isPad = false
+    static func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool { element.exists }
+"""
+
+
 class PickerRecentsTests(unittest.TestCase):
     def test_waits_for_restored_picker_before_inspecting_navigation(self):
         source = (Path(__file__).resolve().parents[1] / "unipadUITests/FirstPackGuideTests.swift").read_text()
-        start = source.index("    func testPreparedArchiveCanBeSelectedFromRecentItems()")
+        start = source.index("    func testPreparedArchiveImportsAfterLeavingRecentsForBrowse()")
         start = source.index("UITestSupport.revealHomeCard(.import, in: app).tap()", start)
         start = source.index("\n", start)
         end = source.index("        let foundRecents", start)
@@ -179,91 +263,10 @@ exit(passed ? 0 : 1)
         end = support.index("    /// Clears system alerts", start)
         helpers = support[start:end]
         source = (root / "unipadUITests/FirstPackGuideTests.swift").read_text()
-        start = source.index("        var recents", source.index("func testPreparedArchiveCanBeSelectedFromRecentItems"))
+        start = source.index("        var recents", source.index("func testPreparedArchiveImportsAfterLeavingRecentsForBrowse"))
         end = source.index('        shot(Self.korean, "picker-recents")', start)
         navigation = source[start:end]
-        program = r"""
-import Foundation
-var now: TimeInterval = 0
-enum Failure: Error { case assertion }
-var assertionsPassed = true
-func XCTAssertTrue(_ value: Bool, _ message: String = "") { assertionsPassed = assertionsPassed && value }
-func XCTAssertEqual<T: Equatable>(_ value: T, _ expected: T, _ message: String = "") {
-    assertionsPassed = assertionsPassed && value == expected
-}
-func XCTUnwrap<T>(_ value: T?, _ message: String = "") throws -> T {
-    guard let value else { throw Failure.assertion }
-    return value
-}
-func shot() {}
-final class XCTNSPredicateExpectation {
-    let predicate: NSPredicate
-    let object: Any?
-    init(predicate: NSPredicate, object: Any?) { self.predicate = predicate; self.object = object }
-}
-struct XCTWaiter {
-    enum Result { case completed, timedOut }
-    func wait(for expectations: [XCTNSPredicateExpectation], timeout: TimeInterval) -> Result {
-        let end = now + timeout
-        repeat {
-            if expectations.allSatisfy({ $0.predicate.evaluate(with: $0.object) }) { return .completed }
-            now += 0.25
-        } while now <= end
-        return .timedOut
-    }
-}
-final class XCUIElement: NSObject {
-    enum ElementType { case button, cell, tabBar }
-    let elementType: ElementType
-    @objc dynamic let label: String
-    @objc dynamic let identifier: String
-    let present: () -> Bool
-    let selected: () -> Bool
-    let action: () -> Void
-    let children: [XCUIElement]
-    @objc dynamic var exists: Bool { present() }
-    @objc dynamic var isSelected: Bool { exists && selected() }
-    var isEnabled: Bool { exists }
-    init(_ type: ElementType, _ label: String = "", identifier: String = "",
-         present: @escaping () -> Bool = { true }, selected: @escaping () -> Bool = { false },
-         action: @escaping () -> Void = {}, children: [XCUIElement] = []) {
-        elementType = type; self.label = label; self.identifier = identifier
-        self.present = present; self.selected = selected; self.action = action; self.children = children
-    }
-    var descendants: [XCUIElement] { children.flatMap { [$0] + $0.descendants } }
-    func tap() { if exists { action() } }
-    func waitForExistence(timeout: TimeInterval) -> Bool {
-        XCTWaiter().wait(for: [XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in self.exists }, object: nil)], timeout: timeout) == .completed
-    }
-}
-struct Query {
-    let resolve: () -> [XCUIElement]
-    var buttons: Query { Query { resolve().flatMap { $0.descendants }.filter { $0.elementType == .button } } }
-    var firstMatch: XCUIElement {
-        // Model XCUITest's lazy query: the element can arrive later, but its query scope stays fixed.
-        XCUIElement(resolve().first?.elementType ?? .cell,
-            present: { self.resolve().contains(where: { $0.exists }) },
-            selected: { self.resolve().first(where: { $0.exists })?.isSelected ?? false },
-            action: { self.resolve().first(where: { $0.exists })?.tap() })
-    }
-    func matching(_ predicate: NSPredicate) -> Query {
-        Query { resolve().filter { predicate.evaluate(with: $0) } }
-    }
-    subscript(_ identifier: String) -> XCUIElement {
-        matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
-    }
-}
-final class XCUIApplication {
-    var elements: [XCUIElement] = []
-    var cells: Query { Query { self.elements.filter { $0.elementType == .cell } } }
-    var tabBars: Query { Query { self.elements.filter { $0.elementType == .tabBar } } }
-    var buttons: Query { Query { self.elements.filter { $0.elementType == .button } } }
-}
-enum UITestSupport {
-    static var isPad = false
-    static func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool { element.exists }
-""" + helpers + r"""
+        program = FAKES + helpers + r"""
 }
 func navigate(_ app: XCUIApplication) throws {
 """ + navigation.replace('shot(Self.korean, "picker-recents-missing")', "shot()") + r"""
@@ -303,6 +306,60 @@ for language in ["Recents", "최근 항목"] {
         do { try navigate(app) } catch { assertionsPassed = false }
         let correct = missing ? !assertionsPassed : assertionsPassed && (pad ? row.isSelected : tab.isSelected)
         print(language, name, "expected outcome:", correct, "elapsed:", now)
+        passed = passed && correct
+    }
+}
+exit(passed ? 0 : 1)
+"""
+        self.run_probe(program)
+
+    def test_leaves_recents_for_browse_before_choosing_the_archive(self):
+        # The archive is chosen in the app's folder. A pass must mean the picker
+        # really left Recents for Browse, never that it stayed on Recents.
+        root = Path(__file__).resolve().parents[1]
+        support = (root / "unipadUITests/UITestSupport.swift").read_text()
+        start = support.index("    static func filePickerRecents(in app:")
+        end = support.index("    /// Clears system alerts", start)
+        helpers = support[start:end]
+        source = (root / "unipadUITests/FirstPackGuideTests.swift").read_text()
+        test = source.index("func testPreparedArchiveImportsAfterLeavingRecentsForBrowse")
+        start = source.index("        // Leave Recents for Browse", test)
+        end = source.index("        try UITestSupport.selectPreparedArchive", start)
+        self.assertLess(end, source.index("\n    }\n", test), "the switch must come before choosing the archive")
+        step = source[start:end].replace('shot(Self.korean, "picker-browse")', "shot()")
+        program = FAKES + helpers + r"""
+}
+func leave(_ app: XCUIApplication) {
+""" + step + r"""
+}
+var passed = true
+for (recentsLabel, browseLabel) in [("Recents", "Browse"), ("최근 항목", "둘러보기")] {
+    for (name, pad, hasBrowse, tapSelects, recentsStays, delay, shouldPass) in [
+        ("phone-switches", false, true, true, false, 0.0, true),
+        ("phone-switches-late", false, true, true, false, 1.0, true),
+        ("phone-tap-ignored", false, true, false, false, 0.0, false),
+        ("phone-recents-stays-selected", false, true, true, true, 0.0, false),
+        ("phone-no-browse-tab", false, false, true, false, 0.0, false),
+        ("ipad-sidebar-left-to-helper", true, false, false, false, 0.0, true),
+    ] {
+        now = 0; assertionsPassed = true; UITestSupport.isPad = pad
+        var tappedAt: TimeInterval? = nil
+        var browseSelected: Bool { tapSelects && tappedAt.map { now >= $0 + delay } ?? false }
+        let recents = XCUIElement(.button, recentsLabel,
+            selected: { recentsStays || !browseSelected })
+        let browse = XCUIElement(.button, browseLabel, present: { hasBrowse },
+            selected: { browseSelected }, action: { tappedAt = now })
+        let tabs = XCUIElement(.tabBar, children: pad ? [] : [recents, browse])
+        let row = XCUIElement(.cell, recentsLabel, identifier: "DOC.sidebar.item.\(recentsLabel)",
+            present: { pad }, selected: { true })
+        // A file named like the Browse tab must never count as the tab.
+        let file = XCUIElement(.cell, browseLabel, identifier: "DOC.item.\(browseLabel)", selected: { true })
+        let app = XCUIApplication()
+        app.elements = [file, row, tabs]
+        leave(app)
+        let tapped = tappedAt != nil
+        let correct = assertionsPassed == shouldPass && tapped == (!pad && hasBrowse)
+        print(recentsLabel, name, "expected outcome:", correct, "passed:", assertionsPassed, "tapped:", tapped)
         passed = passed && correct
     }
 }
