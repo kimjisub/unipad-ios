@@ -286,6 +286,8 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
         }
         defer {
             if UITestSupport.isPad {
+                // Each case ends the app, and only a running app has a window to put back.
+                if app.state != .runningForeground { app.launch() }
                 UITestSupport.resizeWindow(of: app, to: XCUIScreen.main.screenshot().image.size)
                 app.terminate()
                 XCUIDevice.shared.orientation = .landscapeLeft
