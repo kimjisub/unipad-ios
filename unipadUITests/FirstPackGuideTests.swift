@@ -322,8 +322,9 @@ final class FirstPackGuideTests: XCTestCase {
             let browse = UITestSupport.filePickerBrowseTab(in: app)
             XCTAssertTrue(browse.waitForExistence(timeout: 5), "the phone picker must offer Browse beside Recents")
             browse.tap()
+            let picker: XCUIApplication = app
             let switched = NSPredicate { _, _ in
-                let recentsTab = UITestSupport.filePickerRecents(in: app)
+                let recentsTab = UITestSupport.filePickerRecents(in: picker)
                 return browse.exists && browse.isSelected && !(recentsTab.exists && recentsTab.isSelected)
             }
             XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: switched, object: nil)],
