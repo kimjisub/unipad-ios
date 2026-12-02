@@ -220,8 +220,8 @@ final class MidiConnectionHelpTests: XCTestCase {
         ])
         let help = app.buttons["midi.help.open"]
         let confirm = app.buttons["midi.confirm"]
-        // The largest text is drawn at the app's cap, where the status, the help button and OK all
-        // fit without scrolling.
+        // The largest text is drawn at the app's cap. The status and the help button scroll there,
+        // and without a device both and OK are in view before any scrolling.
         XCTAssertTrue(UITestSupport.isFullyVisible(app.descendants(matching: .any)["midi.status"], in: app))
         XCTAssertTrue(UITestSupport.isFullyVisible(help, in: app), "the help button is outside the window")
         XCTAssertTrue(help.isHittable)
