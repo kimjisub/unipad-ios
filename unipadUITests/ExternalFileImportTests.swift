@@ -129,35 +129,41 @@ final class ExternalFileImportTests: XCTestCase {
         // .invalid needs no live website. Read the active tab's editor: the collapsed
         // address hides the scheme, and a browser-wide match can find another tab.
         let expected = "https://example.invalid"
-        XCTAssertEqual(try currentSafariAddress(in: safari, deadline: addressDeadline), expected)
+        let destination = try currentSafariAddress(in: safari, deadline: addressDeadline)
+        XCTAssertEqual(destination.address, expected)
         let capture = XCTAttachment(screenshot: safari.screenshot())
         capture.name = "scheme-less-website-browser-destination"
         capture.lifetime = .keepAlways
         add(capture)
 
-        let selectedTab = safari.buttons.matching(NSPredicate(
-            format: "identifier BEGINSWITH %@", "TabBarTab?isActive=true&"
-        )).element.identifier
         // Keep the correct destination in its existing tab. Neither an old tab nor
         // an address containing the expected host as a substring may satisfy the check.
+        // The tab is named by the address field, because Safari shows no tab strip
+        // while it has a single tab.
         let wrongHost = "https://example.invalid.wrong.invalid"
         safari.open(try XCTUnwrap(URL(string: wrongHost)))
         let shownWrongHost = try currentSafariAddress(in: safari)
-        XCTAssertEqual(shownWrongHost, wrongHost)
-        XCTAssertNotEqual(shownWrongHost, expected)
-        let previousTab = selectedTab.replacingOccurrences(of: "isActive=true", with: "isActive=false")
-        XCTAssertTrue(safari.buttons[previousTab].exists, "The previous destination must remain in an inactive tab")
+        XCTAssertEqual(shownWrongHost.address, wrongHost)
+        XCTAssertNotEqual(shownWrongHost.address, expected)
+        XCTAssertNotEqual(shownWrongHost.tab, destination.tab, "The other address must open in a new tab")
+        let previousTab = safari.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND identifier CONTAINS %@",
+            "TabBarTab?isActive=false&", "&UUID=\(destination.tab)&"
+        )).element
+        XCTAssertTrue(previousTab.waitForExistence(timeout: 10),
+                      "The previous destination must remain in an inactive tab")
 
         let wrongPath = "https://example.invalid/wrong-path?source=other#wrong-fragment"
         safari.open(try XCTUnwrap(URL(string: wrongPath)))
         let shownWrongPath = try currentSafariAddress(in: safari)
-        XCTAssertEqual(shownWrongPath, wrongPath)
-        XCTAssertNotEqual(shownWrongPath, expected)
+        XCTAssertEqual(shownWrongPath.address, wrongPath)
+        XCTAssertNotEqual(shownWrongPath.address, expected)
     }
 
+    /// The address in Safari's selected tab and that tab's identifier, both read from its address editor.
     private func currentSafariAddress(
         in safari: XCUIApplication, deadline: Date = Date().addingTimeInterval(10)
-    ) throws -> String {
+    ) throws -> (address: String, tab: String) {
         // Both controls use what remains of the same address deadline.
         let activeAddress = NSPredicate(format: "identifier BEGINSWITH %@", "SearchFieldItemView?isActive=true&")
         let collapsed = safari.buttons.matching(activeAddress).element
@@ -167,11 +173,20 @@ final class ExternalFileImportTests: XCTestCase {
         let editor = safari.textFields.matching(activeAddress).element
         XCTAssertTrue(editor.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow)))
         let address = try XCTUnwrap(editor.value as? String)
-        let diagnostic = XCTAttachment(string: "Current address: \(address)\nEditor: \(editor.identifier)")
+        let tab = try XCTUnwrap(editor.identifier.split(separator: "&").first { $0.hasPrefix("UUID=") }
+            .map { String($0.dropFirst("UUID=".count)) }, "No tab in \(editor.identifier)")
+        XCTAssertFalse(tab.isEmpty, "No tab in \(editor.identifier)")
+        let tabs = safari.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "TabBarTab?"))
+            .allElementsBoundByIndex.map(\.identifier)
+        let diagnostic = XCTAttachment(string: """
+            Current address: \(address)
+            Editor: \(editor.identifier)
+            Tab strip: \(tabs.isEmpty ? "none" : tabs.joined(separator: "\n  "))
+            """)
         diagnostic.name = "current-safari-address"
         diagnostic.lifetime = .keepAlways
         add(diagnostic)
-        return address
+        return (address, tab)
     }
 
     /// The pack folder sits next to a readme.txt at the top of the archive.
