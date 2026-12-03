@@ -11,6 +11,7 @@ import Foundation
 var now: TimeInterval = 0
 enum Failure: Error { case assertion }
 var assertionsPassed = true
+var missingAttributeReads = 0
 func XCTAssertTrue(_ value: Bool, _ message: String = "") { assertionsPassed = assertionsPassed && value }
 func XCTAssertEqual<T: Equatable>(_ value: T, _ expected: T, _ message: String = "") {
     assertionsPassed = assertionsPassed && value == expected
@@ -56,8 +57,14 @@ final class XCUIElement: NSObject {
     let action: () -> Void
     let children: [XCUIElement]
     @objc dynamic var exists: Bool { present() }
-    @objc dynamic var isSelected: Bool { exists && selected() }
-    var isEnabled: Bool { exists }
+    @objc dynamic var isSelected: Bool {
+        guard exists else { missingAttributeReads += 1; return false }
+        return selected()
+    }
+    var isEnabled: Bool {
+        guard exists else { missingAttributeReads += 1; return false }
+        return true
+    }
     init(_ type: ElementType, _ label: String = "", identifier: String = "",
          present: @escaping () -> Bool = { true }, selected: @escaping () -> Bool = { false },
          action: @escaping () -> Void = {}, children: [XCUIElement] = []) {
@@ -296,7 +303,7 @@ for language in ["Recents", "최근 항목"] {
         ("ipad-selected-sidebar", 0.0, 0.0, true, false),
         ("missing-tab-after-row", 0.0, 100.0, false, true),
     ] {
-        now = 0; assertionsPassed = true; UITestSupport.isPad = pad
+        now = 0; assertionsPassed = true; missingAttributeReads = 0; UITestSupport.isPad = pad
         var backed = backDelay == 0
         var rowTapped = false
         var tabTapped = false
@@ -320,7 +327,7 @@ for language in ["Recents", "최근 항목"] {
         do { try navigate(app) } catch { assertionsPassed = false }
         let correct = missing ? !assertionsPassed : assertionsPassed && (pad ? row.isSelected : tab.isSelected)
         print(language, name, "expected outcome:", correct, "elapsed:", now)
-        passed = passed && correct
+        passed = passed && correct && missingAttributeReads == 0
     }
 }
 exit(passed ? 0 : 1)
@@ -362,7 +369,7 @@ for (recentsLabel, browseLabel) in [("Recents", "Browse"), ("최근 항목", "�
         ("phone-tabs-vanish-on-recents", false, true, false, false, 0.0, "recents", false),
         ("ipad-sidebar-left-to-helper", true, false, false, false, 0.0, "", true),
     ] {
-        now = 0; assertionsPassed = true; UITestSupport.isPad = pad
+        now = 0; assertionsPassed = true; missingAttributeReads = 0; UITestSupport.isPad = pad
         var tappedAt: TimeInterval? = nil
         var arrived: Bool { tappedAt.map { now >= $0 + delay } ?? false }
         var browseSelected: Bool { tapSelects && arrived }
@@ -389,8 +396,8 @@ for (recentsLabel, browseLabel) in [("Recents", "Browse"), ("최근 항목", "�
         app.elements = [file, recentsRoot, row, tabs, folder, storage]
         leave(app)
         let tapped = tappedAt != nil
-        let correct = assertionsPassed == shouldPass && tapped == (!pad && hasBrowse)
-        print(recentsLabel, name, "expected outcome:", correct, "passed:", assertionsPassed, "tapped:", tapped)
+        let correct = assertionsPassed == shouldPass && tapped == (!pad && hasBrowse) && missingAttributeReads == 0
+        print(recentsLabel, name, "expected outcome:", correct, "passed:", assertionsPassed, "tapped:", tapped, "missing attribute reads:", missingAttributeReads)
         passed = passed && correct
     }
 }

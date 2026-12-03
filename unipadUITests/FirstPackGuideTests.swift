@@ -334,7 +334,9 @@ final class FirstPackGuideTests: XCTestCase {
             XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: switched, object: nil)],
                                             timeout: 10), .completed,
                            "the picker must leave Recents for Browse before choosing the prepared archive")
-            let arrival = "Browse tab shown: \(browse.exists), selected: \(browse.isSelected); " +
+            let browseShown = browse.exists
+            let browseSelection = browseShown ? String(browse.isSelected) : "not present"
+            let arrival = "Browse tab shown: \(browseShown), selected: \(browseSelection); " +
                 "Browse folder or Locations shown: \(content.exists)"
             XCTContext.runActivity(named: arrival) { _ in }
             shot(Self.korean, "picker-browse")
