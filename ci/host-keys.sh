@@ -53,7 +53,9 @@ temp=${UNIPAD_TEST_TMPDIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}}
 watcher=$!
 keys=$(mktemp -d "$temp/unipad-host-keys.$$.XXXXXX")
 responder=
-trap 'kill $watcher $responder 2>/dev/null; rm -rf $keys' EXIT
+# A stop can end the helpers first, and `kill` then fails. `set -e` must not let
+# that failure end the trap before the folder is removed.
+trap 'kill $watcher $responder 2>/dev/null || true; rm -rf $keys' EXIT
 # A stop sent to this script's process group reaches xcodebuild too; once it ends,
 # exit through the EXIT trap instead of being killed without it.
 trap 'exit 130' INT
