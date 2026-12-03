@@ -42,21 +42,20 @@ fi
 # The key folder is named after this script's pid so the watcher can remove it
 # even when the script is killed without running its EXIT trap; $$ stays this
 # script's pid inside the subshell. The watcher starts before the folder exists
-# so a kill at any point, mktemp included, leaves no folder behind. It keeps
-# none of the caller's output open: a caller that reaps this script only after
-# its output closes would otherwise wait on it forever.
+# to cover SIGKILL sent to this script alone (not its whole process group).
+# It keeps none of the caller's output open: a caller that reaps this script
+# only after its output closes would otherwise wait on it forever.
 temp=${UNIPAD_TEST_TMPDIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}}
 watcher= responder=
 cleanup() {
   # Keep a second stop from interrupting removal (including its child process).
   trap '' INT TERM HUP
-  # mktemp may have created the folder without returning its name yet.
   # Keep the watcher alive until removal finishes, in case we receive SIGKILL.
-  rm -rf $temp/unipad-host-keys.$$.*
+  rm -rf $temp/unipad-host-keys.$$.* || true
   kill $watcher $responder 2>/dev/null || true
 }
 trap cleanup EXIT
-# Install these before mktemp: its command substitution can be interrupted too.
+# Install these before creating the folder.
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -65,7 +64,11 @@ trap 'exit 129' HUP
   rm -rf $temp/unipad-host-keys.$$.*
 } </dev/null >/dev/null 2>&1 &
 watcher=$!
-keys=$(mktemp -d "$temp/unipad-host-keys.$$.XXXXXX")
+# Choose the name before creation and create in this shell: an external mktemp
+# can outlive a stop sent only to the runner and create a folder after cleanup.
+keys=$temp/unipad-host-keys.$$.$RANDOM.$RANDOM
+zmodload -F zsh/files b:mkdir
+mkdir -m 700 -- $keys
 
 deliver() {
   local state

@@ -176,12 +176,6 @@ class UIHostKeysTests(unittest.TestCase):
     def test_runner_killed_while_building_the_probe_leaves_nothing_behind(self):
         self.kill_runner(probe_build='[ "$1" = --sdk ] && exec sleep 30\n')
 
-    def test_runner_killed_right_after_creating_its_folder_leaves_nothing_behind(self):
-        # The folder exists but mktemp has not returned, so the script has not
-        # reached anything that follows it.
-        self.kill_runner(probe_build=FAKE_PROBE_BUILD,
-                         programs={"mktemp": '#!/bin/sh\n/usr/bin/mktemp "$@"\nexec sleep 30\n'})
-
     def test_a_stop_sent_to_the_runner_group_ends_xcodebuild_and_runs_the_cleanup(self):
         # A release check stops a stage by signalling its process group, which xcodebuild is in.
         self.stop_runner(lambda started: {"xcodebuild": f"#!/bin/sh\n: >{started}\nexec sleep 30\n",
@@ -190,12 +184,28 @@ class UIHostKeysTests(unittest.TestCase):
     def test_a_stop_while_building_the_probe_leaves_nothing_behind(self):
         # Outside a `||` list, where `set -e` also applies inside the EXIT trap.
         self.stop_runner(lambda started: {"xcodebuild": "#!/bin/sh\nexit 99\n",
-                                          "xcrun": f"#!/bin/sh\n: >{started}\nexec sleep 30\n"})
+                                          "xcrun": f"#!/bin/sh\n: >{started}\nexec sleep 30\n"}, helpers_first=True)
 
-    def test_stop_before_mktemp_returns_removes_the_unassigned_folder(self):
+    def test_runner_only_stop_does_not_leave_a_late_folder_creator(self):
+        # Older scripts enter mktemp before a folder exists. The replacement
+        # creates it in the shell, so it reaches the probe instead. Pause either
+        # path, stop only the runner, then let the external command finish.
         self.stop_runner(lambda started: {
-            "mktemp": f'#!/bin/sh\n/usr/bin/mktemp "$@"\n: >{started}\nexec sleep 30\n',
-        })
+            "mktemp": "#!/usr/bin/env python3\n" + textwrap.dedent(f'''\
+                import os, pathlib, time
+                marker = pathlib.Path({str(started)!r})
+                marker.write_text('creating')
+                while not marker.with_suffix('.release').exists(): time.sleep(.01)
+                os.execv('/usr/bin/mktemp', ['mktemp', *os.sys.argv[1:]])
+                '''),
+            "xcrun": "#!/usr/bin/env python3\n" + textwrap.dedent(f'''\
+                import pathlib, time
+                marker = pathlib.Path({str(started)!r})
+                marker.write_text('probe')
+                while not marker.with_suffix('.release').exists(): time.sleep(.01)
+                '''),
+            "xcodebuild": "#!/bin/sh\nexit 0\n",
+        }, runner_only=True)
 
     def test_second_stop_during_cleanup_does_not_interrupt_removal(self):
         def programs(started):
@@ -217,6 +227,12 @@ class UIHostKeysTests(unittest.TestCase):
             }
         self.stop_runner(programs, during_cleanup=True)
 
+    def group_helpers(self, pid):
+        rows = subprocess.check_output(['ps', '-axo', 'pid=,pgid=,stat='], text=True)
+        return [int(row.split()[0]) for row in rows.splitlines()
+                if int(row.split()[1]) == pid and int(row.split()[0]) != pid
+                and not row.split()[2].startswith('Z')]
+
     def assert_group_stopped(self, pid):
         deadline = time.monotonic() + 3
         while True:
@@ -228,7 +244,7 @@ class UIHostKeysTests(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, f'helpers still running: {remaining}')
             time.sleep(.05)
 
-    def stop_runner(self, programs, during_cleanup=False):
+    def stop_runner(self, programs, during_cleanup=False, helpers_first=False, runner_only=False):
         root = Path(__file__).resolve().parents[1]
         for sig, code in [(signal.SIGTERM, 143), (signal.SIGHUP, 129), (signal.SIGINT, 130)]:
             with self.subTest(signal=sig.name), \
@@ -266,7 +282,36 @@ class UIHostKeysTests(unittest.TestCase):
                         self.assertLess(time.monotonic(), deadline, "the program to stop never started")
                         self.assertIsNone(runner.poll())
                         time.sleep(0.05)
-                    os.killpg(runner.pid, sig)
+                    if helpers_first:
+                        # Freeze the runner so the helpers are certainly gone
+                        # before its EXIT trap runs, including for SIGINT.
+                        os.kill(runner.pid, signal.SIGSTOP)
+                        for pid in self.group_helpers(runner.pid):
+                            try:
+                                os.kill(pid, signal.SIGTERM)
+                            except ProcessLookupError:
+                                pass
+                        while self.group_helpers(runner.pid):
+                            self.assertLess(time.monotonic(), deadline, 'helpers did not exit')
+                            time.sleep(.01)
+                        os.kill(runner.pid, sig)
+                        os.kill(runner.pid, signal.SIGCONT)
+                    elif runner_only:
+                        os.kill(runner.pid, sig)
+                        # The command substitution can outlive the runner. Do
+                        # not let it create its folder until cleanup has ended.
+                        if started.read_text() == 'creating':
+                            self.assertEqual(list(folder.glob("unipad-host-keys.*")), [])
+                            runner.wait(timeout=10)
+                        else:
+                            keys = list(folder.glob("unipad-host-keys.*"))
+                            self.assertEqual(len(keys), 1)
+                            self.assertEqual(keys[0].stat().st_mode & 0o777, 0o700)
+                        started.with_suffix('.release').touch()
+                        runner.wait(timeout=10)
+                        self.assert_group_stopped(runner.pid)
+                    else:
+                        os.killpg(runner.pid, sig)
                     if during_cleanup:
                         started.with_suffix('.release').touch()
                     actual_code = runner.wait(timeout=10)
@@ -280,7 +325,7 @@ class UIHostKeysTests(unittest.TestCase):
                         pass  # macOS reports a group that has already ended either way.
                     runner.wait(timeout=5)
 
-    def kill_runner(self, probe_build, programs=None):
+    def kill_runner(self, probe_build):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(dir=os.environ.get("UNIPAD_TEST_TMPDIR")) as directory:
             folder = Path(directory)
@@ -290,7 +335,7 @@ class UIHostKeysTests(unittest.TestCase):
             # folder, which on a fresh runner can outlast the wait below.
             for name, content in {"axe": "#!/bin/sh\nexit 0\n",
                                   "xcodebuild": "#!/bin/sh\nexec sleep 30\n",
-                                  "xcrun": "#!/bin/sh\n" + probe_build + "exit 99\n", **(programs or {})}.items():
+                                  "xcrun": "#!/bin/sh\n" + probe_build + "exit 99\n"}.items():
                 path = fake / name
                 path.write_text(content)
                 path.chmod(0o755)
