@@ -81,7 +81,8 @@ def terminate(children: list[Child]) -> None:
     for child in children:
         try:
             os.killpg(child.process.pid, signal.SIGTERM)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
+            # macOS can deny signalling an exited, unreaped process group.
             pass
     deadline = time.monotonic() + 2
     while any(child.process.poll() is None for child in children) and time.monotonic() < deadline:
@@ -89,7 +90,7 @@ def terminate(children: list[Child]) -> None:
     for child in children:
         try:
             os.killpg(child.process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
         child.process.wait()
 

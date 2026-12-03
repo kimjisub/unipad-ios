@@ -46,21 +46,26 @@ fi
 # none of the caller's output open: a caller that reaps this script only after
 # its output closes would otherwise wait on it forever.
 temp=${UNIPAD_TEST_TMPDIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}}
+watcher= responder=
+cleanup() {
+  # Keep a second stop from interrupting removal (including its child process).
+  trap '' INT TERM HUP
+  # mktemp may have created the folder without returning its name yet.
+  # Keep the watcher alive until removal finishes, in case we receive SIGKILL.
+  rm -rf $temp/unipad-host-keys.$$.*
+  kill $watcher $responder 2>/dev/null || true
+}
+trap cleanup EXIT
+# Install these before mktemp: its command substitution can be interrupted too.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 {
   while kill -0 $$ 2>/dev/null; do sleep 0.2; done
   rm -rf $temp/unipad-host-keys.$$.*
 } </dev/null >/dev/null 2>&1 &
 watcher=$!
 keys=$(mktemp -d "$temp/unipad-host-keys.$$.XXXXXX")
-responder=
-# A stop can end the helpers first, and `kill` then fails. `set -e` must not let
-# that failure end the trap before the folder is removed.
-trap 'kill $watcher $responder 2>/dev/null || true; rm -rf $keys' EXIT
-# A stop sent to this script's process group reaches xcodebuild too; once it ends,
-# exit through the EXIT trap instead of being killed without it.
-trap 'exit 130' INT
-trap 'exit 143' TERM
-trap 'exit 129' HUP
 
 deliver() {
   local state

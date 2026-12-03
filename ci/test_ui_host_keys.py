@@ -192,7 +192,43 @@ class UIHostKeysTests(unittest.TestCase):
         self.stop_runner(lambda started: {"xcodebuild": "#!/bin/sh\nexit 99\n",
                                           "xcrun": f"#!/bin/sh\n: >{started}\nexec sleep 30\n"})
 
-    def stop_runner(self, programs):
+    def test_stop_before_mktemp_returns_removes_the_unassigned_folder(self):
+        self.stop_runner(lambda started: {
+            "mktemp": f'#!/bin/sh\n/usr/bin/mktemp "$@"\n: >{started}\nexec sleep 30\n',
+        })
+
+    def test_second_stop_during_cleanup_does_not_interrupt_removal(self):
+        def programs(started):
+            return {
+                "xcrun": "#!/bin/sh\n" + FAKE_PROBE_BUILD + "exit 99\n",
+                "xcodebuild": "#!/usr/bin/env python3\n" + textwrap.dedent(f'''\
+                    import pathlib, signal, time
+                    signal.signal(signal.SIGINT, signal.SIG_DFL)
+                    pathlib.Path({str(started.with_suffix('.running'))!r}).touch()
+                    time.sleep(30)
+                    '''),
+                "rm": "#!/usr/bin/env python3\n" + textwrap.dedent(f'''\
+                    import os, pathlib, time
+                    marker = pathlib.Path({str(started)!r})
+                    marker.write_text('ready')
+                    while not marker.with_suffix('.release').exists(): time.sleep(.01)
+                    os.execv('/bin/rm', ['rm', *os.sys.argv[1:]])
+                    '''),
+            }
+        self.stop_runner(programs, during_cleanup=True)
+
+    def assert_group_stopped(self, pid):
+        deadline = time.monotonic() + 3
+        while True:
+            rows = subprocess.check_output(['ps', '-axo', 'pid=,pgid=,stat='], text=True)
+            remaining = [row for row in rows.splitlines()
+                         if int(row.split()[1]) == pid and not row.split()[2].startswith('Z')]
+            if not remaining:
+                return
+            self.assertLess(time.monotonic(), deadline, f'helpers still running: {remaining}')
+            time.sleep(.05)
+
+    def stop_runner(self, programs, during_cleanup=False):
         root = Path(__file__).resolve().parents[1]
         for sig, code in [(signal.SIGTERM, 143), (signal.SIGHUP, 129), (signal.SIGINT, 130)]:
             with self.subTest(signal=sig.name), \
@@ -203,7 +239,13 @@ class UIHostKeysTests(unittest.TestCase):
                 started = folder / "started"
                 # The marker is written by the shell itself: a stop that arrives
                 # while the shell waits for a program such as touch can be swallowed.
-                for name, content in {"axe": "#!/bin/sh\nexit 0\n", **programs(started)}.items():
+                # Background shells inherit SIGINT ignored. Reset it in the fake
+                # helper so SIGINT also tests cleanup after the helpers have ended.
+                sleep = ("#!/usr/bin/env python3\nimport signal, sys, time\n"
+                         "signal.signal(signal.SIGINT, signal.SIG_DFL)\n"
+                         "time.sleep(float(sys.argv[1]))\n")
+                for name, content in {"axe": "#!/bin/sh\nexit 0\n", "sleep": sleep,
+                                      **programs(started)}.items():
                     path = fake / name
                     path.write_text(content)
                     path.chmod(0o755)
@@ -214,18 +256,29 @@ class UIHostKeysTests(unittest.TestCase):
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 try:
                     deadline = time.monotonic() + 10
+                    if during_cleanup:
+                        while not started.with_suffix('.running').exists():
+                            self.assertLess(time.monotonic(), deadline, 'the test never started')
+                            self.assertIsNone(runner.poll())
+                            time.sleep(.05)
+                        os.killpg(runner.pid, sig)
                     while not started.exists():
                         self.assertLess(time.monotonic(), deadline, "the program to stop never started")
                         self.assertIsNone(runner.poll())
                         time.sleep(0.05)
                     os.killpg(runner.pid, sig)
-                    self.assertEqual(runner.wait(timeout=10), code)
+                    if during_cleanup:
+                        started.with_suffix('.release').touch()
+                    actual_code = runner.wait(timeout=10)
                     self.assertEqual(list(folder.glob("unipad-host-keys.*")), [])
+                    self.assert_group_stopped(runner.pid)
+                    self.assertEqual(actual_code, code)
                 finally:
                     try:
                         os.killpg(runner.pid, signal.SIGKILL)
                     except (ProcessLookupError, PermissionError):
                         pass  # macOS reports a group that has already ended either way.
+                    runner.wait(timeout=5)
 
     def kill_runner(self, probe_build, programs=None):
         root = Path(__file__).resolve().parents[1]
