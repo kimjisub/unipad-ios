@@ -1,5 +1,8 @@
 import Foundation
 import XCTest
+#if canImport(UIKit) || SOUND_LOADING_WAIT_STANDALONE
+import Testing
+#endif
 #if !SOUND_LOADING_STANDALONE
 @testable import unipad
 #endif
@@ -17,8 +20,7 @@ nonisolated final class SoundLoadingTraceTests: XCTestCase {
             worker.start()
             // Release and join on assertion/throw paths as well as success.
             defer {
-                worker.release.signal()
-                XCTAssertEqual(worker.finished.wait(timeout: .now() + 5), .success)
+                XCTAssertEqual(worker.releaseAndJoin(), .success)
             }
             XCTAssertEqual(worker.entered.wait(timeout: .now() + 5), .success)
             let frozen = worker.trace.snapshot()
@@ -29,8 +31,7 @@ nonisolated final class SoundLoadingTraceTests: XCTestCase {
             XCTAssertFalse(error.trace.contains("/private/"))
             XCTAssertFalse(error.trace.contains("inspectionFinished[#\(heldFile + 1)"))
             let savedDescription = error.description
-            worker.release.signal()
-            _ = try XCTUnwrap(worker.finished.wait(timeout: .now() + 5) == .success ? true : nil)
+            _ = try XCTUnwrap(worker.releaseAndJoin() == .success ? true : nil)
             XCTAssertEqual(worker.calls, worker.files)
             XCTAssertEqual(worker.results, [.rejected(.duration), .accepted(InspectionWorker.facts)])
             XCTAssertEqual(error.description, savedDescription)
@@ -146,6 +147,39 @@ nonisolated final class SoundLoadingTraceTests: XCTestCase {
     }
 }
 
+#if canImport(UIKit) || SOUND_LOADING_WAIT_STANDALONE
+@MainActor
+struct SoundInspectionDeadlineTests {
+    @Test(arguments: [0, 1])
+    func aDeadlineDuringEitherInspectionKeepsTheRecordBeforeLateCompletion(_ heldFile: Int) async throws {
+        let worker = InspectionWorker(heldFile: heldFile)
+        let listener = TestSoundLoadListener()
+        worker.start()
+        defer {
+            #expect(worker.releaseAndJoin() == .success)
+        }
+        let phase = "file inspection #\(heldFile + 1) \(worker.files[heldFile].lastPathComponent)"
+        try await PlayUsageScenario.waitWhile(timeout: 20) { worker.trace.pendingPhase != phase }
+        #expect(worker.trace.pendingPhase == phase)
+        var saved: SoundLoadTimeout?
+        do {
+            try await SoundEngineTestSupport.waitForLoad(listener, trace: worker.trace, timeout: .zero)
+            Issue.record("an unfinished inspection escaped its deadline")
+        } catch let error as SoundLoadTimeout {
+            saved = error
+            #expect(error.phase == phase)
+            #expect(!error.trace.contains("inspectionFinished[#\(heldFile + 1)"))
+        }
+        let joined = worker.releaseAndJoin()
+        #expect(joined == .success)
+        let error = try #require(saved)
+        #expect(error.phase == phase)
+        #expect(!error.trace.contains("inspectionFinished[#\(heldFile + 1)"))
+        #expect(worker.trace.summary.contains("inspectionFinished[#2"))
+    }
+}
+#endif
+
 /// Each instance owns one worker. Its arrays are read only after the group has joined.
 nonisolated private final class InspectionWorker: @unchecked Sendable {
     static var facts: AudioAdmission.Facts { .init(sampleRate: 48_000, channels: 2, frames: 4_800) }
@@ -159,6 +193,13 @@ nonisolated private final class InspectionWorker: @unchecked Sendable {
     private(set) var results: [AudioAdmission.Inspection] = []
 
     init(heldFile: Int) { self.heldFile = heldFile }
+
+    /// After release this worker needs no main-actor work. Bound the synchronous join so even a
+    /// throwing async test's defer can confirm cleanup before another test starts.
+    func releaseAndJoin() -> DispatchTimeoutResult {
+        release.signal()
+        return finished.wait(timeout: .now() + 5)
+    }
 
     func start() {
         finished.enter()
