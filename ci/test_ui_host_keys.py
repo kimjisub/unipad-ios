@@ -227,6 +227,67 @@ class UIHostKeysTests(unittest.TestCase):
             }
         self.stop_runner(programs, during_cleanup=True)
 
+    def test_cleanup_reaps_the_responder_before_removing_its_folder(self):
+        for stop in (False, True):
+            with self.subTest(runner_stop=stop), \
+                    tempfile.TemporaryDirectory(dir=os.environ.get("UNIPAD_TEST_TMPDIR")) as directory:
+                folder = Path(directory)
+                fake = folder / "bin"
+                fake.mkdir()
+                programs = {
+                    "axe": "#!/usr/bin/env python3\n" + textwrap.dedent('''\
+                        import os, pathlib, time
+                        folder = pathlib.Path(os.environ['UNIPAD_TEST_TMPDIR'])
+                        (folder / 'responder').write_text(str(os.getppid()))
+                        while not (folder / 'removing').exists(): time.sleep(.01)
+                        '''),
+                    "xcrun": "#!/bin/sh\n" + FAKE_PROBE_BUILD +
+                        "if [ \"$4\" = notifyutil ]; then echo 'com.apple.coredevice.dtuhidd.active 0'; fi\n",
+                    "xcodebuild": "#!/usr/bin/env python3\n" + textwrap.dedent(f'''\
+                        import os, pathlib, signal, time
+                        folder = pathlib.Path(os.environ['UNIPAD_TEST_TMPDIR'])
+                        keys = pathlib.Path(os.environ['TEST_RUNNER_HOST_KEYS_DIR'])
+                        (keys / 'request-probe').write_text('key 41')
+                        deadline = time.monotonic() + 5
+                        while not (folder / 'responder').exists():
+                            if time.monotonic() > deadline: raise SystemExit('No active responder')
+                            time.sleep(.01)
+                        if {stop!r}: os.kill(os.getppid(), signal.SIGTERM)
+                        raise SystemExit(7)
+                        '''),
+                    "rm": "#!/usr/bin/env python3\n" + textwrap.dedent('''\
+                        import os, pathlib, subprocess, sys
+                        if '-rf' in sys.argv:
+                            folder = pathlib.Path(os.environ['UNIPAD_TEST_TMPDIR'])
+                            pid = (folder / 'responder').read_text()
+                            row = subprocess.run(['ps', '-p', pid, '-o', 'stat='],
+                                                 capture_output=True, text=True).stdout.strip()
+                            (folder / 'state-at-removal').write_text(row or 'reaped')
+                            (folder / 'removing').touch()
+                        os.execv('/bin/rm', ['rm', *sys.argv[1:]])
+                        '''),
+                }
+                for name, content in programs.items():
+                    path = fake / name
+                    path.write_text(content)
+                    path.chmod(0o755)
+                env = dict(os.environ, PATH=str(fake) + os.pathsep + os.environ['PATH'],
+                           UNIPAD_TEST_TMPDIR=str(folder))
+                runner = subprocess.Popen(['ci/host-keys.sh', 'leased-device', str(folder / 'DD'), 'test'],
+                                          cwd=ROOT, env=env, start_new_session=True,
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    self.assertEqual(runner.wait(timeout=10), 143 if stop else 7)
+                    self.assertEqual((folder / 'state-at-removal').read_text(), 'reaped')
+                    self.assertEqual(list(folder.glob('unipad-host-keys.*')), [])
+                    self.assert_group_stopped(runner.pid)
+                finally:
+                    try:
+                        os.killpg(runner.pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError):
+                        pass
+                    runner.wait(timeout=5)
+
     def group_helpers(self, pid):
         rows = subprocess.check_output(['ps', '-axo', 'pid=,pgid=,stat='], text=True)
         return [int(row.split()[0]) for row in rows.splitlines()

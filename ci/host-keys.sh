@@ -50,9 +50,14 @@ watcher= responder=
 cleanup() {
   # Keep a second stop from interrupting removal (including its child process).
   trap '' INT TERM HUP
+  # Stop and reap the writer before deleting files it could still create.
+  if [[ -n $responder ]]; then
+    kill $responder 2>/dev/null || true
+    wait $responder 2>/dev/null || true
+  fi
   # Keep the watcher alive until removal finishes, in case we receive SIGKILL.
   rm -rf $temp/unipad-host-keys.$$.* || true
-  kill $watcher $responder 2>/dev/null || true
+  kill $watcher 2>/dev/null || true
 }
 trap cleanup EXIT
 # Install these before creating the folder.
