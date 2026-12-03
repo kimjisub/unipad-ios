@@ -11,6 +11,7 @@ final class PackFeatureLanguageTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments(language: language, locale: locale)
         if large {
+            // The largest system size, which the app draws at its cap.
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         app.launch()

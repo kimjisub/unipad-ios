@@ -114,6 +114,9 @@
           },
           {
             "name": "AutoPlayRunnerTests"
+          },
+          {
+            "name": "TextSizeCapTests"
           }
         ]
       }
@@ -196,6 +199,9 @@
               "testDownloadContinuesDuringBriefHomeVisit()",
               "testInterruptedDownloadRecovers()"
             ]
+          },
+          {
+            "name": "TextSizeCapUITests"
           }
         ]
       }

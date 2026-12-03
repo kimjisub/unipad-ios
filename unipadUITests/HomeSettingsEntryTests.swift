@@ -41,6 +41,7 @@ final class HomeSettingsEntryTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments += UITestSupport.launchArguments(language: language.code, locale: language.locale)
         if largeText {
+            // The largest system size, which the app draws at its cap.
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         app.launch()

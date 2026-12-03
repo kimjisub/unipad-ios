@@ -143,9 +143,6 @@ struct MidiConnectionHelpView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("midi.help.model")
                 }
-                // Keep the fixed header readable on a short landscape screen;
-                // the scrolling body still follows the full accessibility size.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(16)
                 Divider()
                 ScrollView {

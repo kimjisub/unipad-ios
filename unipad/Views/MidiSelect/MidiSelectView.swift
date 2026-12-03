@@ -122,9 +122,9 @@ struct MidiSelectView: View {
 
     private var leftPanel: some View {
         // The scroll view is its own VoiceOver group, so the status and the help button sit outside
-        // it to be read before the model. At accessibility text sizes both scroll with the model
-        // instead, in the same order, so the status is never cut off on a short landscape screen.
-        let statusScrolls = dynamicTypeSize.isAccessibilitySize
+        // it to be read before the model. At the largest text size the app draws, both scroll with the
+        // model instead, in the same order, so a long status is never cut off on a short landscape screen.
+        let statusScrolls = dynamicTypeSize >= TextSizeCap.largest
         return VStack(spacing: 0) {
             if !statusScrolls {
                 statusBox
@@ -172,7 +172,6 @@ struct MidiSelectView: View {
                 }
                 .accessibilityIdentifier("midi.confirm")
             }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }

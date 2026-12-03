@@ -220,9 +220,10 @@ final class MidiConnectionHelpTests: XCTestCase {
         ])
         let help = app.buttons["midi.help.open"]
         let confirm = app.buttons["midi.confirm"]
-        // The status fills the column at this size; the help button follows it in the same scroll.
-        XCTAssertTrue(UITestSupport.scrollIntoView(help, in: app.scrollViews["midi.selection.column"], app: app,
-                                                   maxSwipes: 4), "the help button is reached by scrolling")
+        // The largest text is drawn at the app's cap. The status and the help button scroll there,
+        // and without a device both and OK are in view before any scrolling.
+        XCTAssertTrue(UITestSupport.isFullyVisible(app.descendants(matching: .any)["midi.status"], in: app))
+        XCTAssertTrue(UITestSupport.isFullyVisible(help, in: app), "the help button is outside the window")
         XCTAssertTrue(help.isHittable)
         XCTAssertTrue(confirm.isHittable)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(help.frame))
@@ -257,7 +258,8 @@ final class MidiConnectionHelpTests: XCTestCase {
     }
 
     /// The smallest landscape iPhone screen, 667 by 375 points, in an iPad window of that size: the
-    /// status, the help button and OK stay inside it, also with the largest text, and so does the
+    /// status, the help button and OK stay inside it, also with the largest text, which is drawn at
+    /// the app's cap: the status is as tall as at that size. So does the
     /// help's header with its Close button. A landscape iPad window stays at least 486 points tall,
     /// so the iPad is held upright, where the landscape-only app lies on its side and a window 375
     /// wide and 667 tall shows it 667 by 375. Element frames come from snapshots, in the app's own
@@ -275,9 +277,11 @@ final class MidiConnectionHelpTests: XCTestCase {
             sleep(2)
         }
         let largeText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        let capText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
         let cases: [(name: String, language: String, extra: [String])] = [
-            ("en", "en", []), ("ko", "ko", []), ("ko-large-text", "ko", largeText),
+            ("en", "en", []), ("ko", "ko", []), ("ko-cap-text", "ko", capText), ("ko-large-text", "ko", largeText),
         ]
+        var statusHeights: [String: CGFloat] = [:]
         for (name, language, extra) in cases {
             let labels = openSelection(language: language, extra: extra)
             UITestSupport.resizeWindow(of: app, to: CGSize(width: 375, height: 667))
@@ -288,26 +292,12 @@ final class MidiConnectionHelpTests: XCTestCase {
             XCTAssertTrue(status.waitForExistence(timeout: 3))
             XCTAssertTrue(status.label.contains(labels.noDevice), status.label)
             XCTAssertTrue(UITestSupport.isFullyVisible(app.buttons["midi.confirm"], in: app), "\(name): OK outside \(window)")
-            // The largest text makes the status taller than the column; it then scrolls with the
-            // model, with the help button right after it, and starts at the top of the window.
             let statusFrame = try status.snapshot().frame
-            if extra.isEmpty {
-                XCTAssertTrue(UITestSupport.isFullyVisible(status, in: app), "\(name): \(statusFrame) outside \(window)")
-            } else {
-                XCTAssertTrue(window.contains(statusFrame.origin), "\(name): \(statusFrame) starts outside \(window)")
-                XCTAssertGreaterThan(statusFrame.height, window.height / 2, "\(name): the status did not grow")
-            }
+            statusHeights[name] = statusFrame.height
+            XCTAssertTrue(UITestSupport.isFullyVisible(status, in: app), "\(name): \(statusFrame) outside \(window)")
             add(Self.windowShot("small-window-\(name)-selection", app: app))
-            if extra.isEmpty {
-                XCTAssertTrue(UITestSupport.isFullyVisible(app.buttons["midi.help.open"], in: app),
-                              "\(name): the help button outside \(window)")
-            } else {
-                // Drags in this upright window do not scroll the column reliably, so the largest text
-                // checks only that the help button follows the status in the same scroll; reaching it
-                // by scrolling is checked on the iPhone. Its tap scrolls it into view by itself.
-                let helpFrame = try app.buttons["midi.help.open"].snapshot().frame
-                XCTAssertGreaterThanOrEqual(helpFrame.minY, statusFrame.maxY - 1, "\(name): \(helpFrame) before the status")
-            }
+            XCTAssertTrue(UITestSupport.isFullyVisible(app.buttons["midi.help.open"], in: app),
+                          "\(name): the help button outside \(window)")
 
             app.buttons["midi.help.open"].tap()
             let close = app.buttons["midi.help.close"]
@@ -320,6 +310,9 @@ final class MidiConnectionHelpTests: XCTestCase {
             close.tap()
             XCTAssertTrue(close.waitForNonExistence(timeout: 3))
         }
+        let capped = try XCTUnwrap(statusHeights["ko-cap-text"]), largest = try XCTUnwrap(statusHeights["ko-large-text"])
+        XCTAssertGreaterThan(capped, try XCTUnwrap(statusHeights["ko"]), "the status does not follow the text size")
+        XCTAssertEqual(largest, capped, accuracy: 1, "the largest text grows past the cap")
     }
 
     private static func windowShot(_ name: String, app: XCUIApplication) -> XCTAttachment {
@@ -338,7 +331,7 @@ final class MidiConnectionHelpTests: XCTestCase {
         try checkVoiceOverOrder(name: "voiceover-selection")
     }
 
-    /// At the largest text size the status and the help button scroll with the model, read in the same order.
+    /// The largest text size, drawn at the app's cap, keeps the same reading order.
     @MainActor
     func testVoiceOverKeepsTheOrderAtTheLargestTextSize() throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
