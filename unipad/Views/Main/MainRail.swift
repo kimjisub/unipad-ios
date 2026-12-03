@@ -22,13 +22,16 @@ struct MainRail: View {
                 Spacer(minLength: 0)
                 settings
             }
+            // The logo gives way before any icon does.
+            VStack(spacing: 8) {
+                actions
+                Spacer(minLength: 0)
+                settings
+            }
             // A window too short for every icon scrolls them, with settings always in view.
             VStack(spacing: 8) {
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 8) {
-                        logo
-                        actions
-                    }
+                    VStack(spacing: 8) { actions }
                 }
                 settings
             }
