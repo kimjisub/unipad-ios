@@ -276,9 +276,13 @@ final class FirstPackGuideTests: XCTestCase {
         shot(language, "08-play")
     }
 
-    /// The picker can remember Recents instead of opening a directory.
+    /// The picker can reopen on Recents instead of a folder, and a freshly created
+    /// archive is often not listed there. Importing must still work from that state:
+    /// the test opens Recents, leaves it for Browse (on iPad, for the sidebar's local
+    /// storage) and chooses the archive in the app's folder. It does not check
+    /// choosing a file from the Recents list itself.
     @MainActor
-    func testPreparedArchiveCanBeSelectedFromRecentItems() throws {
+    func testPreparedArchiveImportsAfterLeavingRecentsForBrowse() throws {
         launch(Self.korean)
         UITestSupport.revealHomeCard(.import, in: app).tap()
         // Wait for the system picker to finish presenting before absence of a
@@ -310,6 +314,37 @@ final class FirstPackGuideTests: XCTestCase {
         tree.name = "picker-recents-tree"
         tree.lifetime = .keepAlways
         add(tree)
+        // What Recents shows is recorded, not judged: the archive is not chosen there.
+        let listed = app.cells.containing(.staticText, identifier: "ReleaseFixture-\(token).zip").firstMatch.exists
+        XCTContext.runActivity(named: "Recents lists the prepared archive: \(listed) (not chosen from Recents)") { _ in }
+        // Leave Recents for Browse, so a pass can only mean this path.
+        if !UITestSupport.isPad {
+            let browse = UITestSupport.filePickerBrowseTab(in: app)
+            XCTAssertTrue(browse.waitForExistence(timeout: 5), "the phone picker must offer Browse beside Recents")
+            browse.tap()
+            let picker: XCUIApplication = app
+            let content = UITestSupport.filePickerBrowseContent(in: app)
+            // Browse can open a folder that hides the tabs. Then Browse's own folder or
+            // Locations must be on screen; Recents merely disappearing is not enough.
+            let switched = NSPredicate { _, _ in
+                let recentsTab = UITestSupport.filePickerRecents(in: picker)
+                if recentsTab.exists && recentsTab.isSelected { return false }
+                return browse.exists ? browse.isSelected : content.exists
+            }
+            XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: switched, object: nil)],
+                                            timeout: 10), .completed,
+                           "the picker must leave Recents for Browse before choosing the prepared archive")
+            let browseShown = browse.exists
+            let browseSelection = browseShown ? String(browse.isSelected) : "not present"
+            let arrival = "Browse tab shown: \(browseShown), selected: \(browseSelection); " +
+                "Browse folder or Locations shown: \(content.exists)"
+            XCTContext.runActivity(named: arrival) { _ in }
+            shot(Self.korean, "picker-browse")
+            let browseTree = XCTAttachment(string: app.debugDescription)
+            browseTree.name = "picker-browse-tree"
+            browseTree.lifetime = .keepAlways
+            add(browseTree)
+        }
         try UITestSupport.selectPreparedArchive(token: token, in: app)
         XCTAssertTrue(text("불러오기 성공!").waitForExistence(timeout: 60))
         app.buttons["main.importResult.ok"].tap()

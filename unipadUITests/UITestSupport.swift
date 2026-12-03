@@ -128,7 +128,7 @@ enum UITestSupport {
             XCTAssertTrue(waitUntilHittable(icon, timeout: 5))
             tapOnScreen(icon, in: app)
         }
-        let browse = app.buttons.matching(NSPredicate(format: "label IN %@", ["Browse", "둘러보기", "Durchsuchen", "Telusuri", "Explorar"])).firstMatch
+        let browse = app.buttons.matching(NSPredicate(format: "label IN %@", filePickerBrowseLabels)).firstMatch
         if browse.exists { browse.tap() }
         let localNames = ["On My iPhone", "나의 iPhone", "Auf meinem iPhone", "Di iPhone Saya", "No Meu iPhone",
                           "On My iPad", "나의 iPad", "Auf meinem iPad", "Di iPad Saya", "No Meu iPad"]
@@ -304,6 +304,21 @@ enum UITestSupport {
         let expectation = XCTNSPredicateExpectation(predicate: ready, object: nil)
         guard XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed else { return nil }
         return recents
+    }
+
+    static let filePickerBrowseLabels = ["Browse", "둘러보기", "Durchsuchen", "Telusuri", "Explorar"]
+
+    /// The phone picker's Browse tab, beside Recents. An iPad picker has no tabs.
+    static func filePickerBrowseTab(in app: XCUIApplication) -> XCUIElement {
+        app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", filePickerBrowseLabels)).firstMatch
+    }
+
+    /// What a phone's Browse shows: a folder, whose browsing root is not Recents', or
+    /// Locations with its storage rows. Recents shows neither.
+    static func filePickerBrowseContent(in app: XCUIApplication) -> XCUIElement {
+        let browsing = "(identifier BEGINSWITH 'DOC.browsingRoot' AND NOT (identifier CONTAINS 'RecentDocuments'))"
+        return app.descendants(matching: .any)
+            .matching(NSPredicate(format: browsing + " OR identifier BEGINSWITH 'DOC.sidebar.item.'")).firstMatch
     }
 
     /// Clears system alerts left over the app when a test starts. The app itself
