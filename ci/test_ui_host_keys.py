@@ -184,6 +184,15 @@ class UIHostKeysTests(unittest.TestCase):
 
     def test_a_stop_sent_to_the_runner_group_ends_xcodebuild_and_runs_the_cleanup(self):
         # A release check stops a stage by signalling its process group, which xcodebuild is in.
+        self.stop_runner(lambda started: {"xcodebuild": f"#!/bin/sh\n: >{started}\nexec sleep 30\n",
+                                          "xcrun": "#!/bin/sh\n" + FAKE_PROBE_BUILD + "exit 99\n"})
+
+    def test_a_stop_while_building_the_probe_leaves_nothing_behind(self):
+        # Outside a `||` list, where `set -e` also applies inside the EXIT trap.
+        self.stop_runner(lambda started: {"xcodebuild": "#!/bin/sh\nexit 99\n",
+                                          "xcrun": f"#!/bin/sh\n: >{started}\nexec sleep 30\n"})
+
+    def stop_runner(self, programs):
         root = Path(__file__).resolve().parents[1]
         for sig, code in [(signal.SIGTERM, 143), (signal.SIGHUP, 129), (signal.SIGINT, 130)]:
             with self.subTest(signal=sig.name), \
@@ -191,9 +200,10 @@ class UIHostKeysTests(unittest.TestCase):
                 folder = Path(directory)
                 fake = folder / "bin"
                 fake.mkdir()
-                for name, content in {"axe": "#!/bin/sh\nexit 0\n",
-                                      "xcodebuild": f"#!/bin/sh\ntouch {folder}/xcodebuild-started\nexec sleep 30\n",
-                                      "xcrun": "#!/bin/sh\n" + FAKE_PROBE_BUILD + "exit 99\n"}.items():
+                started = folder / "started"
+                # The marker is written by the shell itself: a stop that arrives
+                # while the shell waits for a program such as touch can be swallowed.
+                for name, content in {"axe": "#!/bin/sh\nexit 0\n", **programs(started)}.items():
                     path = fake / name
                     path.write_text(content)
                     path.chmod(0o755)
@@ -204,8 +214,8 @@ class UIHostKeysTests(unittest.TestCase):
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 try:
                     deadline = time.monotonic() + 10
-                    while not (folder / "xcodebuild-started").exists():
-                        self.assertLess(time.monotonic(), deadline, "xcodebuild never started")
+                    while not started.exists():
+                        self.assertLess(time.monotonic(), deadline, "the program to stop never started")
                         self.assertIsNone(runner.poll())
                         time.sleep(0.05)
                     os.killpg(runner.pid, sig)
@@ -214,8 +224,8 @@ class UIHostKeysTests(unittest.TestCase):
                 finally:
                     try:
                         os.killpg(runner.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                    except (ProcessLookupError, PermissionError):
+                        pass  # macOS reports a group that has already ended either way.
 
     def kill_runner(self, probe_build, programs=None):
         root = Path(__file__).resolve().parents[1]
@@ -252,7 +262,7 @@ class UIHostKeysTests(unittest.TestCase):
             finally:
                 try:
                     os.killpg(runner.pid, signal.SIGKILL)
-                except ProcessLookupError:
+                except (ProcessLookupError, PermissionError):
                     pass
 
     def run_script(self, exit_code=0, summary=None, args=(), container=None, inspect=None, environment=None):
