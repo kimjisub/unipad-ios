@@ -295,7 +295,7 @@ final class FirstPackGuideTests: XCTestCase {
         for _ in 0..<4 {
             recents = UITestSupport.waitForFilePickerRecents(in: app, timeout: 2)
             if recents != nil { break }
-            let back = app.buttons["DOC.navBarButton.backInHistory"]
+            let back = UITestSupport.filePickerBack(in: app)
             guard back.exists && back.isEnabled else { break }
             XCTAssertTrue(UITestSupport.waitUntilHittable(back, timeout: 5))
             back.tap()

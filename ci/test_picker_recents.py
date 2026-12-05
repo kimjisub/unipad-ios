@@ -48,7 +48,7 @@ struct XCTWaiter {
     }
 }
 final class XCUIElement: NSObject {
-    enum ElementType { case any, button, cell, other, tabBar }
+    enum ElementType { case any, button, cell, navigationBar, other, tabBar }
     let elementType: ElementType
     @objc dynamic let label: String
     @objc dynamic let identifier: String
@@ -91,8 +91,11 @@ struct Query {
     func matching(_ predicate: NSPredicate) -> Query {
         Query { resolve().filter { predicate.evaluate(with: $0) } }
     }
+    func matching(identifier: String) -> Query {
+        matching(NSPredicate(format: "identifier == %@", identifier))
+    }
     subscript(_ identifier: String) -> XCUIElement {
-        matching(NSPredicate(format: "identifier == %@", identifier)).firstMatch
+        matching(identifier: identifier).firstMatch
     }
 }
 final class XCUIApplication {
@@ -100,6 +103,7 @@ final class XCUIApplication {
     var cells: Query { Query { self.elements.filter { $0.elementType == .cell } } }
     var tabBars: Query { Query { self.elements.filter { $0.elementType == .tabBar } } }
     var buttons: Query { Query { self.elements.filter { $0.elementType == .button } } }
+    var navigationBars: Query { Query { self.elements.filter { $0.elementType == .navigationBar } } }
     var debugDescription: String { "" }
     func descendants(matching type: XCUIElement.ElementType) -> Query {
         Query { self.elements.flatMap { [$0] + $0.descendants }.filter { type == .any || $0.elementType == type } }
@@ -107,6 +111,7 @@ final class XCUIApplication {
 }
 enum UITestSupport {
     static var isPad = false
+    static let fullPickerBar = "FullDocumentManagerViewControllerNavigationBar"
     static func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool { element.exists }
 """
 
@@ -166,6 +171,7 @@ struct UITestSupport {
         return element.waitForExistence(timeout: timeout) ? element : nil
     }
     static func waitUntilHittable(_ element: Element, timeout: TimeInterval) -> Bool { element.exists }
+    static func filePickerBack(in app: Picker) -> Element { app.buttons["DOC.navBarButton.backInHistory"] }
     static func settledFilePickerCancelButton(in app: Picker, timeout: TimeInterval) -> Element? {
         // Model the existing helper's successful arrival and stable navigation bar.
         app.now += min(timeout, max(0, app.arrival - app.now))
@@ -302,7 +308,7 @@ for language in ["Recents", "최근 항목"] {
         ("phone-back-to-late-row-and-tab", 1.0, 1.0, false, false),
         ("ipad-selected-sidebar", 0.0, 0.0, true, false),
         ("missing-tab-after-row", 0.0, 100.0, false, true),
-    ] {
+    ] { for ios26 in [false, true] {
         now = 0; assertionsPassed = true; missingAttributeReads = 0; UITestSupport.isPad = pad
         var backed = backDelay == 0
         var rowTapped = false
@@ -310,8 +316,16 @@ for language in ["Recents", "최근 항목"] {
         var backAt: TimeInterval = 0
         var rowAt: TimeInterval = 0
         let app = XCUIApplication()
-        let back = XCUIElement(.button, identifier: "DOC.navBarButton.backInHistory",
+        var wrongPress = false
+        // iOS 27 names the history control; iOS 26 has a BackButton in the picker's folder bar.
+        let back = XCUIElement(.button, identifier: ios26 ? "BackButton" : "DOC.navBarButton.backInHistory",
             present: { !backed }, action: { backed = true; backAt = now })
+        let folderBar = XCUIElement(.navigationBar, identifier: "FullDocumentManagerViewControllerNavigationBar",
+            children: ios26 ? [back] : [])
+        // Other things named BackButton must never be pressed in its place.
+        let otherBar = XCUIElement(.navigationBar, identifier: "OtherNavigationBar",
+            children: [XCUIElement(.button, "Other", identifier: "BackButton", action: { wrongPress = true })])
+        let namedFile = XCUIElement(.cell, "BackButton", identifier: "BackButton", action: { wrongPress = true })
         let row = XCUIElement(.cell, language, identifier: "DOC.sidebar.item.\(language)",
             present: { backed && now >= backAt + backDelay &&
                 (!rowTapped || pad || now < rowAt + tabDelay) && (tabDelay > 0 || backDelay == 0 || pad) },
@@ -323,12 +337,13 @@ for language in ["Recents", "최근 항목"] {
         let tabs = XCUIElement(.tabBar, children: [tab])
         // This file must never satisfy a wait, including while navigation is absent.
         let file = XCUIElement(.cell, language, identifier: "DOC.item.\(language)", selected: { true })
-        app.elements = [file, back, row, tabs]
+        app.elements = [file, namedFile, otherBar, folderBar, row, tabs] + (ios26 ? [] : [back])
         do { try navigate(app) } catch { assertionsPassed = false }
         let correct = missing ? !assertionsPassed : assertionsPassed && (pad ? row.isSelected : tab.isSelected)
-        print(language, name, "expected outcome:", correct, "elapsed:", now)
-        passed = passed && correct && missingAttributeReads == 0
-    }
+        print(language, name, ios26 ? "iOS 26" : "iOS 27", "expected outcome:", correct, "elapsed:", now,
+              "wrong press:", wrongPress)
+        passed = passed && correct && !wrongPress && missingAttributeReads == 0
+    } }
 }
 exit(passed ? 0 : 1)
 """
@@ -400,6 +415,58 @@ for (recentsLabel, browseLabel) in [("Recents", "Browse"), ("최근 항목", "�
         print(recentsLabel, name, "expected outcome:", correct, "passed:", assertionsPassed, "tapped:", tapped, "missing attribute reads:", missingAttributeReads)
         passed = passed && correct
     }
+}
+exit(passed ? 0 : 1)
+"""
+        self.run_probe(program)
+
+    def test_browse_returns_from_restored_folder_to_locations(self):
+        # Browse can reopen the last folder chosen, three levels below Locations. The
+        # helper must walk back to the local storage row on iOS 26 and iOS 27 alike,
+        # pressing only the picker's own back control.
+        root = Path(__file__).resolve().parents[1]
+        support = (root / "unipadUITests/UITestSupport.swift").read_text()
+        start = support.index("    static func filePickerRecents(in app:")
+        end = support.index("    /// Clears system alerts", start)
+        helpers = support[start:end]
+        start = support.index("        let localNames = [", support.index("static func selectPreparedArchive"))
+        end = support.index("        reveal(localStorage, localNames)", start)
+        walk = support[start:end]
+        program = FAKES + helpers + r"""
+static func walk(_ app: XCUIApplication) -> XCUIElement {
+""" + walk + r"""
+    return localStorage
+}
+}
+var passed = true
+for (name, ios26, depth, lateBar) in [
+    ("ios27-restored-import-folder", false, 3, false),
+    ("ios26-restored-import-folder", true, 3, false),
+    ("ios26-restored-app-folder", true, 2, false),
+    ("ios26-already-at-locations", true, 0, false),
+    ("ios26-folder-bar-late", true, 3, true),
+] {
+    now = 0; assertionsPassed = true; missingAttributeReads = 0
+    var level = depth
+    var wrongPress = false
+    var presses = 0
+    let barAt: TimeInterval = lateBar ? 1.0 : 0.0
+    let back = XCUIElement(.button, "UniPad", identifier: ios26 ? "BackButton" : "DOC.navBarButton.backInHistory",
+        present: { level > 0 && now >= barAt }, action: { level -= 1; presses += 1 })
+    let folderBar = XCUIElement(.navigationBar, identifier: "FullDocumentManagerViewControllerNavigationBar",
+        present: { now >= barAt }, children: ios26 ? [back] : [])
+    let otherBar = XCUIElement(.navigationBar, identifier: "OtherNavigationBar",
+        children: [XCUIElement(.button, "Other", identifier: "BackButton", action: { wrongPress = true })])
+    let namedFile = XCUIElement(.cell, "BackButton", identifier: "BackButton",
+        present: { level == 3 }, action: { wrongPress = true })
+    let storage = XCUIElement(.cell, "나의 iPhone", identifier: "DOC.sidebar.item.나의 iPhone",
+        present: { level == 0 })
+    let app = XCUIApplication()
+    app.elements = [namedFile, otherBar, folderBar, storage] + (ios26 ? [] : [back])
+    let found = UITestSupport.walk(app).exists
+    let correct = found && assertionsPassed && !wrongPress && presses == depth && missingAttributeReads == 0
+    print(name, "reached Locations:", found, "back presses:", presses, "wrong press:", wrongPress)
+    passed = passed && correct
 }
 exit(passed ? 0 : 1)
 """
