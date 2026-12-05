@@ -315,3 +315,28 @@
 "sound_load_reason_unreadable" = "Không đọc được tệp";
 "sound_load_reason_undecodable" = "Không phát được";
 "sound_load_reason_out_of_memory" = "Thiếu bộ nhớ thiết bị";
+
+// Sound preparation on the play screen.
+"sound_preparation_loading %lld" = "Loading %lld%%";
+"sound_preparation_loading_accessibility %lld" = "Loading sounds, %lld%%";
+"sound_preparation_press" = "Sound still loading\nTry again in a moment";
+"sound_preparation_hold" = "Sound ready\nRelease and press again";
+"sound_preparation_complete" = "All sounds are ready";
+"sound_preparation_failed %lld" = "%lld sounds didn't load";
+"sound_preparation_failed_one" = "1 sound didn't load";
+"sound_preparation_chain %lld %lld" = "Chain %lld, %lld%% of sounds ready";
+"sound_preparation_retry_message" = "This stops playback and loads this pack's sounds again";
+"sound_preparation_retry_confirm" = "Load again";
+"sound_preparation_auto_loading" = "Loading sounds\nfor auto-play";
+"sound_preparation_auto_ready" = "Auto-play is ready\nPress ▶";
+"sound_preparation_auto_partial" = "Auto-play can start\nwithout some sounds\nPress ▶";
+"sound_preparation_auto_silent" = "Auto-play can start\nwithout sound\nPress ▶";
+"sound_preparation_auto_needed" = "The sounds needed\nfor auto-play\nare ready\nPress ▶";
+"sound_preparation_auto_playing_partial" = "Auto-play is playing\nwithout some sounds";
+"sound_preparation_auto_playing_silent" = "Auto-play is playing\nwithout sound";
+"sound_preparation_auto_stopped" = "Auto-play stopped\nbecause a needed\nsound is unavailable";
+"sound_preparation_output_stopped" = "Playback stopped\nbecause audio\noutput is unavailable\nTry opening the pack again";
+"sound_preparation_back" = "Back";
+"sound_preparation_play" = "Play";
+"sound_preparation_pause" = "Pause";
+"sound_preparation_all_failed" = "Can't open\nthis pack's\nsounds";

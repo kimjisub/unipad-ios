@@ -162,6 +162,7 @@ nonisolated final class SoundLoadingTrace: @unchecked Sendable {
         case .loadStarted, .soundStarted, .soundFinished: return "decoding"
         case .completionQueued: return "completion callback"
         case .completionDelivered: return "finished"
+        case .completionDiscarded: return "closed"
         }
     }
 

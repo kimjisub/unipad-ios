@@ -159,6 +159,18 @@ nonisolated enum ReleaseTestSupport {
                 // The shared Faded sample's grid and chain count, with silent sounds.
                 try makePack(at: library.appendingPathComponent("Faded"), title: "Alan Walker - Faded",
                              producer: "Otarygen, 김지섭, K1A2", chains: 6)
+            case "preparing-sounds":
+                let pack = library.appendingPathComponent("PreparingSounds")
+                try makePack(at: pack, title: "Sound Preparation Fixture", chains: 2)
+                try removeLightsAndAutoPlay(from: pack)
+                for name in ["a.wav", "b.wav", "c.wav"] {
+                    try fm.copyItem(at: pack.appendingPathComponent("sounds/silence.wav"),
+                                    to: pack.appendingPathComponent("sounds/" + name))
+                }
+                try "1 1 1 a.wav\n1 1 2 b.wav\n2 1 1 c.wav\n2 1 2 a.wav\n"
+                    .write(to: pack.appendingPathComponent("keySound"), atomically: true, encoding: .utf8)
+                try "chain 2\non 1 1\ndelay 5000\noff 1 1\n"
+                    .write(to: pack.appendingPathComponent("autoPlay"), atomically: true, encoding: .utf8)
             case "sound-failure":
                 // One unreadable file is enough. The UI test explicitly holds reading until the
                 // device screen is open instead of depending on thousands of files taking seconds.

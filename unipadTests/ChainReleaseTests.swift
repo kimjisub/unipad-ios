@@ -106,8 +106,12 @@ final class ChainReleaseTests: XCTestCase {
         vm.makePack = { _ in pack }
         try await vm.loadUnipack(path: root.path)
         defer { vm.cleanup() }
-        try await wait("pack load", until: { vm.startReady || vm.unipackLoadError != nil || vm.quitRequested })
-        XCTAssertTrue(vm.startReady, vm.unipackLoadError ?? "pack did not become ready")
+        try await wait("pack load", until: {
+            (vm.startReady && vm.soundOutputPrepared && !vm.soundLoadingActive)
+                || vm.unipackLoadError != nil || vm.quitRequested
+        })
+        XCTAssertTrue(vm.startReady && vm.soundOutputPrepared && !vm.soundLoadingActive,
+                      vm.unipackLoadError ?? "pack sounds did not become ready")
         let engine = try XCTUnwrap(vm.soundEngine)
         var completions: [Int: () -> Void] = [:]
         engine.playbackCompletionDelivery = { playID, failure, complete in

@@ -238,6 +238,18 @@ final class AutoPlayRunnerTests: XCTestCase {
         return engine
     }
 
+    /// These runner tests assemble the screen directly, so forward the same preparation
+    /// callbacks that a loaded screen receives instead of leaving its output pending.
+    private func preparedScreen(runner: AutoPlayRunner, engine: SoundEngine) -> PlayViewModel {
+        let vm = PlayViewModel()
+        vm.autoPlayRunner = runner
+        vm.soundEngine = engine
+        let snapshot = engine.preparationSnapshot
+        vm.onSoundPreparationStarted(soundCount: snapshot.total)
+        vm.onSoundPreparationUpdate(snapshot)
+        return vm
+    }
+
     private func twoStepPack() -> UniPack {
         let pack = UniPack()
         pack.autoPlayTable = AutoPlay(elements: [
@@ -398,9 +410,7 @@ final class AutoPlayRunnerTests: XCTestCase {
                             ticks += 1
                             await Task.yield()
                         })
-                        let vm = PlayViewModel()
-                        vm.autoPlayRunner = runner
-                        vm.soundEngine = engine
+                        let vm = preparedScreen(runner: runner, engine: engine)
                         defer { runner.stop() }
                         vm.switchPlayMode(.stepPractice)
                         try await wait { recorder.guidePads == [0] }
@@ -462,9 +472,7 @@ final class AutoPlayRunnerTests: XCTestCase {
             var ticks = 0
             let runner = AutoPlayRunner(unipack: pack, listener: recorder, chain: ChainObserver(),
                 clock: { clock.read() }, sleep: { _ in ticks += 1; await Task.yield() })
-            let vm = PlayViewModel()
-            vm.autoPlayRunner = runner
-            vm.soundEngine = engine
+            let vm = preparedScreen(runner: runner, engine: engine)
             defer { runner.stop() }
             vm.switchPlayMode(.stepPractice)
             try await wait { recorder.guidePads == [0] }
@@ -520,9 +528,7 @@ final class AutoPlayRunnerTests: XCTestCase {
                         ticks += 1
                         await Task.yield()
                     })
-                    let vm = PlayViewModel()
-                    vm.autoPlayRunner = runner
-                    vm.soundEngine = engine
+                    let vm = preparedScreen(runner: runner, engine: engine)
                     defer { runner.stop() }
                     vm.switchPlayMode(.stepPractice)
                     try await wait { recorder.guidePads == [0] }
@@ -552,6 +558,8 @@ final class AutoPlayRunnerTests: XCTestCase {
     }
 
     func testReturningToStepPracticeDoesNotReusePreparationAcrossAChainWait() async throws {
+        let engine = try await readySoundEngine()
+        defer { engine.destroy() }
         let pack = UniPack()
         pack.autoPlayTable = AutoPlay(elements: [
             .on(x: 0, y: 0, currChain: 0, num: 0), .delay(delay: 100),
@@ -561,8 +569,7 @@ final class AutoPlayRunnerTests: XCTestCase {
         let recorder = Recorder()
         let runner = AutoPlayRunner(unipack: pack, listener: recorder, chain: ChainObserver(),
                                     clock: { clock.read() }, sleep: { _ in await Task.yield() })
-        let vm = PlayViewModel()
-        vm.autoPlayRunner = runner
+        let vm = preparedScreen(runner: runner, engine: engine)
         defer { runner.stop() }
         vm.switchPlayMode(.stepPractice)
         try await wait { recorder.guidePads == [0] }

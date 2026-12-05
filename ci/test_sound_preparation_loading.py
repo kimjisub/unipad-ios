@@ -1,0 +1,36 @@
+"""Exercise the production PCM loader on macOS with output disabled, without a simulator."""
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+class SoundPreparationLoadingTests(unittest.TestCase):
+    def test_current_chain_priority_and_unique_progress(self):
+        root = Path(__file__).resolve().parents[1]
+        audio = root / "unipad/Services/Audio"
+        sources = [audio / name for name in (
+            "SoundEngine.swift", "SoundFileLimits.swift", "SoundPreparation.swift", "AudioAdmission.swift",
+            "AutoPlaySoundRequirements.swift",
+            "AudioSessionWorker.swift", "AudioSessionGate.swift", "AudioRead.swift", "AudioFileInspection.swift",
+            "FlacAudioInspection.swift", "Mp4AudioInspection.swift", "Mp4OpusOggStream.swift", "OggAudioInspection.swift",
+        )]
+        sources += [root / "unipad/Models" / name for name in (
+            "UniPack.swift", "Sound.swift", "AutoPlay.swift", "LedAnimation.swift",
+        )]
+        sources += [root / "unipad/Services/ChainObserver.swift", root / "ci/sound_preparation_loading_probe.swift"]
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            executable = folder / "loading-probe"
+            built = subprocess.run(["xcrun", "swiftc", "-parse-as-library", *map(str, sources), "-o", str(executable)],
+                                   capture_output=True, text=True, timeout=120)
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            if built.stdout or built.stderr:
+                print(built.stdout + built.stderr, end="")
+            result = subprocess.run([str(executable), str(folder)], capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            print(result.stdout, end="")
+
+
+if __name__ == "__main__":
+    unittest.main()

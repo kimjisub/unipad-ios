@@ -111,7 +111,7 @@ final class MultiTouchPlayTests: XCTestCase {
         try await vm.loadUnipack(path: root.path)
         defer { vm.cleanup() }
         let deadline = Date().addingTimeInterval(120)
-        while !vm.startReady {
+        while !vm.startReady || !vm.soundOutputPrepared || vm.soundLoadingActive {
             if let error = vm.unipackLoadError { throw WaitFailed(errorDescription: "sound loading failed: \(error)") }
             if vm.quitRequested { throw WaitFailed(errorDescription: "the screen asked to quit: \(vm.toastMessage ?? "")") }
             guard Date() < deadline else { throw WaitFailed(errorDescription: "sound loading reported nothing within 120 s") }

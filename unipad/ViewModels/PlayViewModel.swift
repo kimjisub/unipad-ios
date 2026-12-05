@@ -116,9 +116,12 @@ final class PlayViewModel {
     var soundLoadingActive = false
     var soundLoadingProgress = 0
     var soundLoadingMax = 0
+    var soundOutputPrepared = false
+    var preparationNotice = SoundPreparationNotice()
+    @ObservationIgnored private var preparationMessageTask: Task<Void, Never>?
     /// The sound files that will not play, told once over the play screen; nil once seen.
     var soundLoadNotice: SoundLoadReport?
-    /// The pack uses sounds and none can play: the play screen is not shown.
+    /// The pack uses sounds and none can play; pads, chains and lights stay available.
     var soundLoadFailure: SoundLoadReport?
     /// The report whose files and reasons are listed in detail.
     var soundLoadDetails: SoundLoadReport?
@@ -179,6 +182,9 @@ final class PlayViewModel {
     /// Builds the sound engine; a test swaps in one whose audio session it can refuse.
     @ObservationIgnored var makeSoundEngine: (UniPack, ChainObserver, SoundEngine.LoadingListener) -> SoundEngine = {
 #if DEBUG || UNIPAD_RELEASE_TESTS
+        if let gate = ReleaseTestSupport.preparationGate {
+            return SoundEngine(unipack: $0, chain: $1, loadingListener: $2, observeLoading: gate.observe)
+        }
         if let gate = ReleaseTestSupport.soundLoadGate {
             return SoundEngine(unipack: $0, chain: $1, loadingListener: $2, observeLoading: gate.observe)
         }
@@ -261,6 +267,8 @@ final class PlayViewModel {
 
         soundEngine = makeSoundEngine(pack, chain, SoundLoadingAdapter(viewModel: self))
         soundEngine?.onInterruption = { [weak self] in self?.handleAudioInterruption($0) }
+        soundEngine?.onOutputRecovery = { [weak self] in self?.handleOutputRecovery($0) }
+        if let snapshot = soundEngine?.preparationSnapshot { onSoundPreparationUpdate(snapshot) }
 
         if pack.keyLedExist {
             let adapter = LedListenerAdapter(viewModel: self)
@@ -275,6 +283,7 @@ final class PlayViewModel {
         refreshAutoPlayBackup()
 
         setupChainObserver()
+        makePlayControlsReady()
 
         unipackLoading = false
         logger.info("loadUnipack: loading phase complete, waiting for sound buffers")
@@ -416,6 +425,8 @@ final class PlayViewModel {
         autoPlayListenerAdapter = apAdapter
         autoPlayRunner = makeAutoPlayRunner(pack, apAdapter, chain)
         autoPlayProgressMax = pack.autoPlayTable?.elements.count ?? 0
+        preparationNotice.require(AutoPlaySoundRequirements.collect(pack)
+            ?? Set(preparationNotice.preparation.files.map(\.identity)))
         logger.info("initAutoPlayRunner: AutoPlayRunner created, elements=\(self.autoPlayProgressMax)")
     }
 
@@ -605,6 +616,8 @@ final class PlayViewModel {
     /// Releases every held pad, for when the touches that hold them will never end here.
     private func releaseAllPads() {
         for hold in Array(padHolds.keys) { releaseHold(hold) }
+        preparationNotice.releaseAll()
+        preparationMessageTask?.cancel()
         padInit()
     }
 
@@ -679,6 +692,7 @@ final class PlayViewModel {
         let input = PadInput(id: inputID, isController: trigger == .pad(.midi))
         if isDown {
             guard enable, !isAppAway, !isCovered else { return }
+            if trigger == .autoplay, !checkAutoPlaySound(x: x, y: y) { return }
             let hold = PadHold(x: x, y: y, byAutoPlay: trigger == .autoplay)
             let owner = padHolds[hold]?[input] ?? UUID()
             padHolds[hold, default: [:]][input] = owner
@@ -690,8 +704,15 @@ final class PlayViewModel {
                 autoPlayRunner?.stepPadPressed(x: x, y: y)
             }
 
-            // Autoplay's parsed timeline owns the switch's song-time deadline.
-            soundEngine?.soundOn(x: x, y: y, inputID: owner, followWormhole: trigger != .autoplay)
+            preparationNotice.release(owner: owner)
+            // The engine chooses readiness and the buffer atomically for this exact press.
+            let soundResult = soundEngine?.soundOn(x: x, y: y, inputID: owner, followWormhole: trigger != .autoplay)
+            if trigger != .autoplay, case .loading(let identity)? = soundResult {
+                preparationNotice.loadingPress(owner: owner, identity: identity,
+                                               now: ProcessInfo.processInfo.systemUptime)
+                if let snapshot = soundEngine?.preparationSnapshot { onSoundPreparationUpdate(snapshot) }
+                schedulePreparationMessageExpiry()
+            }
 
             if scbRecord.checked {
                 let currTime = Self.currentTimeMs()
@@ -726,6 +747,7 @@ final class PlayViewModel {
         guard let owner = padHolds[hold]?.removeValue(forKey: input) else { return }
         if padHolds[hold]?.isEmpty == true { padHolds.removeValue(forKey: hold) }
         soundEngine?.soundOff(x: x, y: y, inputID: owner)
+        preparationNotice.release(owner: owner)
         if !isHeld(x: x, y: y) { clearPressedLight(x: x, y: y) }
         ledRunner?.eventOff(x: x, y: y, releasedAt: ledTimeMs, owner: owner)
     }
@@ -955,6 +977,7 @@ final class PlayViewModel {
         suspendedPlayMode = nil
 
         if mode == .none {
+            preparationNotice.closeAutoPlay()
             runner.practiceGuide = false
             runner.stepMode = false
             runner.resetStepState()
@@ -971,7 +994,29 @@ final class PlayViewModel {
             return
         }
 
-        if currentMode == .none {
+        if mode == .autoPlay {
+            preparationNotice.openAutoPlay()
+            if !canStartAutoPlay || preparationNotice.hint == .outputStopped {
+                // The stopped runner is not paused: the later Play sets every flag and launch()
+                // samples the song clock. Toggling `playmode` here would read the clock now.
+                runner.stop()
+                runner.practiceGuide = false
+                runner.stepMode = false
+                isPracticeMode = false
+                isAutoPlayPlaying = false
+                autoPlayProgress = 0
+                scbAutoPlay.setCheckedSilently(true)
+                autoPlayControlVisible = unipack?.squareButton == true
+                removeAllGuide()
+                refreshWatermark()
+                return
+            }
+            preparationNotice.startAutoPlay()
+        } else {
+            preparationNotice.closeAutoPlay()
+        }
+
+        if currentMode == .none || !runner.active {
             restorePlaybackLights()
             applyModeFlags(runner, mode)
             scbAutoPlay.setCheckedSilently(true)
@@ -1047,6 +1092,10 @@ final class PlayViewModel {
     private func resumeAutoPlay() {
         guard enable, !isAppAway, !isCovered, let engine = soundEngine,
               let runner = autoPlayRunner else { return }
+        if !runner.practiceGuide, !canStartAutoPlay {
+            preparationNotice.openAutoPlay()
+            return
+        }
         let request = UUID()
         playbackResumeRequest = request
         engine.requestPlayback { [weak self, weak engine, weak runner] ready in
@@ -1055,11 +1104,25 @@ final class PlayViewModel {
             guard ready, self.enable, !self.isAppAway, !self.isCovered,
                   let engine, self.soundEngine === engine,
                   let runner, self.autoPlayRunner === runner else { return }
+            if !runner.practiceGuide, !self.preparationNotice.startAutoPlay() { return }
             self.resumeAutoPlayWithSound(runner)
         }
     }
 
     private func resumeAutoPlayWithSound(_ runner: AutoPlayRunner) {
+        if !runner.active {
+            suspendedPlayMode = nil
+            userPausedTimedPlayback = false
+            runner.practiceGuide = isPracticeMode
+            runner.stepMode = false
+            runner.playmode = true
+            runner.beforeStartPlaying = true
+            isAutoPlayPlaying = true
+            runner.launch()
+            restorePlaybackLights()
+            refreshWatermark()
+            return
+        }
         if let mode = suspendedPlayMode {
             // Play is an explicit request to start, even if the user paused before leaving. A
             // paused guide returns to timed guidance before the suspension ends, so its step
@@ -1094,6 +1157,7 @@ final class PlayViewModel {
     }
 
     private func pauseAutoPlay() {
+        preparationNotice.pauseAutoPlay()
         playbackResumeRequest = nil
         guard let runner = autoPlayRunner else { return }
         userPausedTimedPlayback = userPausedTimedPlayback || runner.playmode
@@ -1112,6 +1176,7 @@ final class PlayViewModel {
     }
 
     private func suspendPlayback() {
+        preparationNotice.pauseAutoPlay()
         playbackResumeRequest = nil
         guard enable else { return }
         inputResetVersion += 1
@@ -1374,6 +1439,20 @@ final class PlayViewModel {
         traceLogSequence = []
         scbTraceLog.setCheckedSilently(false)
         padHolds.removeAll()
+        preparationNotice.releaseAll()
+        preparationMessageTask?.cancel()
+        startReady = false
+        uiLoaded = false
+        isAutoPlayPlaying = false
+        soundOutputPrepared = false
+        soundLoadingActive = false
+        soundLoadingProgress = 0
+        soundLoadingMax = 0
+        soundLoadFailure = nil
+        soundLoadNotice = nil
+        soundLoadDetails = nil
+        preparationNotice = SoundPreparationNotice()
+        scbLed.setCheckedSilently(false)
         usageSession.ended()
         reviewSession.closed()
         enable = false
@@ -1388,6 +1467,7 @@ final class PlayViewModel {
         soundEngine?.destroy()
 #if DEBUG || UNIPAD_RELEASE_TESTS
         ReleaseTestSupport.soundLoadGate?.cancel()
+        ReleaseTestSupport.preparationGate?.cancel()
 #endif
         chain.clearObservers()
         // Last, so a crash in the teardown on this thread still reports the play window. The
@@ -1400,12 +1480,11 @@ final class PlayViewModel {
     }
 
     func startAutoPlay() {
-        autoPlayRunner?.launch()
-        autoPlayControlVisible = true
-        isAutoPlayPlaying = true
+        if playMode == .none { switchPlayMode(.autoPlay) } else { resumeAutoPlay() }
     }
 
     func stopAutoPlay() {
+        preparationNotice.closeAutoPlay()
         playbackResumeRequest = nil
         userPausedTimedPlayback = false
         autoPlayRunner?.stop()
@@ -1414,34 +1493,149 @@ final class PlayViewModel {
         removeAllGuide()
     }
 
-    /// Called when sound loading completes to apply initial settings
-    func onSoundLoadingComplete(_ report: SoundLoadReport = SoundLoadReport()) {
-        // The report can arrive after the screen closed, when the main screen has the launchpad again.
-        guard enable else { return }
-        soundLoadingActive = false
-#if DEBUG || UNIPAD_RELEASE_TESTS
-        defer { ReleaseTestSupport.soundLoadGate?.completed(failed: soundLoadFailure != nil, covered: isCovered) }
-#endif
-        if report.nothingPlays {
-            soundLoadFailure = report
-            usageSession.loadFailed(.soundEngine)
-            reviewSession.failed()
-            return
-        }
-        if !report.entries.isEmpty { soundLoadNotice = report }
-        usageSession.loadSucceeded()
-        reviewSession.ready()
+    /// Structure, lights, MIDI and settings are ready before the first decode. Finishing sound
+    /// preparation must not reset an option, held pad or chain the player changed meanwhile.
+    private func makePlayControlsReady() {
+        guard enable, !startReady else { return }
         startReady = true
-        // onResume() is gated on this and nothing set it: after backgrounding, MIDI input, the
-        // launchpad LEDs and the volume observer stayed dead until the screen was re-entered.
         uiLoaded = true
         initSetting()
         updateVolumeUI()
-        logger.info("Sound loading complete, startReady=true")
-        // The launchpad and the volume come with the screen being shown again or the app's return.
         guard !isCovered, !isAppAway else { return }
         setupMidiController()
         startVolumeObserver()
+    }
+
+    func onSoundPreparationStarted(soundCount: Int) {
+        guard enable else { return }
+        soundOutputPrepared = true
+        soundLoadingMax = max(soundLoadingMax, soundCount)
+        // The structure and a usable engine are available. File failures can still leave a
+        // playable light-only performance; they are reported separately from opening the pack.
+        usageSession.loadSucceeded()
+    }
+
+    func onSoundPreparationUpdate(_ snapshot: SoundPreparation) {
+        guard enable, snapshot.revision >= preparationNotice.preparation.revision else { return }
+        let lost = preparationNotice.autoPlayPlaying
+            ? preparationNotice.successfulAtStart.first { snapshot.states[$0] != .ready } : nil
+        let previousChainState = preparationNotice.preparation.state(chain: chain.value)
+        preparationNotice.update(snapshot)
+        let nextChainState = snapshot.state(chain: chain.value)
+        if previousChainState != nextChainState, nextChainState == .ready || nextChainState == .failed,
+           !(snapshot.isSettled && snapshot.report.entries.isEmpty) {
+            #if canImport(UIKit)
+            let announcement = NSAttributedString(string: String(localized:
+                "sound_preparation_chain \(chain.value + 1) \(snapshot.percent(chain: chain.value))"),
+                attributes: [.accessibilitySpeechQueueAnnouncement: true])
+            UIAccessibility.post(notification: .announcement, argument: announcement)
+            #endif
+        }
+        soundLoadingMax = preparationNotice.preparation.total
+        soundLoadingProgress = preparationNotice.preparation.successful
+        soundLoadingActive = preparationNotice.progressVisible
+        let report = snapshot.report
+        soundLoadFailure = snapshot.isSettled && report.nothingPlays ? report : nil
+        soundLoadNotice = !report.entries.isEmpty && soundLoadFailure == nil ? report : nil
+        if let lost, preparationNotice.neededSoundLost(lost) { stopAutoPlayAfterSoundLoss() }
+    }
+
+    func onSoundLoadingComplete(_ report: SoundLoadReport = SoundLoadReport()) {
+        guard enable else { return }
+        var result = report
+        if let snapshot = soundEngine?.preparationSnapshot {
+            onSoundPreparationUpdate(snapshot)
+            result = snapshot.report
+        }
+        soundLoadingActive = false
+        soundLoadFailure = result.nothingPlays ? result : nil
+        soundLoadNotice = !result.entries.isEmpty && !result.nothingPlays ? result : nil
+#if DEBUG || UNIPAD_RELEASE_TESTS
+        defer { ReleaseTestSupport.soundLoadGate?.completed(failed: soundLoadFailure != nil, covered: isCovered) }
+#endif
+        usageSession.loadSucceeded()
+        if result.entries.isEmpty { reviewSession.ready() } else { reviewSession.failed() }
+        makePlayControlsReady()
+    }
+
+    var canStartAutoPlay: Bool { soundOutputPrepared && preparationNotice.autoPlaySettled }
+
+    var soundFailureSummary: String {
+        let count = preparationNotice.preparation.report.entries.count
+        return count == 1 ? String(localized: "sound_preparation_failed_one")
+            : String(localized: "sound_preparation_failed \(count)")
+    }
+
+    var soundPreparationHint: String? { localizedPreparationHint(preparationNotice.hint) }
+    var autoPlayPreparationHint: String? { localizedPreparationHint(preparationNotice.transportHint) }
+
+    private func localizedPreparationHint(_ hint: SoundPreparationNotice.Hint?) -> String? {
+        switch hint {
+        case .loadingPress: String(localized: "sound_preparation_press")
+        case .heldSoundReady: String(localized: "sound_preparation_hold")
+        case .autoLoading: String(localized: "sound_preparation_auto_loading")
+        case .autoReady: String(localized: "sound_preparation_auto_ready")
+        case .autoPartial: String(localized: "sound_preparation_auto_partial")
+        case .autoSilent: String(localized: "sound_preparation_auto_silent")
+        case .autoNeeded: String(localized: "sound_preparation_auto_needed")
+        case .autoPlayingPartial: String(localized: "sound_preparation_auto_playing_partial")
+        case .autoPlayingSilent: String(localized: "sound_preparation_auto_playing_silent")
+        case .autoStopped: String(localized: "sound_preparation_auto_stopped")
+        case .outputStopped: String(localized: "sound_preparation_output_stopped")
+        case nil: nil
+        }
+    }
+
+    private func schedulePreparationMessageExpiry() {
+        preparationMessageTask?.cancel()
+        guard let deadline = preparationNotice.pressDeadline else { return }
+        preparationMessageTask = Task { @MainActor [weak self] in
+            let remaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            guard let self, self.enable else { return }
+            self.preparationNotice.expirePress(deadline: deadline)
+        }
+    }
+
+    private func checkAutoPlaySound(x: Int, y: Int) -> Bool {
+        guard let pack = unipack, let engine = soundEngine,
+              let sound = pack.soundGet(c: chain.value, x: x, y: y) else { return true }
+        let identity = engine.identity(for: sound)
+        guard preparationNotice.successfulAtStart.contains(identity), !engine.hasPreparedSound(sound) else { return true }
+        engine.invalidatePreparedFile(identity)
+        if preparationNotice.neededSoundLost(identity) { stopAutoPlayAfterSoundLoss() }
+        return false
+    }
+
+    private func stopAutoPlayAfterSoundLoss() {
+        playbackResumeRequest = nil
+        autoPlayRunner?.stop()
+        isAutoPlayPlaying = false
+        autoPlayProgress = 0
+        removeAllGuide()
+        ledInit()
+    }
+
+    private func handleOutputRecovery(_ recovered: Bool) {
+        guard enable else { return }
+        if recovered {
+            preparationNotice.outputRecovered()
+            return
+        }
+        playbackResumeRequest = nil
+        userPausedTimedPlayback = false
+        suspendedPlayMode = nil
+        autoPlayRunner?.stop()
+        isAutoPlayPlaying = false
+        autoPlayProgress = 0
+        inputResetVersion += 1
+        releaseAllPads()
+        soundEngine?.stopAllPlayback()
+        ledRunner?.discardAll()
+        discardPendingDeviceLights(repaintCurrentScreen: true)
+        ledInit()
+        removeAllGuide()
+        preparationNotice.outputFailed()
     }
 
     func onSoundLoadingFailed() {
@@ -1500,17 +1694,15 @@ final class SoundLoadingAdapter: SoundEngine.LoadingListener {
 
     func onStart(soundCount: Int) {
         Task { @MainActor [weak self] in
-            guard let vm = self?.viewModel, vm.enable else { return }
-            vm.soundLoadingMax = soundCount
-            vm.soundLoadingProgress = 0
+            self?.viewModel?.onSoundPreparationStarted(soundCount: soundCount)
         }
     }
 
-    func onProgressTick() {
-        Task { @MainActor [weak self] in
-            guard let vm = self?.viewModel, vm.enable else { return }
-            vm.soundLoadingProgress += 1
-        }
+    // Absolute snapshots own progress; a failed file must not increment the success count.
+    func onProgressTick() {}
+
+    func onPreparationUpdate(_ preparation: SoundPreparation) {
+        Task { @MainActor [weak self] in self?.viewModel?.onSoundPreparationUpdate(preparation) }
     }
 
     func onEnd(_ report: SoundLoadReport) {
@@ -1679,6 +1871,7 @@ private final class AutoPlayListenerAdapter: AutoPlayRunner.Listener {
 
     func onEnd() {
         guard let vm = viewModel else { return }
+        vm.preparationNotice.closeAutoPlay()
         vm.isAutoPlayPlaying = false
         vm.autoPlayRunner?.practiceGuide = false
         vm.autoPlayRunner?.stepMode = false

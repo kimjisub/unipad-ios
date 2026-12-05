@@ -4,18 +4,21 @@ struct PlayOptionPanel: View {
     let vm: PlayViewModel
     let theme: ThemeResourcesProtocol
     let onQuit: () -> Void
+    let onReload: () -> Void
     private let colors: PlayOptionColors
 
     @State private var infoExpanded: Bool = false
+    @State private var soundDetailsVisible = false
     @State private var confirmingAutoMapping = false
     @State private var confirmingRestore = false
     @AppStorage(PreferenceManager.Keys.slideEnabled) private var slideEnabled = false
     @AppStorage(PreferenceManager.Keys.traceLogClassic) private var traceLogClassic = true
 
-    init(vm: PlayViewModel, theme: ThemeResourcesProtocol, onQuit: @escaping () -> Void) {
+    init(vm: PlayViewModel, theme: ThemeResourcesProtocol, onQuit: @escaping () -> Void, onReload: @escaping () -> Void = {}) {
         self.vm = vm
         self.theme = theme
         self.onQuit = onQuit
+        self.onReload = onReload
         colors = PlayOptionColors(theme: theme)
     }
 
@@ -23,8 +26,24 @@ struct PlayOptionPanel: View {
 
     var body: some View {
         ScrollView {
+            if soundDetailsVisible {
+                SoundLoadMenuView(report: vm.preparationNotice.preparation.report,
+                                  onBack: { soundDetailsVisible = false }, onReload: onReload)
+                    .padding(.vertical, 24)
+            } else {
             VStack(alignment: .leading, spacing: 0) {
                 header
+                if !vm.preparationNotice.preparation.report.entries.isEmpty {
+                    Button { soundDetailsVisible = true } label: {
+                        Label(vm.soundFailureSummary, systemImage: "exclamationmark.circle.fill")
+                            .font(.body)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 24)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("soundLoadDetailsButton")
+                }
                 Spacer().frame(height: 8)
 
                 // Collapsible UniPack info (reduces viewport pressure so primary controls stay near top)
@@ -56,8 +75,10 @@ struct PlayOptionPanel: View {
                 // Footer Quit removed — header is the single Quit entry point.
             }
             .padding(.vertical, 24)
+            }
         }
         .frame(width: 280)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(theme.optionWindowColor.opacity(0.94))
         // Drag-to-dismiss: swipe right on the panel closes the option window

@@ -7,6 +7,53 @@ import Testing
 /// Which sound files the real engine decodes, and what a pad does with one it cannot decode.
 @MainActor
 struct SoundEngineDecodingTests {
+    @Test func currentChainTakesPriorityWithoutDecodingSharedFilesTwice() async throws {
+        let files = try (0..<4).map { _ in try SoundEngineTestSupport.writeSilentSound() }
+        defer { for file in files { try? FileManager.default.removeItem(at: file) } }
+        let pack = OnePadPack(chains: [
+            files[0...1].map { Sound(file: $0, loop: 0) },
+            files[2...3].map { Sound(file: $0, loop: 0) },
+            [Sound(file: files[2], loop: 0)]
+        ])
+        let chain = ChainObserver()
+        chain.setValue(2)
+        let decoder = ControlledSoundDecoder(holds: [1, 2])
+        let listener = TestSoundLoadListener()
+        let trace = SoundLoadingTrace()
+        let engine = SoundEngine(unipack: pack, chain: chain, loadingListener: listener,
+                                 openAudioFile: decoder.open, observeLoading: trace.record)
+        defer { decoder.release(); engine.destroy() }
+        try await PlayUsageScenario.waitWhile(timeout: 20) { decoder.files.isEmpty }
+        try #require(!decoder.files.isEmpty, "the first decode did not start within 20 s: \(trace.summary)")
+        #expect(decoder.files.first == files[2], "decode the visible chain first")
+        // A chain move cannot preempt the file already decoding. The next file comes from
+        // the newly selected chain, while the pack-wide admission stays unchanged.
+        chain.setValue(0)
+        decoder.release()
+        try await PlayUsageScenario.waitWhile(timeout: 20) { decoder.files.count < 2 }
+        try #require(decoder.files.count >= 2, "the next decode did not start within 20 s: \(trace.summary)")
+        // The shared file is already playable on a chain whose own decode pass has not run.
+        chain.setValue(1)
+        engine.soundOn(x: 0, y: 0)
+        #expect(engine.playsStarted == 1, "publish the ready buffer to every chain immediately")
+        chain.setValue(2)
+        engine.soundOn(x: 0, y: 0)
+        #expect(engine.playsStarted == 2)
+        chain.setValue(0)
+        decoder.release()
+        try await SoundEngineTestSupport.waitForLoad(listener, trace: trace)
+        #expect(decoder.files == [files[2], files[0], files[1], files[3]])
+        #expect(listener.soundCount == 4, "the denominator counts unique files")
+        #expect(listener.progressTicks == 4, "shared mappings count as one successful file")
+        #expect(listener.report?.loadedFiles == 4)
+        chain.setValue(1)
+        engine.soundOn(x: 0, y: 0)
+        #expect(engine.playsStarted == 3, "all references share the decoded buffer")
+        chain.setValue(2)
+        engine.soundOn(x: 0, y: 0)
+        #expect(engine.playsStarted == 4)
+    }
+
     private func fixture(_ name: String, _ ext: String) throws -> URL {
         try #require(Bundle(for: OnePadPack.self).url(forResource: name, withExtension: ext))
     }
@@ -318,4 +365,24 @@ enum OggDamage: CaseIterable, CustomTestStringConvertible {
         return url
     }
 }
+
+/// Holds selected decodes without blocking the main actor that switches the chain.
+nonisolated private final class ControlledSoundDecoder: @unchecked Sendable {
+    private let lock = NSLock()
+    private let gate = DispatchSemaphore(value: 0)
+    private var opened: [URL] = []
+    private let holds: Set<Int>
+    init(holds: Set<Int>) { self.holds = holds }
+    var files: [URL] { lock.lock(); defer { lock.unlock() }; return opened }
+    func release() { gate.signal() }
+    func open(_ url: URL) throws -> AVAudioFile {
+        lock.lock()
+        opened.append(url)
+        let held = holds.contains(opened.count)
+        lock.unlock()
+        if held { gate.wait() }
+        return try AVAudioFile(forReading: url)
+    }
+}
+
 #endif

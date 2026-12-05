@@ -660,6 +660,14 @@ enum ConformanceHarness {
             if let failure = loading.loadFailure { return .failed("\(conformanceCase.id): no sound of the pack could be loaded: \(failure)") }
             guard loading.finished else { return .failed("sounds did not finish loading within \(deps.soundLoadTimeout) s") }
 
+            // This harness owns the loading listener instead of the screen. Forward its real
+            // completed preparation before exercising the screen's transport controls.
+            if let screen {
+                let snapshot = engine.preparationSnapshot
+                screen.onSoundPreparationStarted(soundCount: snapshot.total)
+                screen.onSoundPreparationUpdate(snapshot)
+            }
+
             var checkpoints: [JSONValue] = []
             for step in conformanceCase.scenario {
                 let x = step["x"]?.int ?? 0

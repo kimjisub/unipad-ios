@@ -45,11 +45,14 @@ extension PlayUsageRecordTests {
                 let call = Call()
                 refuseTheSession(s, while: call)
                 try await s.load()
-                try await s.waitWhile(timeout: 15) { !s.vm.startReady && !s.vm.quitRequested }
+                try await s.waitWhile(timeout: 15) {
+                    (!s.vm.startReady || !s.vm.soundOutputPrepared || s.vm.soundLoadingActive) && !s.vm.quitRequested
+                }
 
                 #expect(!s.vm.quitRequested, "the screen closed because the session was refused")
                 #expect(s.vm.toastMessage != String(localized: "outOfCPU"), "a refused session was reported as a slow device")
                 try #require(s.vm.startReady, "the pack never became ready")
+                try #require(s.vm.soundOutputPrepared && !s.vm.soundLoadingActive, "sound preparation never completed")
                 #expect(s.sink.events(named: "pack_load").first?.parameters["result"] == "success")
                 let engine = try #require(s.vm.soundEngine)
                 s.press(0, 0); s.release(0, 0)
