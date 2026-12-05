@@ -141,7 +141,7 @@ final class ExternalFileImportTests: XCTestCase {
         // The tab is named by the address field, because Safari shows no tab strip
         // while it has a single tab.
         let wrongHost = "https://example.invalid.wrong.invalid"
-        safari.open(try XCTUnwrap(URL(string: wrongHost)))
+        try openInSafari(wrongHost, safari)
         let shownWrongHost = try currentSafariAddress(in: safari)
         XCTAssertEqual(shownWrongHost.address, wrongHost)
         XCTAssertNotEqual(shownWrongHost.address, expected)
@@ -154,10 +154,20 @@ final class ExternalFileImportTests: XCTestCase {
                       "The previous destination must remain in an inactive tab")
 
         let wrongPath = "https://example.invalid/wrong-path?source=other#wrong-fragment"
-        safari.open(try XCTUnwrap(URL(string: wrongPath)))
+        try openInSafari(wrongPath, safari)
         let shownWrongPath = try currentSafariAddress(in: safari)
         XCTAssertEqual(shownWrongPath.address, wrongPath)
         XCTAssertNotEqual(shownWrongPath.address, expected)
+    }
+
+    /// Opens an address in Safari after returning to UniPad, as a pack's website button does.
+    /// When an address opened while Safari still edited the previous one, Safari at times never
+    /// reported its animations as finished, and every later step waited 60 s for it.
+    private func openInSafari(_ address: String, _ safari: XCUIApplication) throws {
+        let url = try XCTUnwrap(URL(string: address))
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        safari.open(url)
     }
 
     /// The address in Safari's selected tab and that tab's identifier, both read from its address editor.
