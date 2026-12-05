@@ -113,7 +113,11 @@ final class PlayViewModel {
     var loadingPhase = ""
     var loadingPhaseIndex = 0
     var loadingPhaseTotal = 1
+    /// True from the start of sound preparation until its first pass is reported finished (or the
+    /// engine fails), then while a later pass is visibly in progress. Snapshots alone can look
+    /// settled before the finish is handled, which still decides the review request and notices.
     var soundLoadingActive = false
+    @ObservationIgnored private var soundPreparationReported = false
     var soundLoadingProgress = 0
     var soundLoadingMax = 0
     var soundOutputPrepared = false
@@ -264,6 +268,7 @@ final class PlayViewModel {
         loadingPhase = "sound"
         loadingPhaseIndex = loadingPhaseTotal - 1
         soundLoadingActive = true
+        soundPreparationReported = false
 
         soundEngine = makeSoundEngine(pack, chain, SoundLoadingAdapter(viewModel: self))
         soundEngine?.onInterruption = { [weak self] in self?.handleAudioInterruption($0) }
@@ -1446,6 +1451,7 @@ final class PlayViewModel {
         isAutoPlayPlaying = false
         soundOutputPrepared = false
         soundLoadingActive = false
+        soundPreparationReported = false
         soundLoadingProgress = 0
         soundLoadingMax = 0
         soundLoadFailure = nil
@@ -1533,7 +1539,7 @@ final class PlayViewModel {
         }
         soundLoadingMax = preparationNotice.preparation.total
         soundLoadingProgress = preparationNotice.preparation.successful
-        soundLoadingActive = preparationNotice.progressVisible
+        soundLoadingActive = !soundPreparationReported || preparationNotice.progressVisible
         let report = snapshot.report
         soundLoadFailure = snapshot.isSettled && report.nothingPlays ? report : nil
         soundLoadNotice = !report.entries.isEmpty && soundLoadFailure == nil ? report : nil
@@ -1542,6 +1548,7 @@ final class PlayViewModel {
 
     func onSoundLoadingComplete(_ report: SoundLoadReport = SoundLoadReport()) {
         guard enable else { return }
+        soundPreparationReported = true
         var result = report
         if let snapshot = soundEngine?.preparationSnapshot {
             onSoundPreparationUpdate(snapshot)
@@ -1640,6 +1647,7 @@ final class PlayViewModel {
 
     func onSoundLoadingFailed() {
         guard enable else { return }
+        soundPreparationReported = true
         soundLoadingActive = false
         usageSession.loadFailed(.soundEngine)
         reviewSession.failed()

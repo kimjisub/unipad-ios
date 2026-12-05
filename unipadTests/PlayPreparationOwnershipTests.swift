@@ -86,6 +86,34 @@ extension PlayUsageRecordTests {
             }
         }
 
+        /// The review request and the load notices are decided when the finish is handled, so a
+        /// settled snapshot that arrives first must not end loading for the screen or its tests.
+        @Test func aSettledSnapshotDoesNotEndLoadingBeforeTheFinishIsHandled() async throws {
+            try await PlayUsageScenario.run { s in
+                let gate = DispatchSemaphore(value: 0)
+                let trace = SoundLoadingTrace()
+                defer { gate.signal() }
+                s.vm.makeSoundEngine = { pack, chain, listener in
+                    SoundEngine(unipack: pack, chain: chain, loadingListener: listener,
+                                observeLoading: { event in
+                                    trace.record(event)
+                                    if event == .completionQueued { gate.wait() }
+                                })
+                }
+                try await s.load()
+                try await s.waitWhile(timeout: 20) {
+                    trace.lastEvent != .completionQueued || s.vm.preparationNotice.progressVisible
+                }
+                try #require(trace.lastEvent == .completionQueued)
+                try #require(s.vm.soundEngine?.preparationSnapshot.isSettled == true)
+                try #require(!s.vm.preparationNotice.progressVisible)
+                #expect(s.vm.soundLoadingActive, "loading ended before the finish was handled")
+                gate.signal()
+                try await s.ready()
+                #expect(!s.vm.soundLoadingActive)
+            }
+        }
+
         @Test func anOldCompletionReportCannotRestoreAFileLostBeforeDelivery() async throws {
             try await PlayUsageScenario.run { s in
                 let gate = DispatchSemaphore(value: 0)
