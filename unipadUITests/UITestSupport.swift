@@ -729,10 +729,36 @@ enum UITestSupport {
         return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 
+    static var screenSize: CGSize {
+        let shot = XCUIScreen.main.screenshot().image
+        let scale = shot.scale / UIScreen.main.scale
+        return CGSize(width: shot.size.width * scale, height: shot.size.height * scale)
+    }
+
+    /// Full-screen restoration needs both dimensions and the screen's corner. The approximate
+    /// resize helper can stop short, leaving a full-width window below the status bar.
+    static func fillScreen(of app: XCUIApplication) {
+        let screen = screenSize
+        let origin = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+        let window = app.windows.firstMatch
+        for _ in 0..<3 {
+            let frame = window.frame
+            guard frame.width < screen.width - 1 || frame.height < screen.height - 1 else { return }
+            origin.withOffset(CGVector(dx: frame.maxX - 6, dy: frame.maxY - 6))
+                .press(forDuration: 0.6, thenDragTo: origin.withOffset(
+                    CGVector(dx: screen.width - 6, dy: screen.height - 6)))
+            sleep(2)
+        }
+    }
+
     /// Resizes an iPad app window to about `size` by dragging its bottom-right corner; the window
     /// stays centred, so both sides move. iPadOS remembers the size per orientation: give the
     /// screen's own size to fill it again.
     static func resizeWindow(of app: XCUIApplication, to size: CGSize) {
+        if size == screenSize {
+            fillScreen(of: app)
+            return
+        }
         let origin = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
         let window = app.windows.firstMatch
         for _ in 0..<3 {

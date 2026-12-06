@@ -4,6 +4,7 @@ import XCTest
 /// with virtual MIDI devices, are in VirtualMidiConnectionStatusUITests.
 final class MidiConnectionHelpTests: XCTestCase {
     private var app: XCUIApplication!
+    private var shouldRestoreWindow = false
 
     private struct Labels {
         let help, close, reconnect, noDevice, noDeviceNext, now, model, web, customFirmware, linkFailed: String
@@ -42,6 +43,24 @@ final class MidiConnectionHelpTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        if shouldRestoreWindow {
+            // Cleanup must also run when an assertion aborts the test before its Swift defer.
+            // iPadOS remembers each orientation's window size independently.
+            XCUIDevice.shared.orientation = .portrait
+            sleep(2)
+            UITestSupport.fillScreen(of: app)
+            let uprightSize = app.windows.firstMatch.frame.size
+            let uprightScreen = UITestSupport.screenSize
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            UITestSupport.fillScreen(of: app)
+            let landscapeSize = app.windows.firstMatch.frame.size
+            let landscapeScreen = UITestSupport.screenSize
+            app.terminate()
+            shouldRestoreWindow = false
+            XCTAssertEqual(uprightSize, uprightScreen, "the upright window was not restored")
+            XCTAssertEqual(landscapeSize, landscapeScreen, "the landscape window was not restored")
+        }
         // XCTest assertions can abort a test without executing its Swift defer.
         // Always restore the device so later touch tests and workers are safe.
         #if compiler(>=6.4)
@@ -267,15 +286,9 @@ final class MidiConnectionHelpTests: XCTestCase {
     @MainActor
     func testSmallLandscapeWindowKeepsStatusHelpAndOKInside() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "only an iPad window can be resized")
+        shouldRestoreWindow = true
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
-        defer {
-            // iPadOS remembers a window size per orientation, so the upright one is restored too.
-            UITestSupport.resizeWindow(of: app, to: XCUIScreen.main.screenshot().image.size)
-            app.terminate()
-            XCUIDevice.shared.orientation = .landscapeLeft
-            sleep(2)
-        }
         let largeText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         let capText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
         let cases: [(name: String, language: String, extra: [String])] = [

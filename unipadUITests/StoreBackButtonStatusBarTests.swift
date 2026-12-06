@@ -53,17 +53,25 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         sleep(2)
     }
 
-    private var screenSize: CGSize {
-        let shot = XCUIScreen.main.screenshot().image
-        let scale = shot.scale / UIScreen.main.scale
-        return CGSize(width: shot.size.width * scale, height: shot.size.height * scale)
-    }
+    private var screenSize: CGSize { UITestSupport.screenSize }
 
     private func fillScreen() {
+        UITestSupport.fillScreen(of: app)
+    }
+
+    func testFillScreenRestoresFullWidthWindowWithShorterHeight() {
+        fillScreen()
         let screen = screenSize
-        for _ in 0..<3 where window.frame.width < screen.width - 1 {
-            dragWindowCorner(to: CGVector(dx: screen.width - Self.dragHandleInset, dy: screen.height - Self.dragHandleInset))
-        }
+        XCTAssertEqual(window.frame.size, screen)
+        let frame = window.frame
+        dragWindowCorner(to: CGVector(dx: frame.maxX - Self.dragHandleInset,
+                                      dy: frame.maxY - 80 - Self.dragHandleInset))
+        XCTAssertEqual(window.frame.width, screen.width, "the regression needs a full-width window")
+        XCTAssertLessThan(window.frame.height, screen.height - 1, "the window did not get shorter")
+        UITestSupport.attachScreenshot("full-width-shorter-window", to: self)
+        fillScreen()
+        UITestSupport.attachScreenshot("full-width-restored-window", to: self)
+        XCTAssertEqual(window.frame.size, screen, "both dimensions must fill the screen")
     }
 
     /// Stands the iPad up in a window of the full screen: iPadOS keeps a smaller window an earlier
