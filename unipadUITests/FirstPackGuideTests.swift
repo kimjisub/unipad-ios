@@ -169,12 +169,12 @@ final class FirstPackGuideTests: XCTestCase {
         reading.name = "guide-address-recognition"
         reading.lifetime = .keepAlways
         add(reading)
-        let value = try XCTUnwrap(lines.first { $0.lowercased().contains("unipad.io") },
-                                  "Safari's rendered address was not readable")
-            .components(separatedBy: .whitespacesAndNewlines).joined()
-        let fullAddress = value.hasPrefix("http") ? value : "https://" + value
-        let components = URLComponents(string: fullAddress)
-        XCTAssertEqual(components?.host, "unipad.io")
+        let line = try XCTUnwrap(lines.first { $0.lowercased().contains("unipad.io") },
+                                 "Safari's rendered address was not readable")
+        // The editing field's magnifying glass can be read as a letter before the address.
+        let value = try XCTUnwrap(RecognizedAddress.address(in: line, host: "unipad.io"))
+        let components = URLComponents(string: value)
+        XCTAssertEqual(components?.host, "unipad.io", "Unexpected guide address: \(value), recognized \(line)")
         XCTAssertTrue(components?.path.hasSuffix("/docs/get-started") == true, "Unexpected guide address: \(value)")
         let markers = components?.queryItems?.filter { $0.name == "no_analytics" } ?? []
         XCTAssertEqual(markers.map(\.value), marked ? ["1"] : [], "Unexpected analytics markers: \(value)")
