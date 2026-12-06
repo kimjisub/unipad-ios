@@ -44,8 +44,10 @@ final class PlayUsageScenario {
     func load() async throws { try await vm.loadUnipack(path: packFolder.path) }
 
     func ready() async throws {
-        try await waitWhile(timeout: 15) { !vm.startReady }
+        try await waitWhile(timeout: 15) { !vm.startReady || !vm.soundOutputPrepared || vm.soundLoadingActive }
         try #require(vm.startReady, "pack never became ready")
+        try #require(vm.soundOutputPrepared, "audio output setup never completed")
+        try #require(!vm.soundLoadingActive, "sound decoding never completed")
         let loaded = try #require(sink.events(named: "pack_load").first, "load event missing")
         #expect(loaded.parameters["result"] == "success")
     }

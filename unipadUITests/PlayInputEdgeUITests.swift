@@ -388,7 +388,7 @@ final class PlayInputEdgeUITests: XCTestCase {
     // MARK: - Helpers
 
     @MainActor
-    private func openPack(_ title: String) {
+    private func openPack(_ title: String, expectsPads: Bool = true) {
         if app.launchArguments.isEmpty {
             app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments() + ["-UniPadReleaseInputEdges", "YES"]
         }
@@ -401,8 +401,10 @@ final class PlayInputEdgeUITests: XCTestCase {
         row.tap()
         let play = app.buttons["Play"].firstMatch
         if play.waitForExistence(timeout: 5) { play.tap() } else { row.tap() }
-        XCTAssertTrue(grid.waitForExistence(timeout: 20))
-        XCTAssertTrue(UITestSupport.waitForHiddenWindowsPillToGo(timeout: 30), "the system pill stayed over the pads")
+        if expectsPads {
+            XCTAssertTrue(grid.waitForExistence(timeout: 20))
+            XCTAssertTrue(UITestSupport.waitForHiddenWindowsPillToGo(timeout: 30), "the system pill stayed over the pads")
+        }
     }
 
     @MainActor
@@ -485,5 +487,90 @@ final class PlayInputEdgeUITests: XCTestCase {
         XCTAssertEqual(lit, expected, "\(press) lit other pads")
         XCTAssertEqual(stillLit, expected, "\(press) did not keep only its pad lit while held")
         try expectNoPadLit(comparedWith: idle, after: press)
+    }
+}
+
+
+extension PlayInputEdgeUITests {
+    /// Actual input and decode completion, held apart by a UUID-scoped fixture gate rather than
+    /// file size or sleeps. This checks visuals and input; the fixture's WAVs are silent.
+    @MainActor
+    func testSoundPreparationKeepsPadsUsableAndRequiresANewPlayPress() throws {
+        continueAfterFailure = false
+        let token = UUID().uuidString
+        app.launchArguments = UITestSupport.englishLaunchArguments(library: "preparing-sounds", token: token)
+        defer { app.terminate() }
+        openPack("Sound Preparation Fixture", expectsPads: false)
+        let progress = app.descendants(matching: .any).matching(identifier: "soundPreparationProgress").firstMatch
+        let legacy = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*\\(0/[0-9]+\\).*" )).firstMatch
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { [self] _, _ in
+            grid.exists || progress.exists || legacy.exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 20), .completed)
+        UITestSupport.attachScreenshot("preparation-01-open", to: self)
+        XCTAssertTrue(grid.exists, "pads must be visible while the first file waits")
+        XCTAssertTrue(UITestSupport.waitForHiddenWindowsPillToGo(timeout: 30))
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+
+        pad(0, 0).tap()
+        let loadingPress = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sound still loading")).firstMatch
+        XCTAssertTrue(loadingPress.waitForExistence(timeout: 5))
+        UITestSupport.attachScreenshot("preparation-02-loading-press", to: self)
+        releasePreparationFile(token: token)
+        expectPreparationProgress(progress, contains: "33%")
+        chain(2).tap()
+        XCTAssertTrue(waitForSelected(chain(2)))
+        releasePreparationFile(token: token)
+        expectPreparationProgress(progress, contains: "66%")
+
+        app.buttons["line.3.horizontal"].tap()
+        let autoPlay = app.buttons["Autoplay"]
+        XCTAssertTrue(autoPlay.waitForExistence(timeout: 5))
+        autoPlay.tap()
+        let transport = app.buttons["play.fill"]
+        XCTAssertTrue(transport.waitForExistence(timeout: 5))
+        transport.tap()
+        let autoLoading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Loading sounds\nfor auto-play")).firstMatch
+        XCTAssertTrue(autoLoading.waitForExistence(timeout: 10))
+        XCTAssertEqual(transport.label, "Play", "a waiting request must not start the song")
+        UITestSupport.attachScreenshot("preparation-03-waiting-play", to: self)
+
+        let idle = try PadPixels.settled(grid)
+        var heldBefore: [String] = [], heldAfter: [String] = []
+        try whileHolding(for: 12, { duration in pad(0, 0).press(forDuration: duration) },
+                         seenWhen: anyPadLit(comparedWith: idle, keepingAs: "preparation-held-before") { heldBefore = $0 },
+                         steps: [
+            Step(0.1, "finish the held sound") { self.releasePreparationFile(token: token) },
+            Step(1, "ready notice before release") {
+                let ready = self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sound ready")).firstMatch
+                XCTAssertTrue(ready.waitForExistence(timeout: 5))
+                XCTAssertFalse(progress.exists, "the last file removes progress, not the held-input notice")
+                heldAfter = try self.litPads(comparedWith: idle, attachment: "preparation-held-ready")
+                UITestSupport.attachScreenshot("preparation-04-last-file-ready-while-held", to: self)
+            },
+        ])
+        XCTAssertEqual(heldBefore, ["1,1"])
+        XCTAssertEqual(heldAfter, ["1,1"])
+        let heldNotice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sound ready")).firstMatch
+        XCTAssertTrue(heldNotice.waitForNonExistence(timeout: 5))
+        let autoReady = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Auto-play is ready")).firstMatch
+        XCTAssertTrue(autoReady.waitForExistence(timeout: 5), "a completed wait still requires a fresh Play press")
+        XCTAssertEqual(transport.label, "Play")
+        transport.tap()
+        let status = app.descendants(matching: .any).matching(identifier: "soundPreparationStatus").firstMatch
+        XCTAssertTrue(status.waitForNonExistence(timeout: 5))
+        UITestSupport.attachScreenshot("preparation-05-started-and-indicator-gone", to: self)
+    }
+
+    @MainActor
+    private func releasePreparationFile(token: String) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(rawValue: "unipad.preparation.release.\(token)" as CFString), nil, nil, true)
+    }
+
+    @MainActor
+    private func expectPreparationProgress(_ progress: XCUIElement, contains percent: String) {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", percent), object: progress)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 10), .completed)
     }
 }

@@ -65,6 +65,8 @@ final class AudioSessionGate {
     nonisolated enum Attempt: Sendable {
         case recovered
         case failed(String)
+        /// The session was activated, but its output could not be restarted or did not render.
+        case outputUnavailable(String)
     }
 
     /// Everything that touches AVFoundation, injected so the state machine is testable.
@@ -109,6 +111,8 @@ final class AudioSessionGate {
     private(set) var isInterruptionUnresolved = false
 
     var isPlaybackSuppressed: Bool { state != .ready }
+    /// Only restarting the output may report failure; session activation denial is separate.
+    var onOutputRecovery: ((Bool) -> Void)?
 
     init(hooks: Hooks) {
         self.hooks = hooks
@@ -311,7 +315,13 @@ final class AudioSessionGate {
                 self.lastFailedPadRecovery = nil
                 self.suppressionLogCount = 0
                 logger.info("audio engine recovered; playback resumed")
+                self.onOutputRecovery?(true)
                 self.report(.recovered)
+            case .outputUnavailable(let message):
+                if byPad { self.lastFailedPadRecovery = self.hooks.now() }
+                self.logSuppressionOnce(message)
+                self.onOutputRecovery?(false)
+                self.report(.stillSuppressed)
             case .failed(let message):
                 if byPad { self.lastFailedPadRecovery = self.hooks.now() }
                 self.logSuppressionOnce(message)
@@ -341,11 +351,11 @@ final class AudioSessionGate {
             do {
                 try hooks.startEngine()
             } catch {
-                return .failed("could not restart the audio engine: \(error.localizedDescription)")
+                return .outputUnavailable("could not restart the audio engine: \(error.localizedDescription)")
             }
         }
         guard hooks.isEngineRunning() else {
-            return .failed("the audio engine still does not report running")
+            return .outputUnavailable("the audio engine still does not report running")
         }
         return .recovered
     }

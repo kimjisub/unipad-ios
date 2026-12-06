@@ -222,55 +222,58 @@ struct SoundSelectionLoadingTests {
     }
 }
 
-/// What the play screen makes of a sound report.
-@MainActor
-struct SoundLoadNoticeTests {
-    private func report(_ failures: [SoundLoadReport.Failure], loaded: Int) -> SoundLoadReport {
-        var report = SoundLoadReport()
-        for _ in 0..<loaded { report.loaded() }
-        for (index, failure) in failures.enumerated() {
-            report.failed(URL(fileURLWithPath: "/pack/sounds/\(index).wav"), failure)
+// These callbacks claim a MIDI receiver, so they share the playback tests' serialized scope.
+extension PlayUsageRecordTests {
+    /// What the play screen makes of a sound report.
+    @MainActor
+    struct SoundLoadNoticeTests {
+        private func report(_ failures: [SoundLoadReport.Failure], loaded: Int) -> SoundLoadReport {
+            var report = SoundLoadReport()
+            for _ in 0..<loaded { report.loaded() }
+            for (index, failure) in failures.enumerated() {
+                report.failed(URL(fileURLWithPath: "/pack/sounds/\(index).wav"), failure)
+            }
+            return report
         }
-        return report
-    }
 
-    @Test func everyReasonGetsItsOwnLineWithItsCount() {
-        let lines = PlayViewModel.soundLoadSummary(report([.outOfMemory, .tooLarge, .tooLarge, .unreadable, .undecodable, .undecodable, .undecodable], loaded: 1))
-        #expect(lines == [
-            String(localized: "sound_load_too_large \(2)"),
-            String(localized: "sound_load_unreadable \(1)"),
-            String(localized: "sound_load_undecodable \(3)"),
-            String(localized: "sound_load_out_of_memory \(1)"),
-        ])
-        #expect(lines.allSatisfy { !$0.hasPrefix("sound_load_") }, "a key has no text")
-        #expect(PlayViewModel.soundLoadSummary(report([], loaded: 3)).isEmpty)
-    }
+        @Test func everyReasonGetsItsOwnLineWithItsCount() {
+            let lines = PlayViewModel.soundLoadSummary(report([.outOfMemory, .tooLarge, .tooLarge, .unreadable, .undecodable, .undecodable, .undecodable], loaded: 1))
+            #expect(lines == [
+                String(localized: "sound_load_too_large \(2)"),
+                String(localized: "sound_load_unreadable \(1)"),
+                String(localized: "sound_load_undecodable \(3)"),
+                String(localized: "sound_load_out_of_memory \(1)"),
+            ])
+            #expect(lines.allSatisfy { !$0.hasPrefix("sound_load_") }, "a key has no text")
+            #expect(PlayViewModel.soundLoadSummary(report([], loaded: 3)).isEmpty)
+        }
 
-    @Test func aPartlyLoadedPackOpensAndTellsOnce() {
-        let vm = PlayViewModel()
-        vm.onSoundLoadingComplete(report([.tooLarge], loaded: 2))
-        #expect(vm.startReady)
-        #expect(vm.soundLoadNotice?.count(.tooLarge) == 1)
-        #expect(vm.soundLoadFailure == nil)
-        vm.cleanup()
-    }
+        @Test func aPartlyLoadedPackOpensAndTellsOnce() {
+            let vm = PlayViewModel()
+            vm.onSoundLoadingComplete(report([.tooLarge], loaded: 2))
+            #expect(vm.startReady)
+            #expect(vm.soundLoadNotice?.count(.tooLarge) == 1)
+            #expect(vm.soundLoadFailure == nil)
+            vm.cleanup()
+        }
 
-    @Test func aPackWhoseSoundsAllFailDoesNotOpen() {
-        let vm = PlayViewModel()
-        vm.onSoundLoadingComplete(report([.unreadable, .outOfMemory], loaded: 0))
-        #expect(!vm.startReady)
-        #expect(vm.soundLoadFailure?.entries.count == 2)
-        #expect(vm.soundLoadNotice == nil)
-        vm.cleanup()
-    }
+        @Test func aPackWhoseSoundsAllFailKeepsPadsAndLightsAvailable() {
+            let vm = PlayViewModel()
+            vm.onSoundLoadingComplete(report([.unreadable, .outOfMemory], loaded: 0))
+            #expect(vm.startReady)
+            #expect(vm.soundLoadFailure?.entries.count == 2)
+            #expect(vm.soundLoadNotice == nil)
+            vm.cleanup()
+        }
 
-    @Test func aPackWithoutSoundsOpensSilently() {
-        let vm = PlayViewModel()
-        vm.onSoundLoadingComplete(SoundLoadReport())
-        #expect(vm.startReady)
-        #expect(vm.soundLoadNotice == nil)
-        #expect(vm.soundLoadFailure == nil)
-        vm.cleanup()
+        @Test func aPackWithoutSoundsOpensSilently() {
+            let vm = PlayViewModel()
+            vm.onSoundLoadingComplete(SoundLoadReport())
+            #expect(vm.startReady)
+            #expect(vm.soundLoadNotice == nil)
+            #expect(vm.soundLoadFailure == nil)
+            vm.cleanup()
+        }
     }
 }
 #endif

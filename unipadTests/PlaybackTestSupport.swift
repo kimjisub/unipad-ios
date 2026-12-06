@@ -16,9 +16,11 @@ final class TestSoundLoadListener: SoundEngine.LoadingListener {
         lateFailure ?? report.flatMap { $0.nothingPlays ? NothingPlays(report: $0) : nil }
     }
     var failure: Error? { engineFailure ?? loadFailure }
+    private(set) var soundCount = 0
+    private(set) var progressTicks = 0
     private var started = false
-    func onStart(soundCount: Int) { started = true }
-    func onProgressTick() {}
+    func onStart(soundCount: Int) { started = true; self.soundCount = soundCount }
+    func onProgressTick() { progressTicks += 1 }
     func onEnd(_ report: SoundLoadReport) {
         self.report = report
         finished = true

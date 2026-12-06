@@ -52,11 +52,14 @@ final class PlaybackStopTests: XCTestCase {
         }
     }
 
-    /// Sound loading ends in `startReady`; a pack that cannot be read or sounds that cannot be
-    /// decoded end in a load error or a quit request instead, and fail the wait with that reason.
+    /// Pads become ready before sound decoding finishes. Playback assertions wait for both;
+    /// structure, output and file failures end the wait with their actual reason.
     private func waitForSound(_ vm: PlayViewModel) async throws {
-        try await wait(for: "sound loading", until: { vm.startReady }, failure: {
+        try await wait(for: "sound loading", until: {
+            vm.startReady && vm.soundOutputPrepared && !vm.soundLoadingActive && vm.soundLoadFailure == nil
+        }, failure: {
             if let error = vm.unipackLoadError { return error }
+            if vm.soundLoadFailure != nil { return "no sound files could be decoded" }
             return vm.quitRequested ? vm.toastMessage ?? "the screen asked to quit" : nil
         })
     }

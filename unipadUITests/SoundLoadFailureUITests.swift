@@ -20,57 +20,65 @@ final class SoundLoadFailureUITests: XCTestCase {
         if play.waitForExistence(timeout: 5) { play.tap() } else { card.tap() }
     }
 
-    private func checkDetails(in app: XCUIApplication, from button: XCUIElement, step: String) {
-        button.tap()
-        let details = app.navigationBars["Details"]
-        XCTAssertTrue(details.waitForExistence(timeout: 10), "the details did not open")
-        XCTAssertTrue(app.staticTexts["empty.wav"].exists, "the file is not named")
-        XCTAssertTrue(app.staticTexts["Can't read the file"].exists, "the reason is not given")
-        UITestSupport.attachScreenshot("\(step)-details", to: self)
-        app.buttons["soundLoadDetailsClose"].tap()
-        XCTAssertTrue(details.waitForNonExistence(timeout: 10), "the details did not close")
+    private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    /// One sound cannot be read: the pack opens, says so once, and lists it on request.
+    private func checkDetails(in app: XCUIApplication, step: String) {
+        app.buttons["line.3.horizontal"].tap()
+        let details = app.buttons["soundLoadDetailsButton"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        details.tap()
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "empty.wav")).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 10), "the file is not named")
+        let reason = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Can't read the file")).firstMatch
+        XCTAssertTrue(reason.exists, "the reason is not given")
+        XCTAssertFalse(app.navigationBars["Details"].exists, "details belong in the play menu")
+        UITestSupport.attachScreenshot("\(step)-details", to: self)
+    }
+
     @MainActor
-    func testAPartlyReadablePackOpensAndTellsWhatWillNotPlay() {
+    func testAPartlyReadablePackKeepsPlayingAndListsFailedFilesInItsMenu() {
         let app = launch("sound-partial")
         defer { app.terminate() }
         open("Partial Sound Fixture", in: app)
-
-        let notice = app.alerts["Can't read the file of 1 sound"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 20), "no notice: \(app.debugDescription)")
-        XCTAssertTrue(app.otherElements["playPadGrid"].exists, "the pack did not open")
-        UITestSupport.attachScreenshot("01-notice", to: self)
-        checkDetails(in: app, from: notice.buttons["Details"], step: "02")
-
-        XCTAssertFalse(notice.waitForExistence(timeout: 2), "the notice came back")
+        XCTAssertTrue(element("soundPreparationFailure", in: app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.otherElements["playPadGrid"].exists)
-        UITestSupport.attachScreenshot("03-playing", to: self)
+        XCTAssertFalse(app.alerts.firstMatch.exists, "failure must not interrupt playing")
+        UITestSupport.attachScreenshot("01-playing-with-failure", to: self)
+        checkDetails(in: app, step: "02")
+        app.buttons["soundLoadDetailsBack"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["line.3.horizontal"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element("soundPreparationFailure", in: app).exists, "file failures persist after details close")
+        XCTAssertTrue(app.otherElements["playPadGrid"].exists)
+        UITestSupport.attachScreenshot("03-after-details", to: self)
     }
 
-    /// No sound of the pack can play: the play screen is not shown; details, retry and the pack
-    /// list are offered instead.
     @MainActor
-    func testAPackWithNoReadableSoundDoesNotOpen() {
+    func testAPackWithNoReadableSoundKeepsItsPadsAndConfirmsBeforeLoadingAgain() {
         let app = launch("sound-none")
         defer { app.terminate() }
         open("No Sound Fixture", in: app)
-
-        let failure = app.staticTexts["Can't open this pack's sounds"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 20), "no failure screen: \(app.debugDescription)")
-        XCTAssertTrue(app.staticTexts["Can't read the file of 1 sound"].exists)
-        XCTAssertFalse(app.otherElements["playPadGrid"].exists, "the play screen opened")
-        UITestSupport.attachScreenshot("01-failure", to: self)
-        checkDetails(in: app, from: app.buttons["soundLoadDetailsButton"], step: "02")
-
+        let failure = element("soundPreparationFailure", in: app)
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.otherElements["playPadGrid"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        UITestSupport.attachScreenshot("01-all-sounds-failed", to: self)
+        checkDetails(in: app, step: "02")
         app.buttons["soundLoadRetryButton"].tap()
-        XCTAssertTrue(failure.waitForExistence(timeout: 20), "a retry of the same files changed the answer")
-        XCTAssertFalse(app.otherElements["playPadGrid"].exists)
-        UITestSupport.attachScreenshot("03-after-retry", to: self)
-
-        app.buttons["soundLoadPackListButton"].tap()
-        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 10), "did not return to the pack list")
-        UITestSupport.attachScreenshot("04-pack-list", to: self)
+        XCTAssertTrue(app.buttons["soundLoadConfirmReload"].waitForExistence(timeout: 10))
+        UITestSupport.attachScreenshot("03-reload-confirmation", to: self)
+        app.buttons["soundLoadCancelReload"].tap()
+        XCTAssertTrue(app.buttons["soundLoadRetryButton"].waitForExistence(timeout: 10))
+        app.buttons["soundLoadRetryButton"].tap()
+        app.buttons["soundLoadConfirmReload"].tap()
+        XCTAssertTrue(app.buttons["line.3.horizontal"].waitForExistence(timeout: 20))
+        XCTAssertTrue(failure.waitForExistence(timeout: 20), "the same unreadable file still fails")
+        XCTAssertTrue(app.otherElements["playPadGrid"].exists)
+        UITestSupport.attachScreenshot("04-after-reload", to: self)
+        app.buttons["line.3.horizontal"].tap()
+        app.buttons["Quit"].tap()
+        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 10))
     }
 }

@@ -147,6 +147,24 @@ extension PlayUsageRecordTests {
             vm.cleanup()
         }
 
+        /// One file that cannot be prepared is not a failed pack: the day and its earlier success stay.
+        @Test func aPackWithSomeSoundsFailingStillCounts() async throws {
+            let f = ReviewRequestFixture()
+            f.play()
+            try await PlayUsageScenario.run(keySound: "1 1 1 a.wav\n1 1 2 broken.wav\n", reviewRequests: f.coordinator) { s in
+                try Data("not audio".utf8).write(to: s.packFile("sounds/broken.wav"))
+                try await s.loadReady()
+                try #require(s.vm.preparationNotice.preparation.report.entries.count == 1)
+                #expect(f.successDays.count == 1)
+                s.press(); s.release()
+                f.uptime += 121
+                s.vm.leftByPerson()
+                s.vm.cleanup()
+                #expect(f.successDays.count == 1)
+                #expect(!f.store.history.hasUnfinishedPlay)
+            }
+        }
+
         @Test func aLoadThatThrewExcludesTheDayUnlessItWasCalledOff() async throws {
             for (error, days) in [(CocoaError(.fileReadCorruptFile) as any Error, 0), (CancellationError(), 1)] {
                 let f = ReviewRequestFixture()

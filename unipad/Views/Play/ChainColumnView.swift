@@ -10,6 +10,7 @@ struct ChainBarView: View {
     let selectedChain: Int
     let theme: ThemeResourcesProtocol
     var inputResetVersion: Int = 0
+    var soundPreparation: (state: SoundPreparation, chainCount: Int)? = nil
     let onChainTap: (Int) -> Void
 
     var body: some View {
@@ -29,7 +30,7 @@ struct ChainBarView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityIdentifier(index < PlayViewModel.chainIndexOffset
                     ? "playFunction.\(index + 1)" : "playChain.\(index - PlayViewModel.chainIndexOffset + 1)")
-                .accessibilityLabel(Text("\(index < PlayViewModel.chainIndexOffset ? index + 1 : index - PlayViewModel.chainIndexOffset + 1)"))
+                .accessibilityLabel(Text(chainLabel(index)))
                 // Selection follows the model when chain colors refresh the view.
                 .accessibilityAddTraits(index >= PlayViewModel.chainIndexOffset
                     && index == selectedChain + PlayViewModel.chainIndexOffset ? .isSelected : [])
@@ -52,6 +53,15 @@ struct ChainBarView: View {
                 .frame(width: cellSize * CGFloat(chainIndices.count), height: cellSize)
         }
     }
+    private func chainLabel(_ index: Int) -> String {
+        guard index >= PlayViewModel.chainIndexOffset, let soundPreparation,
+              index - PlayViewModel.chainIndexOffset < soundPreparation.chainCount else {
+            return "\(index < PlayViewModel.chainIndexOffset ? index + 1 : index - PlayViewModel.chainIndexOffset + 1)"
+        }
+        let chain = index - PlayViewModel.chainIndexOffset
+        return String(localized: "sound_preparation_chain \(chain + 1) \(soundPreparation.state.percent(chain: chain))")
+    }
+
 }
 
 private struct ChainButtonView: View {
