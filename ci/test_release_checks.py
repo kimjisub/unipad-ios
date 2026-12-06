@@ -211,7 +211,8 @@ class ResultTests(unittest.TestCase):
         required = required_ui_tests("IPadReleaseFeatures")
         self.assertTrue(set(required_ui_tests("ReleaseFeatures")) <= set(required))
         self.assertEqual(len([x for x in required if x.startswith("WindowControlsBackButtonTests/")]), 12)
-        self.assertEqual(len([x for x in required if x.startswith("StoreBackButtonStatusBarTests/")]), 9)
+        self.assertEqual(len([x for x in required if x.startswith("StoreBackButtonStatusBarTests/")]), 10)
+        self.assertIn("StoreBackButtonStatusBarTests/testFillScreenRestoresFullWidthWindowWithShorterHeight()", required)
         self.assertIn("PlayInputEdgeUITests/testPointerClicksDragsAndChangesChain()", required)
         self.assertIn("PlayPadLayoutTests/testPadsAreCentredAndReachable()", required)
 
@@ -337,8 +338,9 @@ class ReleaseRunnerTests(unittest.TestCase):
         self.assertEqual(self.checked_bundles[0].args[1:], ([], suites))
 
     def test_screen_parts_cannot_create_empty_successful_runs(self):
+        ipad_only = set(required_ui_tests("IPadReleaseFeatures")) - set(required_ui_tests("ReleaseFeatures"))
         with self.assertRaises(ValueError):
-            self.exercise("ipad", stage="screen", screen_group="ipad", screen_part=(1, 24))
+            self.exercise("ipad", stage="screen", screen_group="ipad", screen_part=(1, len(ipad_only) + 1))
 
 
 STOP_DRIVER = """

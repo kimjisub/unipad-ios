@@ -108,14 +108,13 @@ enum SoundEngineTestSupport {
         let listener = TestSoundLoadListener()
         let trace = SoundLoadingTrace()
         let engine = SoundEngine(unipack: pack, chain: chain ?? ChainObserver(), loadingListener: listener,
-                                 openAudioFile: openAudioFile, inspect: inspect, availableMemory: availableMemory,
+                                 openAudioFile: openAudioFile, inspect: trace.inspecting(inspect), availableMemory: availableMemory,
                                  observeLoading: trace.record)
 
         do {
             try await waitForLoad(listener, trace: trace)
         } catch {
-            engine.destroy()
-            throw error
+            throw SoundLoadDiagnostics.cleanup(after: error) { engine.destroy() }
         }
         print("SOUND-LOAD \(trace.summary)")
         return (engine, listener)
@@ -130,53 +129,11 @@ enum SoundEngineTestSupport {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         guard listener.finished else {
-            throw SoundLoadTimeout(phase: trace.pendingPhase, trace: trace.summary)
+            throw SoundLoadDiagnostics.timeout(trace: trace) { text in
+                Attachment.record(text, named: "sound-load-timeout.txt")
+            }
         }
     }
-}
-
-nonisolated final class SoundLoadingTrace: @unchecked Sendable {
-    private let lock = NSLock()
-    private let start = DispatchTime.now().uptimeNanoseconds
-    private var events: [(SoundEngine.LoadingEvent, Double)] = []
-
-    func record(_ event: SoundEngine.LoadingEvent) {
-        lock.lock()
-        defer { lock.unlock() }
-        events.append((event, Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000_000))
-    }
-
-    var lastEvent: SoundEngine.LoadingEvent? {
-        lock.lock()
-        defer { lock.unlock() }
-        return events.last?.0
-    }
-
-    var pendingPhase: String {
-        switch lastEvent {
-        case .none: return "engine creation"
-        case .setupQueued: return "session queue"
-        case .setupStarted: return "session setup"
-        case .setupFinished: return "session callback"
-        case .setupDelivered, .loadQueued: return "load queue"
-        case .loadStarted, .soundStarted, .soundFinished: return "decoding"
-        case .completionQueued: return "completion callback"
-        case .completionDelivered: return "finished"
-        case .completionDiscarded: return "closed"
-        }
-    }
-
-    var summary: String {
-        lock.lock()
-        defer { lock.unlock() }
-        return events.map { "\($0.0.rawValue)=\(String(format: "%.3f", $0.1))s" }.joined(separator: ", ")
-    }
-}
-struct SoundLoadTimeout: Error, CustomStringConvertible {
-    let phase: String
-    let trace: String
-
-    var description: String { "pack loading deadline expired during \(phase); \(trace)" }
 }
 
 @MainActor
