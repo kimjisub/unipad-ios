@@ -134,11 +134,11 @@ enum UITestSupport {
                           "On My iPad", "나의 iPad", "Auf meinem iPad", "Di iPad Saya", "No Meu iPad"]
         let localStorage = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label IN %@", localNames)).firstMatch
-        // On iOS 27 Browse restores its last folder after switching from Recents.
+        // Browse restores its last folder after switching from Recents (iOS 26 and 27).
         // Return through its navigation history to Locations before choosing the path.
         for _ in 0..<4 {
             if localStorage.waitForExistence(timeout: 2) { break }
-            let back = app.buttons["DOC.navBarButton.backInHistory"]
+            let back = filePickerBack(in: app)
             guard back.exists && back.isEnabled else { break }
             XCTAssertTrue(waitUntilHittable(back, timeout: 5))
             back.tap()
@@ -171,7 +171,7 @@ enum UITestSupport {
                 .firstMatch.cells.firstMatch
             if contents.waitForExistence(timeout: 10) && fixtureFolder.waitForExistence(timeout: 3) { break }
             XCTContext.runActivity(named: "UniPad folder \(index + 1) holds no import folder") { _ in }
-            let back = app.buttons["DOC.navBarButton.backInHistory"]
+            let back = filePickerBack(in: app)
             XCTAssertTrue(waitUntilHittable(back, timeout: 5))
             back.tap()
         }
@@ -319,6 +319,17 @@ enum UITestSupport {
         let browsing = "(identifier BEGINSWITH 'DOC.browsingRoot' AND NOT (identifier CONTAINS 'RecentDocuments'))"
         return app.descendants(matching: .any)
             .matching(NSPredicate(format: browsing + " OR identifier BEGINSWITH 'DOC.sidebar.item.'")).firstMatch
+    }
+
+    /// The picker's control that returns to the previous folder. iOS 27 names it
+    /// `DOC.navBarButton.backInHistory`. iOS 26 names it `BackButton`, labelled with the
+    /// parent folder, so only the picker's own folder bar is searched for that name:
+    /// a file, a tab or another bar's button is never pressed in its place.
+    static func filePickerBack(in app: XCUIApplication) -> XCUIElement {
+        let history = app.buttons["DOC.navBarButton.backInHistory"]
+        if history.exists { return history }
+        return app.navigationBars.matching(identifier: fullPickerBar)
+            .buttons.matching(identifier: "BackButton").firstMatch
     }
 
     /// Clears system alerts left over the app when a test starts. The app itself
