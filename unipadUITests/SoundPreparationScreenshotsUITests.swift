@@ -24,6 +24,8 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
     @MainActor
     func testCombinedStatusAndReloadConfirmation() throws {
         continueAfterFailure = false
+        // The play screen is landscape-only; an iPad simulator starts upright.
+        XCUIDevice.shared.orientation = .landscapeLeft
         for variant in variants {
             try XCTContext.runActivity(named: variant.name) { _ in try capture(variant) }
         }
@@ -36,6 +38,8 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         app.launchArguments = UITestSupport.launchArguments(language: variant.language, locale: variant.locale,
                                                             library: "preparing-sounds-failure", token: token,
                                                             isolated: true)
+        // A simulator keeps the theme chosen last; these pictures are of the default theme.
+        app.launchArguments += ["-SelectedTheme", "kim.jisub.unipad"]
         if variant.largestText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }

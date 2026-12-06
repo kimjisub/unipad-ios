@@ -183,6 +183,8 @@ struct PlayView: View {
                                                    availableWidth: layout.preparationWidth,
                                                    availableHeight: max(0, geometry.size.height - PlayLayout.preparationInset * 2))
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            // A resized iPad window has its controls in this corner.
+                            .belowWindowControls()
                             .offset(x: PlayLayout.preparationInset, y: PlayLayout.preparationInset)
                             .transition(.opacity)
                     }
