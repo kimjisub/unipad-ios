@@ -31,10 +31,11 @@ struct SoundLoadMenuView: View {
             if confirmingReload {
                 Text(String(localized: "sound_preparation_retry_message"))
                     .fixedSize(horizontal: false, vertical: true)
-                action(String(localized: "sound_preparation_retry_confirm"), id: "soundLoadConfirmReload") {
+                // Loading again stops the performance, so it is the one primary action here.
+                action(String(localized: "sound_preparation_retry_confirm"), id: "soundLoadConfirmReload", role: .primary) {
                     onReload()
                 }
-                action(String(localized: "cancel"), id: "soundLoadCancelReload") { confirmingReload = false }
+                action(String(localized: "cancel"), id: "soundLoadCancelReload", role: .secondary) { confirmingReload = false }
             } else {
                 ForEach(report.entries, id: \.file) { entry in
                     VStack(alignment: .leading, spacing: 4) {
@@ -63,15 +64,26 @@ struct SoundLoadMenuView: View {
         .accessibilityIdentifier("soundLoadMenuPage")
     }
 
-    private func action(_ text: String, id: String, perform: @escaping () -> Void) -> some View {
+    private enum ActionRole { case only, primary, secondary }
+
+    private func action(_ text: String, id: String, role: ActionRole = .only, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Text(text)
+                .fontWeight(role == .primary ? .semibold : nil)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 12)
-                .background(.white.opacity(0.08))
+                .background(background(for: role))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
+    }
+
+    private func background(for role: ActionRole) -> Color {
+        switch role {
+        case .only: .white.opacity(0.08)
+        case .primary: AppColors.blue
+        case .secondary: AppColors.background2
+        }
     }
 }

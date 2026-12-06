@@ -9,6 +9,33 @@ struct PlayLayoutTests {
         PlayLayout(viewSize: CGSize(width: width, height: height), buttonX: buttons, buttonY: buttons, showAllSides: bottomRow, reservedWidth: menuStrip)
     }
 
+    /// The preparation status's frame at its full width, as PlayView places it.
+    private func statusRight(of l: PlayLayout) -> CGFloat { PlayLayout.preparationInset + l.preparationWidth }
+
+    /// Without a left chain column the status reaches to the pads, keeping its clearance, up to
+    /// 240pt; with one it stops short of that column. iPad 13" and iPhone 17 Pro landscape.
+    @Test(arguments: [CGSize(width: 1376, height: 1008), CGSize(width: 750, height: 382)])
+    func preparationStatusUsesTheMarginLeftOfThePads(size: CGSize) {
+        let free = PlayLayout(viewSize: size, buttonX: 8, buttonY: 8, showsLeftChains: false, reservedWidth: menuStrip)
+        let chains = PlayLayout(viewSize: size, buttonX: 8, buttonY: 8, showsLeftChains: true, reservedWidth: menuStrip)
+        let padLeft = padFrame(of: free).minX
+        #expect(free.preparationWidth <= PlayLayout.preparationMaximumWidth)
+        #expect(statusRight(of: free) + PlayLayout.preparationClearance <= padLeft + 0.001)
+        #expect(free.preparationWidth == PlayLayout.preparationMaximumWidth
+                || abs(statusRight(of: free) + PlayLayout.preparationClearance - padLeft) < 0.001,
+                "the status leaves unused room beside the pads")
+        #expect(statusRight(of: chains) + PlayLayout.preparationClearance <= padLeft - chains.chainWidth + 0.001)
+        #expect(free.preparationWidth > chains.preparationWidth || free.preparationWidth == PlayLayout.preparationMaximumWidth)
+    }
+
+    /// A top and bottom chain row centred on a narrow grid can reach past its left edge.
+    @Test func preparationStatusStaysClearOfAChainRowWiderThanThePads() {
+        let l = PlayLayout(viewSize: CGSize(width: 750, height: 382), buttonX: 8, buttonY: 4,
+                           showAllSides: true, showsLeftChains: false, reservedWidth: menuStrip)
+        let rowLeft = l.padCenterX - l.chainWidth * 4
+        #expect(statusRight(of: l) + PlayLayout.preparationClearance <= min(rowLeft, padFrame(of: l).minX) + 0.001)
+    }
+
     private func padFrame(of l: PlayLayout) -> CGRect {
         CGRect(x: l.padCenterX - l.gridWidth / 2, y: l.padCenterY - l.gridHeight / 2, width: l.gridWidth, height: l.gridHeight)
     }

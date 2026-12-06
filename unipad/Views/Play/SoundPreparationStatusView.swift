@@ -12,7 +12,8 @@ struct SoundPreparationStatusView: View {
 
     private var failureCount: Int { notice.preparation.report.entries.count }
     private var hasHeading: Bool { notice.progressVisible || failureCount > 0 }
-    private var contentWidth: CGFloat { max(1, availableWidth - 20) }
+    private static let padding: CGFloat = 12
+    private var contentWidth: CGFloat { max(1, availableWidth - Self.padding * 2) }
     private var failureSummary: String {
         if notice.allSoundsFailed { return String(localized: "sound_preparation_all_failed") }
         return failureCount == 1 ? String(localized: "sound_preparation_failed_one")
@@ -33,7 +34,7 @@ struct SoundPreparationStatusView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hintHeight = $0 }
                 }
-                .frame(height: min(hintHeight, max(0, availableHeight - headingHeight - (hasHeading ? 17 : 0) - 20)))
+                .frame(height: min(hintHeight, max(0, availableHeight - headingHeight - (hasHeading ? 17 : 0) - Self.padding * 2)))
                 .scrollIndicators(.hidden)
                 .accessibilityIdentifier("soundPreparationHint")
             }
@@ -41,7 +42,7 @@ struct SoundPreparationStatusView: View {
         .font(.system(size: textSize))
         .foregroundStyle(.white)
         .frame(width: contentWidth, alignment: .leading)
-        .padding(10)
+        .padding(Self.padding)
         .background(Color.black.opacity(0.7))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)

@@ -12,7 +12,7 @@ nonisolated final class ReleaseTestPreparationGate: @unchecked Sendable {
 
     static func configured(defaults: UserDefaults) -> ReleaseTestPreparationGate? {
         guard let token = defaults.string(forKey: "UniPadReleaseTest"), UUID(uuidString: token) != nil,
-              defaults.string(forKey: "UniPadUITestLibrary") == "preparing-sounds" else { return nil }
+              defaults.string(forKey: "UniPadUITestLibrary")?.hasPrefix("preparing-sounds") == true else { return nil }
         return ReleaseTestPreparationGate(token: token)
     }
 

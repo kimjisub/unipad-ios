@@ -181,9 +181,9 @@ struct PlayView: View {
                     if showsPreparation {
                         SoundPreparationStatusView(notice: vm.preparationNotice, hint: vm.soundPreparationHint,
                                                    availableWidth: layout.preparationWidth,
-                                                   availableHeight: max(0, geometry.size.height - 16))
+                                                   availableHeight: max(0, geometry.size.height - PlayLayout.preparationInset * 2))
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .offset(x: 8, y: 8)
+                            .offset(x: PlayLayout.preparationInset, y: PlayLayout.preparationInset)
                             .transition(.opacity)
                     }
                 }
@@ -197,10 +197,12 @@ struct PlayView: View {
         // Android shows the bottom row whenever the pack has more than 8 chains; here
         // chains 9-16 were unreachable on screen without Pro Light Mode.
         let showBottomRow = vm.scbProLightMode.checked || (unipack?.chain ?? 0) > PlayViewModel.chainIndexOffset
-        let natural = PlayLayout(viewSize: geometry.size, buttonX: unipack?.buttonX ?? 8, buttonY: unipack?.buttonY ?? 8, showAllSides: showBottomRow, reservedWidth: chromeStripWidth, safeAreaInsets: geometry.safeAreaInsets)
+        // The left column holds chains 17-24.
+        let showsLeftChains = vm.scbProLightMode.checked || (unipack?.chain ?? 0) > PlayViewModel.chainIndexOffset * 2
+        let natural = PlayLayout(viewSize: geometry.size, buttonX: unipack?.buttonX ?? 8, buttonY: unipack?.buttonY ?? 8, showAllSides: showBottomRow, showsLeftChains: showsLeftChains, reservedWidth: chromeStripWidth, safeAreaInsets: geometry.safeAreaInsets)
         if natural.preparationWidth >= 110 { return natural }
         // Reserve the same margin for the whole visit, including after progress disappears.
-        return PlayLayout(viewSize: geometry.size, buttonX: unipack?.buttonX ?? 8, buttonY: unipack?.buttonY ?? 8, showAllSides: showBottomRow, reservedWidth: chromeStripWidth, reservedLeadingWidth: 140, safeAreaInsets: geometry.safeAreaInsets)
+        return PlayLayout(viewSize: geometry.size, buttonX: unipack?.buttonX ?? 8, buttonY: unipack?.buttonY ?? 8, showAllSides: showBottomRow, showsLeftChains: showsLeftChains, reservedWidth: chromeStripWidth, reservedLeadingWidth: 140, safeAreaInsets: geometry.safeAreaInsets)
     }
 
     @ViewBuilder
@@ -583,10 +585,17 @@ struct PlayLayout {
     /// narrowed to stay clear of the chains, including a top or bottom chain row that reaches past
     /// a narrow grid's chain columns. Empty when no width is left.
     let logoFrame: CGRect
-    /// A fixed margin for preparation status; it does not depend on current text or progress.
+    /// The preparation status's width, from `preparationInset` to `preparationClearance` short of the
+    /// nearest pad or chain on its left side, up to 240pt. It does not depend on current text or
+    /// progress. Without a left chain column the status reaches past where that column would be.
     let preparationWidth: CGFloat
+    /// The status's distance from the safe area's leading and top edges.
+    static let preparationInset: CGFloat = 8
+    /// The least gap between the status and a pad or chain.
+    static let preparationClearance: CGFloat = 16
+    static let preparationMaximumWidth: CGFloat = 240
 
-    init(viewSize: CGSize, buttonX: Int, buttonY: Int, showAllSides: Bool = false, reservedWidth: CGFloat = 0, reservedLeadingWidth: CGFloat = 0, safeAreaInsets: EdgeInsets = EdgeInsets()) {
+    init(viewSize: CGSize, buttonX: Int, buttonY: Int, showAllSides: Bool = false, showsLeftChains: Bool = true, reservedWidth: CGFloat = 0, reservedLeadingWidth: CGFloat = 0, safeAreaInsets: EdgeInsets = EdgeInsets()) {
         let chainColumns = 2
         let chainRows = showAllSides ? 2 : 0
         let totalWidth = max(viewSize.width - reservedWidth - reservedLeadingWidth, 0)
@@ -607,7 +616,11 @@ struct PlayLayout {
         let screenCenterX = (viewSize.width + safeAreaInsets.trailing - safeAreaInsets.leading) / 2
         let halfWidth = max(gridWidth / 2 + chainWidth, showAllSides ? chainWidth * chainsPerSide / 2 : 0)
         padCenterX = max(reservedLeadingWidth + halfWidth, min(screenCenterX, reservedLeadingWidth + totalWidth - halfWidth))
-        preparationWidth = max(0, min(160, padCenterX - halfWidth - 16))
+        // A top or bottom chain row can reach past a narrow grid's sides.
+        let leftReach = showsLeftChains ? halfWidth
+            : max(gridWidth / 2, showAllSides ? chainWidth * chainsPerSide / 2 : 0)
+        preparationWidth = max(0, min(Self.preparationMaximumWidth,
+                                      padCenterX - leftReach - Self.preparationClearance - Self.preparationInset))
         padCenterY = viewSize.height / 2
         let logoMargin: CGFloat = 8
         let logoRight = viewSize.width - reservedWidth - logoMargin
