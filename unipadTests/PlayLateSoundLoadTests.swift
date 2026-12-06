@@ -215,7 +215,9 @@ extension PlayUsageRecordTests {
                         openAudioFile: { _ in throw CocoaError(.fileReadCorruptFile) })
                 }
                 try await s.load()
-                try await s.waitWhile(timeout: 20) { s.vm.soundLoadFailure == nil }
+                // A settled preparation update can show the failure one main-queue turn before the
+                // finish report closes the loading screen, so wait for the finish to be handled too.
+                try await s.waitWhile(timeout: 20) { s.vm.soundLoadFailure == nil || s.vm.soundLoadingActive }
 
                 let failure = try #require(s.vm.soundLoadFailure, "the open screen never said its sounds failed")
                 #expect(failure.count(.undecodable) == failure.entries.count && !failure.entries.isEmpty)
