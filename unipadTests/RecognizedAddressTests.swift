@@ -16,7 +16,7 @@ struct RecognizedAddressTests {
 
     @Test(arguments: ["unipad.io/docs/get-started?no_analytics=1",
                       "Q unipad.io/docs/get-started?no_analytics=1",
-                      "Qunipad.io/docs/get-started?no_analytics=1"])
+                      "Q unipad.io/docs/get-started? no_analytics=1"])
     func addsTheHiddenScheme(line: String) {
         #expect(RecognizedAddress.address(in: line, host: "unipad.io") == guide)
     }
@@ -32,14 +32,22 @@ struct RecognizedAddressTests {
     }
 
     /// Text before the address that could be part of it is kept, so another site never
-    /// reads as unipad.io.
+    /// reads as unipad.io. Letters touching a host shown without its scheme could be part
+    /// of that host, so they are kept too.
     @Test(arguments: ["example.com/?next=https://unipad.io/docs/get-started",
                       "example.com/unipad.io/docs/get-started",
                       "evilhttps://unipad.io/docs/get-started",
-                      "www.unipad.io/docs/get-started"])
+                      "www.unipad.io/docs/get-started",
+                      "xunipad.io/docs/get-started?no_analytics=1",
+                      "a-unipad.io/docs/get-started",
+                      "Qunipad.io/docs/get-started?no_analytics=1",
+                      "x/unipad.io/docs",
+                      "Q xunipad.io/docs/get-started",
+                      "QQQ https://unipad.io/docs"])
     func keepsAPrefixThatCouldBeAddress(line: String) throws {
         let value = try #require(RecognizedAddress.address(in: line, host: "unipad.io"))
-        #expect(URLComponents(string: value)?.host != "unipad.io")
+        let host = try #require(URLComponents(string: value)?.host)
+        #expect(host != "unipad.io")
     }
 
     @Test
