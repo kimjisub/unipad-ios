@@ -195,6 +195,26 @@ extension PlayUsageRecordTests {
             }
         }
 
+        /// A press retries the stopped output about once a second; each retry that fails again must
+        /// leave the silent performance's held pads and lights alone.
+        @Test func aRepeatedOutputRestartFailureKeepsWhatIsHeldSinceTheFirst() async throws {
+            try await PlayUsageScenario.run(keySound: "1 1 1 a.wav 0\n1 1 2 a.wav 0\n") { s in
+                try await s.loadReady()
+                let engine = try #require(s.vm.soundEngine)
+                engine.onOutputRecovery?(false)
+                #expect(s.vm.preparationNotice.hint == .outputStopped)
+                s.press(0, 1)
+                try #require(s.vm.padItems[0][1]?.channel == .pressed)
+                let reset = s.vm.inputResetVersion
+                engine.onOutputRecovery?(false)
+                #expect(s.vm.inputResetVersion == reset, "a held touch would be dropped")
+                #expect(s.vm.padItems[0][1]?.channel == .pressed)
+                #expect(s.vm.preparationNotice.hint == .outputStopped)
+                s.release(0, 1)
+                #expect(s.vm.padItems[0][1]?.channel != .pressed)
+            }
+        }
+
         @Test func selectingPracticeFromWaitingAutoplayActuallyStartsItsRunner() async throws {
             try await PlayUsageScenario.run { s in
                 let gate = DispatchSemaphore(value: 0)

@@ -1002,6 +1002,8 @@ final class PlayViewModel {
         if mode == .autoPlay {
             preparationNotice.openAutoPlay()
             if !canStartAutoPlay || preparationNotice.hint == .outputStopped {
+                // Choosing autoplay leaves the performance out even before Play starts it.
+                reviewSession.autoPlayTurnedOn()
                 // The stopped runner is not paused: the later Play sets every flag and launch()
                 // samples the song clock. Toggling `playmode` here would read the clock now.
                 runner.stop()
@@ -1561,7 +1563,8 @@ final class PlayViewModel {
         defer { ReleaseTestSupport.soundLoadGate?.completed(failed: soundLoadFailure != nil, covered: isCovered) }
 #endif
         usageSession.loadSucceeded()
-        if result.entries.isEmpty { reviewSession.ready() } else { reviewSession.failed() }
+        // Only a pack none of whose sounds can play is a failed pack; one missing file is not.
+        if result.nothingPlays { reviewSession.failed() } else { reviewSession.ready() }
         makePlayControlsReady()
     }
 
@@ -1629,6 +1632,9 @@ final class PlayViewModel {
             preparationNotice.outputRecovered()
             return
         }
+        // A press retries the restart about once a second while the output stays stopped. Only the
+        // first failure clears inputs and lights; later ones would wipe a silent performance again.
+        guard !preparationNotice.isOutputStopped else { return }
         playbackResumeRequest = nil
         userPausedTimedPlayback = false
         suspendedPlayMode = nil

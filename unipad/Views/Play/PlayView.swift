@@ -11,6 +11,8 @@ struct PlayView: View {
     /// How many screens the navigation stack held with this one on top. Fewer means it was closed;
     /// as many or more, another screen covers it.
     @State private var stackDepth = 0
+    /// How far a resized window's controls push the preparation status down.
+    @State private var preparationClearance: CGFloat = 0
     @AppStorage(PreferenceManager.Keys.traceLogClassic) private var traceLogClassic = true
     @AppStorage(PreferenceManager.Keys.slideEnabled) private var slideEnabled = false
 
@@ -181,10 +183,11 @@ struct PlayView: View {
                     if showsPreparation {
                         SoundPreparationStatusView(notice: vm.preparationNotice, hint: vm.soundPreparationHint,
                                                    availableWidth: layout.preparationWidth,
-                                                   availableHeight: max(0, geometry.size.height - PlayLayout.preparationInset * 2))
+                                                   availableHeight: max(0, geometry.size.height - PlayLayout.preparationInset * 2
+                                                                           - preparationClearance))
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             // A resized iPad window has its controls in this corner.
-                            .belowWindowControls()
+                            .belowWindowControls(clearance: $preparationClearance)
                             .offset(x: PlayLayout.preparationInset, y: PlayLayout.preparationInset)
                             .transition(.opacity)
                     }

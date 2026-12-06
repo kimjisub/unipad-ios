@@ -98,6 +98,8 @@ nonisolated struct SoundPreparationNotice {
 
     mutating func outputRecovered() { outputStopped = false }
 
+    var isOutputStopped: Bool { outputStopped }
+
     var hint: Hint? {
         if outputStopped { return .outputStopped }
         if autoPlayStopped { return .autoStopped }
