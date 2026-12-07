@@ -42,8 +42,8 @@ final class HomeGuidingCardsTests: XCTestCase {
     func testRailIconsAreNamedAndLargeEnough() throws {
         _ = try requireSearch()
         UITestSupport.attachScreenshot("home", to: self)
-        let names = ["magnifyingglass": "Search", "main.rail.sort": "Sort", "main.rail.store": "Download new packs",
-                     "main.rail.import": "Import downloaded packs", "gearshape": "Settings"]
+        let names = ["main.rail.library": "Library", "main.rail.store": "Store", "gearshape": "Settings",
+                     "magnifyingglass": "Search", "main.rail.sort": "Sort", "main.rail.import": "Import downloaded packs"]
         for (identifier, name) in names {
             let icon = app.buttons[identifier].firstMatch
             XCTAssertTrue(icon.exists, "no \(identifier) in the rail")

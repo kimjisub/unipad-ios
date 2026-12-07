@@ -761,6 +761,8 @@ private struct HomeTabLayer: ViewModifier {
                 $0.offset(y: offset)
             }
             .allowsHitTesting(isShown)
+            // Hiding alone leaves a hidden tab's scroll views and labelled values in the tree.
+            .accessibilityElement(children: isShown ? .contain : .ignore)
             .accessibilityHidden(!isShown)
             .zIndex(isShown ? 1 : 0)
     }
