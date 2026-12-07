@@ -122,7 +122,6 @@ final class PlayViewModel {
     var soundLoadingMax = 0
     var soundOutputPrepared = false
     var preparationNotice = SoundPreparationNotice()
-    @ObservationIgnored private var preparationMessageTask: Task<Void, Never>?
     /// The sound files that will not play, told once over the play screen; nil once seen.
     var soundLoadNotice: SoundLoadReport?
     /// The pack uses sounds and none can play; pads, chains and lights stay available.
@@ -621,8 +620,6 @@ final class PlayViewModel {
     /// Releases every held pad, for when the touches that hold them will never end here.
     private func releaseAllPads() {
         for hold in Array(padHolds.keys) { releaseHold(hold) }
-        preparationNotice.releaseAll()
-        preparationMessageTask?.cancel()
         padInit()
     }
 
@@ -709,15 +706,8 @@ final class PlayViewModel {
                 autoPlayRunner?.stepPadPressed(x: x, y: y)
             }
 
-            preparationNotice.release(owner: owner)
             // The engine chooses readiness and the buffer atomically for this exact press.
-            let soundResult = soundEngine?.soundOn(x: x, y: y, inputID: owner, followWormhole: trigger != .autoplay)
-            if trigger != .autoplay, case .loading(let identity)? = soundResult {
-                preparationNotice.loadingPress(owner: owner, identity: identity,
-                                               now: ProcessInfo.processInfo.systemUptime)
-                if let snapshot = soundEngine?.preparationSnapshot { onSoundPreparationUpdate(snapshot) }
-                schedulePreparationMessageExpiry()
-            }
+            soundEngine?.soundOn(x: x, y: y, inputID: owner, followWormhole: trigger != .autoplay)
 
             if scbRecord.checked {
                 let currTime = Self.currentTimeMs()
@@ -752,7 +742,6 @@ final class PlayViewModel {
         guard let owner = padHolds[hold]?.removeValue(forKey: input) else { return }
         if padHolds[hold]?.isEmpty == true { padHolds.removeValue(forKey: hold) }
         soundEngine?.soundOff(x: x, y: y, inputID: owner)
-        preparationNotice.release(owner: owner)
         if !isHeld(x: x, y: y) { clearPressedLight(x: x, y: y) }
         ledRunner?.eventOff(x: x, y: y, releasedAt: ledTimeMs, owner: owner)
     }
@@ -1446,8 +1435,6 @@ final class PlayViewModel {
         traceLogSequence = []
         scbTraceLog.setCheckedSilently(false)
         padHolds.removeAll()
-        preparationNotice.releaseAll()
-        preparationMessageTask?.cancel()
         startReady = false
         uiLoaded = false
         isAutoPlayPlaying = false
@@ -1576,13 +1563,18 @@ final class PlayViewModel {
             : String(localized: "sound_preparation_failed \(count)")
     }
 
-    var soundPreparationHint: String? { localizedPreparationHint(preparationNotice.hint) }
-    var autoPlayPreparationHint: String? { localizedPreparationHint(preparationNotice.transportHint) }
+    var autoPlayPreparationHint: String? { localizedPreparationHint(preparationNotice.hint) }
+
+    /// Why playback stopped, while it stays stopped; the status shows it as its failure icon.
+    var soundStopReason: String? {
+        switch preparationNotice.hint {
+        case .autoStopped, .outputStopped: autoPlayPreparationHint
+        default: nil
+        }
+    }
 
     private func localizedPreparationHint(_ hint: SoundPreparationNotice.Hint?) -> String? {
         switch hint {
-        case .loadingPress: String(localized: "sound_preparation_press")
-        case .heldSoundReady: String(localized: "sound_preparation_hold")
         case .autoLoading: String(localized: "sound_preparation_auto_loading")
         case .autoReady: String(localized: "sound_preparation_auto_ready")
         case .autoPartial: String(localized: "sound_preparation_auto_partial")
@@ -1593,17 +1585,6 @@ final class PlayViewModel {
         case .autoStopped: String(localized: "sound_preparation_auto_stopped")
         case .outputStopped: String(localized: "sound_preparation_output_stopped")
         case nil: nil
-        }
-    }
-
-    private func schedulePreparationMessageExpiry() {
-        preparationMessageTask?.cancel()
-        guard let deadline = preparationNotice.pressDeadline else { return }
-        preparationMessageTask = Task { @MainActor [weak self] in
-            let remaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
-            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
-            guard let self, self.enable else { return }
-            self.preparationNotice.expirePress(deadline: deadline)
         }
     }
 

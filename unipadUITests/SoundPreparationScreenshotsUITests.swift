@@ -3,7 +3,8 @@ import XCTest
 /// Real-build pictures of the preparation status for design review: progress, a failed file and
 /// the autoplay wait at once, then the reload confirmation, in Korean and English, at the default
 /// text size and the largest accessibility size. Elements are found by identifier so every
-/// language takes the same path; the assertions only make sure each picture shows its state.
+/// language takes the same path; the assertions make sure each picture shows its state and that
+/// the status holds no sentence, only its percentage and the failure icon.
 final class SoundPreparationScreenshotsUITests: XCTestCase {
     private struct Variant {
         let language: String
@@ -56,6 +57,7 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         let status = element("soundPreparationStatus", in: app)
         XCTAssertTrue(status.waitForExistence(timeout: 30))
         XCTAssertTrue(element("soundPreparationProgress", in: app).waitForExistence(timeout: 10))
+        expectOnlyThePercentage(in: status)
         XCTAssertTrue(UITestSupport.waitForHiddenWindowsPillToGo(timeout: 30))
         UITestSupport.attachScreenshot("\(variant.name)-01-loading", to: self)
 
@@ -71,8 +73,10 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         let transport = app.buttons["play.fill"]
         XCTAssertTrue(transport.waitForExistence(timeout: 5))
         transport.tap()
-        XCTAssertTrue(element("soundPreparationHint", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(transport.label, variant.play, "a waiting request must not start the song")
         XCTAssertTrue(element("soundPreparationProgress", in: app).exists)
+        XCTAssertTrue(failure.exists)
+        expectOnlyThePercentage(in: status)
         UITestSupport.attachScreenshot("\(variant.name)-02-loading-failure-autoplay", to: self)
 
         for _ in 0..<3 { release(token) }
@@ -88,6 +92,13 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["soundLoadConfirmReload"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["soundLoadCancelReload"].exists)
         UITestSupport.attachScreenshot("\(variant.name)-04-reload-confirmation", to: self)
+    }
+
+    /// The status's only text is its percentage; a failure is an icon, never a sentence.
+    private func expectOnlyThePercentage(in status: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let texts = status.staticTexts.allElementsBoundByIndex
+        XCTAssertEqual(texts.map(\.identifier), texts.isEmpty ? [] : ["soundPreparationProgress"],
+                       "the status shows text other than its percentage: \(texts.map(\.label))", file: file, line: line)
     }
 
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {

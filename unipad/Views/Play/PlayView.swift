@@ -178,13 +178,11 @@ struct PlayView: View {
                 playContentGrid(unipack: unipack, layout: layout, centerX: layout.padCenterX, centerY: layout.padCenterY, padLeft: padLeft, showAllSides: showAllSides)
                 playContentRightColumn(layout: layout, viewWidth: geometry.size.width, viewHeight: geometry.size.height, centerY: geometry.size.height / 2)
                 let showsPreparation = vm.preparationNotice.progressVisible
-                    || !vm.preparationNotice.preparation.report.entries.isEmpty || vm.soundPreparationHint != nil
+                    || !vm.preparationNotice.preparation.report.entries.isEmpty || vm.soundStopReason != nil
                 Group {
                     if showsPreparation {
-                        SoundPreparationStatusView(notice: vm.preparationNotice, hint: vm.soundPreparationHint,
-                                                   availableWidth: layout.preparationWidth,
-                                                   availableHeight: max(0, geometry.size.height - PlayLayout.preparationInset * 2
-                                                                           - preparationClearance))
+                        SoundPreparationStatusView(notice: vm.preparationNotice, stopReason: vm.soundStopReason,
+                                                   availableWidth: layout.preparationWidth)
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             // A resized iPad window has its controls in this corner.
                             .belowWindowControls(clearance: $preparationClearance)

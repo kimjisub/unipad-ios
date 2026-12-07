@@ -151,7 +151,8 @@ final class PlayScreenReturnUITests: XCTestCase {
         let loadState = app.otherElements["test.soundLoadState"]
         let holding = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "holding"), object: loadState)
         XCTAssertEqual(XCTWaiter.wait(for: [holding], timeout: 5), .completed, "the loader must wait for connection help")
-        XCTAssertFalse(app.staticTexts["Can't open this pack's sounds"].exists, "failure arrived before the screen was covered")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "soundPreparationFailure").firstMatch.exists,
+                       "failure arrived before the screen was covered")
         UITestSupport.attachScreenshot("failure-00-loading-held", to: self)
         XCTAssertFalse(app.alerts.firstMatch.exists, "the pack warned on opening, so more than its sounds failed")
         let open = app.buttons["Open"].firstMatch

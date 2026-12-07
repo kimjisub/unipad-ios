@@ -1,17 +1,13 @@
 import Foundation
 
 /// Presentation lifetimes are independent: settling the final file only removes progress.
-/// A loading press belongs to its input until release, never to whichever chain is visible later.
 nonisolated struct SoundPreparationNotice {
     enum Hint: Equatable {
-        case loadingPress, heldSoundReady
         case autoLoading, autoReady, autoPartial, autoSilent, autoNeeded
         case autoPlayingPartial, autoPlayingSilent, autoStopped, outputStopped
     }
 
     private(set) var preparation = SoundPreparation(files: [])
-    private(set) var pressDeadline: TimeInterval?
-    private var loadingHolds: [UUID: String] = [:]
     private(set) var requiredFiles: Set<String> = []
     private(set) var successfulAtStart: Set<String> = []
     private(set) var autoPlayOpen = false
@@ -31,28 +27,9 @@ nonisolated struct SoundPreparationNotice {
     mutating func update(_ snapshot: SoundPreparation) {
         guard snapshot.revision >= preparation.revision else { return }
         preparation = snapshot
-        // Once a held sound is ready, its release must return to the current autoplay hint,
-        // rather than resurrecting the earlier "still loading" message.
-        if heldSoundReady { pressDeadline = nil }
     }
 
     mutating func require(_ files: Set<String>) { requiredFiles = files }
-
-    mutating func loadingPress(owner: UUID, identity: String, now: TimeInterval) {
-        loadingHolds[owner] = identity
-        pressDeadline = now + 3
-    }
-
-    mutating func release(owner: UUID) { loadingHolds.removeValue(forKey: owner) }
-
-    mutating func expirePress(deadline: TimeInterval) {
-        if pressDeadline == deadline { pressDeadline = nil }
-    }
-
-    mutating func releaseAll() {
-        loadingHolds.removeAll()
-        pressDeadline = nil
-    }
 
     mutating func openAutoPlay() {
         autoPlayOpen = true
@@ -93,22 +70,14 @@ nonisolated struct SoundPreparationNotice {
         outputStopped = true
         autoPlayPlaying = false
         successfulAtStart = []
-        releaseAll()
     }
 
     mutating func outputRecovered() { outputStopped = false }
 
     var isOutputStopped: Bool { outputStopped }
 
+    /// What Play is waiting for or why the song stopped; VoiceOver reads it as Play's hint.
     var hint: Hint? {
-        if outputStopped { return .outputStopped }
-        if autoPlayStopped { return .autoStopped }
-        if heldSoundReady { return .heldSoundReady }
-        if pressDeadline != nil { return .loadingPress }
-        return transportHint
-    }
-
-    var transportHint: Hint? {
         if outputStopped { return .outputStopped }
         if autoPlayStopped { return .autoStopped }
         guard autoPlayOpen else { return nil }
@@ -120,9 +89,5 @@ nonisolated struct SoundPreparationNotice {
         }
         if failures > 0 { return failures == requiredFiles.count ? .autoSilent : .autoPartial }
         return !preparation.report.entries.isEmpty || !preparation.isSettled ? .autoNeeded : .autoReady
-    }
-
-    private var heldSoundReady: Bool {
-        loadingHolds.values.contains { preparation.states[$0] == .ready }
     }
 }

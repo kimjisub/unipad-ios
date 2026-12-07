@@ -1,67 +1,46 @@
 import SwiftUI
 
-/// Lives only in the margin outside the pads and chains. Growing text never changes pad layout.
+/// Lives only in the margin outside the pads and chains: a percentage over a bar while sounds load,
+/// and one icon once a sound failed or playback stopped. The words are for VoiceOver only; the
+/// failure details are in the play menu.
 struct SoundPreparationStatusView: View {
     let notice: SoundPreparationNotice
-    let hint: String?
+    /// Why playback stopped, when it did; shown as the failure icon.
+    let stopReason: String?
     let availableWidth: CGFloat
-    let availableHeight: CGFloat
     @ScaledMetric(relativeTo: .caption) private var textSize: CGFloat = 12
-    @State private var headingHeight: CGFloat = 0
-    @State private var hintHeight: CGFloat = 1
 
     private var failureCount: Int { notice.preparation.report.entries.count }
-    private var hasHeading: Bool { notice.progressVisible || failureCount > 0 }
-    private static let padding: CGFloat = 12
-    private var contentWidth: CGFloat { max(1, availableWidth - Self.padding * 2) }
-    private var failureSummary: String {
-        if notice.allSoundsFailed { return String(localized: "sound_preparation_all_failed") }
-        return failureCount == 1 ? String(localized: "sound_preparation_failed_one")
-            : String(localized: "sound_preparation_failed \(failureCount)")
+    private var showsFailure: Bool { failureCount > 0 || stopReason != nil }
+    private static let padding: CGFloat = 8
+    /// Wide enough for "100%" and the icon at the largest allowed text size.
+    private static let contentMaximumWidth: CGFloat = 96
+    private var contentWidth: CGFloat { max(1, min(Self.contentMaximumWidth, availableWidth - Self.padding * 2)) }
+    private var failureDescription: String {
+        var parts: [String] = []
+        if let stopReason { parts.append(stopReason) }
+        if notice.allSoundsFailed {
+            parts.append(String(localized: "sound_preparation_all_failed"))
+        } else if failureCount > 0 {
+            parts.append(failureCount == 1 ? String(localized: "sound_preparation_failed_one")
+                         : String(localized: "sound_preparation_failed \(failureCount)"))
+        }
+        return parts.joined(separator: "\n")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if hasHeading {
-                heading
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headingHeight = $0 }
-            }
-            if let hint {
-                if hasHeading { Rectangle().fill(.white.opacity(0.2)).frame(height: 1).accessibilityHidden(true) }
-                ScrollView(.vertical) {
-                    Text(hint)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hintHeight = $0 }
-                }
-                .frame(height: min(hintHeight, max(0, availableHeight - headingHeight - (hasHeading ? 17 : 0) - Self.padding * 2)))
-                .scrollIndicators(.hidden)
-                .accessibilityIdentifier("soundPreparationHint")
-            }
-        }
-        .font(.system(size: textSize))
-        .foregroundStyle(.white)
-        .frame(width: contentWidth, alignment: .leading)
-        .padding(Self.padding)
-        .background(Color.black.opacity(0.7))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("soundPreparationStatus")
-    }
-
-    private var heading: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             if notice.progressVisible {
                 let percent = notice.preparation.percent
-                ViewThatFits(in: .horizontal) {
-                    if availableWidth >= 110 {
-                        Text(String(localized: "sound_preparation_loading \(percent)"))
-                            .fixedSize()
-                    }
-                    Text("\(percent)%").fixedSize()
+                HStack(spacing: 6) {
+                    Text("\(percent)%")
+                        .monospacedDigit()
+                        .fixedSize()
+                        .accessibilityLabel(Text(String(localized: "sound_preparation_loading_accessibility \(percent)")))
+                        .accessibilityIdentifier("soundPreparationProgress")
+                    Spacer(minLength: 0)
+                    if showsFailure { failureIcon }
                 }
-                .accessibilityLabel(Text(String(localized: "sound_preparation_loading_accessibility \(percent)")))
-                .accessibilityIdentifier("soundPreparationProgress")
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.25))
@@ -69,20 +48,26 @@ struct SoundPreparationStatusView: View {
                             .frame(width: geometry.size.width * CGFloat(percent) / 100)
                     }
                 }
-                .frame(height: 3)
+                .frame(width: contentWidth, height: 3)
                 .accessibilityHidden(true)
-            }
-            if failureCount > 0 {
-                HStack(alignment: .top, spacing: 5) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundStyle(AppColors.red)
-                        .accessibilityHidden(true)
-                    Text(failureSummary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("soundPreparationFailure")
+            } else if showsFailure {
+                failureIcon
             }
         }
+        .font(.system(size: textSize))
+        .foregroundStyle(.white)
+        .frame(maxWidth: notice.progressVisible ? contentWidth : nil, alignment: .leading)
+        .padding(Self.padding)
+        .background(Color.black.opacity(0.7))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("soundPreparationStatus")
+    }
+
+    private var failureIcon: some View {
+        Image(systemName: "exclamationmark.circle.fill")
+            .foregroundStyle(AppColors.red)
+            .accessibilityLabel(Text(failureDescription))
+            .accessibilityIdentifier("soundPreparationFailure")
     }
 }

@@ -375,10 +375,7 @@
 "sound_load_reason_out_of_memory" = "기기 메모리 부족";
 
 // Sound preparation on the play screen.
-"sound_preparation_loading %lld" = "소리 준비 중 %lld%%";
 "sound_preparation_loading_accessibility %lld" = "소리 준비 중 %lld%%";
-"sound_preparation_press" = "준비 중인 소리예요\n잠시 뒤 다시 눌러 주세요";
-"sound_preparation_hold" = "준비됐어요\n손을 떼고 다시 눌러 주세요";
 "sound_preparation_complete" = "모든 소리가 준비됐어요";
 "sound_preparation_failed %lld" = "소리 %lld개 준비 실패";
 "sound_preparation_failed_one" = "소리 1개 준비 실패";

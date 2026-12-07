@@ -512,9 +512,9 @@ extension PlayInputEdgeUITests {
         XCTAssertTrue(UITestSupport.waitForHiddenWindowsPillToGo(timeout: 30))
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
 
+        let status = app.descendants(matching: .any).matching(identifier: "soundPreparationStatus").firstMatch
         pad(0, 0).tap()
-        let loadingPress = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sound still loading")).firstMatch
-        XCTAssertTrue(loadingPress.waitForExistence(timeout: 5))
+        expectPreparationShowsOnlyItsPercentage(status)
         UITestSupport.attachScreenshot("preparation-02-loading-press", to: self)
         releasePreparationFile(token: token)
         expectPreparationProgress(progress, contains: "33%")
@@ -530,9 +530,9 @@ extension PlayInputEdgeUITests {
         let transport = app.buttons["play.fill"]
         XCTAssertTrue(transport.waitForExistence(timeout: 5))
         transport.tap()
-        let autoLoading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Loading sounds\nfor auto-play")).firstMatch
-        XCTAssertTrue(autoLoading.waitForExistence(timeout: 10))
         XCTAssertEqual(transport.label, "Play", "a waiting request must not start the song")
+        XCTAssertTrue(progress.exists)
+        expectPreparationShowsOnlyItsPercentage(status)
         UITestSupport.attachScreenshot("preparation-03-waiting-play", to: self)
 
         let idle = try PadPixels.settled(grid)
@@ -541,24 +541,20 @@ extension PlayInputEdgeUITests {
                          seenWhen: anyPadLit(comparedWith: idle, keepingAs: "preparation-held-before") { heldBefore = $0 },
                          steps: [
             Step(0.1, "finish the held sound") { self.releasePreparationFile(token: token) },
-            Step(1, "ready notice before release") {
-                let ready = self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sound ready")).firstMatch
-                XCTAssertTrue(ready.waitForExistence(timeout: 5))
-                XCTAssertFalse(progress.exists, "the last file removes progress, not the held-input notice")
+            Step(1, "progress gone before release") {
+                XCTAssertTrue(progress.waitForNonExistence(timeout: 5), "the last file removes progress")
+                XCTAssertFalse(status.exists, "no notice is left for the held input")
                 heldAfter = try self.litPads(comparedWith: idle, attachment: "preparation-held-ready")
                 UITestSupport.attachScreenshot("preparation-04-last-file-ready-while-held", to: self)
             },
         ])
         XCTAssertEqual(heldBefore, ["1,1"])
         XCTAssertEqual(heldAfter, ["1,1"])
-        let heldNotice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Sound ready")).firstMatch
-        XCTAssertTrue(heldNotice.waitForNonExistence(timeout: 5))
-        let autoReady = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Auto-play is ready")).firstMatch
-        XCTAssertTrue(autoReady.waitForExistence(timeout: 5), "a completed wait still requires a fresh Play press")
-        XCTAssertEqual(transport.label, "Play")
+        XCTAssertFalse(status.exists)
+        XCTAssertEqual(transport.label, "Play", "a completed wait still requires a fresh Play press")
         transport.tap()
-        let status = app.descendants(matching: .any).matching(identifier: "soundPreparationStatus").firstMatch
-        XCTAssertTrue(status.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["pause.fill"].waitForExistence(timeout: 5), "a fresh Play press starts the song")
+        XCTAssertFalse(status.exists)
         UITestSupport.attachScreenshot("preparation-05-started-and-indicator-gone", to: self)
     }
 
@@ -566,6 +562,16 @@ extension PlayInputEdgeUITests {
     private func releasePreparationFile(token: String) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
             CFNotificationName(rawValue: "unipad.preparation.release.\(token)" as CFString), nil, nil, true)
+    }
+
+    /// The status's only text is its percentage: a press or a waiting Play adds no sentence.
+    @MainActor
+    private func expectPreparationShowsOnlyItsPercentage(_ status: XCUIElement, file: StaticString = #filePath,
+                                                         line: UInt = #line) {
+        XCTAssertTrue(status.waitForExistence(timeout: 5), file: file, line: line)
+        let texts = status.staticTexts.allElementsBoundByIndex
+        XCTAssertEqual(texts.map(\.identifier), ["soundPreparationProgress"],
+                       "the status shows text other than its percentage: \(texts.map(\.label))", file: file, line: line)
     }
 
     @MainActor

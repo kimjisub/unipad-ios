@@ -317,10 +317,7 @@
 "sound_load_reason_out_of_memory" = "หน่วยความจำอุปกรณ์ไม่พอ";
 
 // Sound preparation on the play screen.
-"sound_preparation_loading %lld" = "Loading %lld%%";
 "sound_preparation_loading_accessibility %lld" = "Loading sounds, %lld%%";
-"sound_preparation_press" = "Sound still loading\nTry again in a moment";
-"sound_preparation_hold" = "Sound ready\nRelease and press again";
 "sound_preparation_complete" = "All sounds are ready";
 "sound_preparation_failed %lld" = "%lld sounds didn't load";
 "sound_preparation_failed_one" = "1 sound didn't load";

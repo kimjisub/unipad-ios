@@ -7,7 +7,7 @@ import Testing
 extension PlayUsageRecordTests {
     @MainActor
     struct PlayPreparationOwnershipTests {
-        @Test func theLastDecodeDoesNotReplayHoldsOrLetAnotherFingerDismissTheirHint() async throws {
+        @Test func theLastDecodeDoesNotReplayHoldsAndOnlyAFreshPressSounds() async throws {
             try await PlayUsageScenario.run { s in
                 let gate = DispatchSemaphore(value: 0)
                 let trace = SoundLoadingTrace()
@@ -25,18 +25,14 @@ extension PlayUsageRecordTests {
                 let first = UUID(), second = UUID(), unrelated = UUID()
                 s.vm.screenPadTouch(0, 0, true, first)
                 s.vm.screenPadTouch(0, 0, true, second)
-                #expect(s.vm.preparationNotice.hint == .loadingPress)
                 #expect(s.vm.soundEngine?.playsStarted == 0)
                 gate.signal()
                 try await s.ready()
-                #expect(s.vm.preparationNotice.hint == .heldSoundReady)
                 #expect(!s.vm.preparationNotice.progressVisible)
                 #expect(s.vm.soundEngine?.playsStarted == 0)
                 s.vm.screenPadTouch(0, 1, true, unrelated)
                 s.vm.screenPadTouch(0, 1, false, unrelated)
-                #expect(s.vm.preparationNotice.hint == .heldSoundReady)
                 s.vm.screenPadTouch(0, 0, false, first)
-                #expect(s.vm.preparationNotice.hint == .heldSoundReady)
                 s.vm.screenPadTouch(0, 0, false, second)
                 #expect(s.vm.preparationNotice.hint == nil)
                 #expect(s.vm.soundEngine?.playsStarted == 1, "only the fresh prepared press can sound")
