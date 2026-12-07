@@ -564,14 +564,20 @@ extension PlayInputEdgeUITests {
             CFNotificationName(rawValue: "unipad.preparation.release.\(token)" as CFString), nil, nil, true)
     }
 
-    /// The status's only text is its percentage: a press or a waiting Play adds no sentence.
+    /// The status's only text is its percentage: a press or a waiting Play adds no sentence, not
+    /// even one that would arrive a moment after the press, so it is read for a second.
     @MainActor
     private func expectPreparationShowsOnlyItsPercentage(_ status: XCUIElement, file: StaticString = #filePath,
                                                          line: UInt = #line) {
         XCTAssertTrue(status.waitForExistence(timeout: 5), file: file, line: line)
-        let texts = status.staticTexts.allElementsBoundByIndex
-        XCTAssertEqual(texts.map(\.identifier), ["soundPreparationProgress"],
-                       "the status shows text other than its percentage: \(texts.map(\.label))", file: file, line: line)
+        let end = Date().addingTimeInterval(1)
+        repeat {
+            let texts = status.staticTexts.allElementsBoundByIndex
+            guard texts.map(\.identifier) == ["soundPreparationProgress"] else {
+                return XCTFail("the status shows text other than its percentage: \(texts.map(\.label))",
+                               file: file, line: line)
+            }
+        } while Date() < end
     }
 
     @MainActor

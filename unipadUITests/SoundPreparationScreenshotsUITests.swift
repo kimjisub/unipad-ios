@@ -94,11 +94,17 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         UITestSupport.attachScreenshot("\(variant.name)-04-reload-confirmation", to: self)
     }
 
-    /// The status's only text is its percentage; a failure is an icon, never a sentence.
+    /// The status's only text is its percentage; a failure is an icon, never a sentence. Read for a
+    /// second so a sentence arriving a moment late is caught too.
     private func expectOnlyThePercentage(in status: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let texts = status.staticTexts.allElementsBoundByIndex
-        XCTAssertEqual(texts.map(\.identifier), texts.isEmpty ? [] : ["soundPreparationProgress"],
-                       "the status shows text other than its percentage: \(texts.map(\.label))", file: file, line: line)
+        let end = Date().addingTimeInterval(1)
+        repeat {
+            let texts = status.staticTexts.allElementsBoundByIndex
+            guard texts.map(\.identifier) == (texts.isEmpty ? [] : ["soundPreparationProgress"]) else {
+                return XCTFail("the status shows text other than its percentage: \(texts.map(\.label))",
+                               file: file, line: line)
+            }
+        } while Date() < end
     }
 
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {

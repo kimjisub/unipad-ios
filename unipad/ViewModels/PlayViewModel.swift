@@ -1563,9 +1563,17 @@ final class PlayViewModel {
             : String(localized: "sound_preparation_failed \(count)")
     }
 
+    /// What the menu's sound row says and its red mark stands for: why playback stopped, else how
+    /// many sounds failed; nil when nothing went wrong.
+    var soundProblemSummary: String? {
+        if let soundStopReason { return soundStopReason }
+        return preparationNotice.preparation.report.entries.isEmpty ? nil : soundFailureSummary
+    }
+
     var autoPlayPreparationHint: String? { localizedPreparationHint(preparationNotice.hint) }
 
-    /// Why playback stopped, while it stays stopped; the status shows it as its failure icon.
+    /// Why playback stopped, while it stays stopped; the status shows it as its failure icon and the
+    /// menu spells it out.
     var soundStopReason: String? {
         switch preparationNotice.hint {
         case .autoStopped, .outputStopped: autoPlayPreparationHint

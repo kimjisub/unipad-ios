@@ -4,14 +4,11 @@ import SwiftUI
 /// page does not stop playback; only the explicit Load again action replaces the play model.
 struct SoundLoadMenuView: View {
     let report: SoundLoadReport
+    /// Why playback stopped, else how many sounds failed: the menu row's words, kept as the title.
+    let summary: String
     let onBack: () -> Void
     let onReload: () -> Void
     @State private var confirmingReload = false
-
-    private var failureSummary: String {
-        report.entries.count == 1 ? String(localized: "sound_preparation_failed_one")
-            : String(localized: "sound_preparation_failed \(report.entries.count)")
-    }
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 16) {
@@ -23,7 +20,7 @@ struct SoundLoadMenuView: View {
                 }
                 .accessibilityLabel(Text(String(localized: "sound_preparation_back")))
                 .accessibilityIdentifier("soundLoadDetailsBack")
-                Text(confirmingReload ? String(localized: "sound_load_retry") : failureSummary)
+                Text(confirmingReload ? String(localized: "sound_load_retry") : summary)
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)

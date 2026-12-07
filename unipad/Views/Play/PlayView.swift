@@ -12,7 +12,6 @@ struct PlayView: View {
     /// as many or more, another screen covers it.
     @State private var stackDepth = 0
     /// How far a resized window's controls push the preparation status down.
-    @State private var preparationClearance: CGFloat = 0
     @AppStorage(PreferenceManager.Keys.traceLogClassic) private var traceLogClassic = true
     @AppStorage(PreferenceManager.Keys.slideEnabled) private var slideEnabled = false
 
@@ -185,7 +184,7 @@ struct PlayView: View {
                                                    availableWidth: layout.preparationWidth)
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             // A resized iPad window has its controls in this corner.
-                            .belowWindowControls(clearance: $preparationClearance)
+                            .belowWindowControls()
                             .offset(x: PlayLayout.preparationInset, y: PlayLayout.preparationInset)
                             .transition(.opacity)
                     }
@@ -348,7 +347,7 @@ struct PlayView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
                     .overlay(alignment: .topTrailing) {
-                        if !vm.preparationNotice.preparation.report.entries.isEmpty {
+                        if vm.soundProblemSummary != nil {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.system(size: 12))
                                 .foregroundStyle(AppColors.red)
@@ -356,8 +355,8 @@ struct PlayView: View {
                         }
                     }
             }
-            .accessibilityLabel(Text(vm.preparationNotice.preparation.report.entries.isEmpty
-                ? String(localized: "menu") : String(localized: "menu") + ", " + vm.soundFailureSummary))
+            .accessibilityLabel(Text(vm.soundProblemSummary.map { String(localized: "menu") + ", " + $0 }
+                ?? String(localized: "menu")))
             .accessibilityIdentifier("line.3.horizontal")
 
             if showTransport {

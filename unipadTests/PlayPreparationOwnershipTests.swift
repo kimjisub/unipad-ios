@@ -157,6 +157,8 @@ extension PlayUsageRecordTests {
                 #expect(!s.vm.isAutoPlayPlaying)
                 #expect(s.vm.autoPlayRunner?.active == false)
                 #expect(s.vm.preparationNotice.hint == .autoStopped)
+                #expect(s.vm.soundProblemSummary == String(localized: "sound_preparation_auto_stopped"),
+                        "the menu says why autoplay stopped, not only that a file failed")
                 #expect(engine.activePlayIDs == handVoices)
                 #expect(s.vm.preparationNotice.preparation.report.entries.count == 1)
                 s.release(0, 0)
@@ -181,11 +183,15 @@ extension PlayUsageRecordTests {
                 #expect(s.vm.autoPlayRunner?.active == false)
                 #expect(s.vm.inputResetVersion > reset)
                 #expect(s.vm.preparationNotice.hint == .outputStopped)
+                // No file failed, yet the menu's row and red mark still say why nothing plays.
+                #expect(s.vm.preparationNotice.preparation.report.entries.isEmpty)
+                #expect(s.vm.soundProblemSummary == String(localized: "sound_preparation_output_stopped"))
                 let plays = engine.playsStarted
                 engine.onOutputRecovery?(true)
                 #expect(!s.vm.isAutoPlayPlaying)
                 #expect(engine.playsStarted == plays)
                 #expect(s.vm.preparationNotice.hint != .outputStopped)
+                #expect(s.vm.soundProblemSummary == nil, "recovered output leaves nothing in the menu")
                 s.release(0, 0)
                 #expect(engine.activeVoiceCount == 0)
             }
