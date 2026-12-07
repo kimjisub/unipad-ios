@@ -128,6 +128,7 @@ extension PlayUsageRecordTests {
                 s.vm.clearTraceLog()
                 #expect(s.vm.scbTraceLog.checked)
                 #expect(s.vm.traceLogSequence.allSatisfy { $0.isEmpty })
+                #expect(s.vm.toast == nil, "the cleared pads show it; no notice on top")
             }
         }
     }

@@ -6,11 +6,6 @@
 "errOccur" = "Bir hata oluştu.";
 "importing" = "İçe aktarılıyor";
 "loading" = "Yükleniyor";
-"loading_phase_info" = "Bilgi okunuyor…";
-"loading_phase_keysound" = "Sesler yükleniyor…";
-"loading_phase_keyled" = "LED'ler yükleniyor…";
-"loading_phase_autoplay" = "Otomatik oynatma yükleniyor…";
-"loading_phase_audio" = "Ses yükleniyor…";
 "download" = "İndir";
 "downloadWaiting" = "İndirme Bekleniyor";
 "downloading" = "İndiriliyor";
@@ -83,7 +78,6 @@
 "stepPractice" = "Adım";
 "feedbackLight" = "Geri bildirim ışığı";
 "traceLog" = "İz kaydı";
-"traceLogClear" = "Tüm zincirlerin izleri temizlendi.";
 "record" = "Kaydet";
 "hideUI" = "Arayüzü Gizle";
 "watermark" = "Filigran";
@@ -290,18 +284,16 @@
 "trace_lines" = "Çizgiler ve noktalar";
 "trace_clear_all" = "Tüm izleri temizle";
 
-"autoMappingConfirmTitle" = "Otomatik çalma ayarlansın mı?";
-"autoMappingConfirmMessage" = "Beklemeler ses uzunluklarıyla değiştirilecek. Mevcut otomatik çalma yedeklenecek. Aynı anda basılan padler birlikte kalacak.";
+"autoMappingConfirmTitle" = "Otomatik çalma ses uzunluklarına göre ayarlansın mı?";
 "autoMappingApply" = "Ayarla";
-"autoMappingSaved" = "Otomatik çalma kaydedildi. Önceki sürümü menüden geri yükleyebilirsiniz.";
-"autoMappingFailed" = "Kaydedilemedi. Mevcut otomatik çalma değişmedi.";
+"autoMappingSaved" = "Otomatik çalma ayarlandı";
+"autoMappingFailed" = "Otomatik çalma ayarlanamadı";
 "autoPlayRestore" = "Önceki otomatik çalmayı geri yükle";
-"autoPlayNoBackup" = "Kayıtlı yedek yok";
-"autoPlayRestoreConfirmTitle" = "Önceki yedek geri yüklensin mi?";
-"autoPlayRestoreConfirmMessage" = "Mevcut otomatik çalmayla yer değiştirecek. Daha sonra yeniden değiştirebilirsiniz.";
+"autoPlayRestoreConfirmTitle" = "Önceki otomatik çalma geri yüklensin mi?";
 "autoPlayRestoreApply" = "Geri yükle";
-"autoPlayRestored" = "Önceki otomatik çalma geri yüklendi. Menüden yeniden değiştirebilirsiniz.";
-"autoPlayRestoreFailed" = "Geri yüklenemedi. Mevcut otomatik çalma ve yedek değişmedi.";
+"autoPlayRestored" = "Önceki otomatik çalma geri yüklendi";
+"autoPlayRestoreFailed" = "Otomatik çalma geri yüklenemedi";
+"autoPlayUndo" = "Geri al";
 "sound_load_too_large %lld" = "Çok uzun veya çok büyük %lld ses çalınmayacak";
 "sound_load_unreadable %lld" = "%lld sesin dosyaları okunamıyor";
 "sound_load_undecodable %lld" = "%lld ses çalınamıyor";

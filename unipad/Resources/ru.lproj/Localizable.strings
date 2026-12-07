@@ -6,11 +6,6 @@
 "errOccur" = "Произошла ошибка.";
 "importing" = "Импорт";
 "loading" = "Загрузка";
-"loading_phase_info" = "Чтение информации…";
-"loading_phase_keysound" = "Загрузка звуков…";
-"loading_phase_keyled" = "Загрузка LED…";
-"loading_phase_autoplay" = "Загрузка автовоспроизведения…";
-"loading_phase_audio" = "Загрузка аудио…";
 "download" = "Скачать";
 "downloadWaiting" = "Ожидание загрузки";
 "downloading" = "Скачивание";
@@ -83,7 +78,6 @@
 "stepPractice" = "Шаг";
 "feedbackLight" = "Подсветка отклика";
 "traceLog" = "Запись следа";
-"traceLogClear" = "Следы всех цепочек очищены.";
 "record" = "Запись";
 "hideUI" = "Скрыть UI";
 "watermark" = "Водяной знак";
@@ -290,18 +284,16 @@
 "trace_lines" = "Линии и точки";
 "trace_clear_all" = "Очистить все следы";
 
-"autoMappingConfirmTitle" = "Настроить автовоспроизведение?";
-"autoMappingConfirmMessage" = "Паузы будут заменены длительностью звуков. Текущий вариант будет сохранён в резервной копии. Одновременные нажатия останутся одновременными.";
+"autoMappingConfirmTitle" = "Подогнать автовоспроизведение под длину звуков?";
 "autoMappingApply" = "Настроить";
-"autoMappingSaved" = "Автовоспроизведение сохранено. Предыдущий вариант можно восстановить через меню.";
-"autoMappingFailed" = "Не удалось сохранить. Исходное автовоспроизведение не изменено.";
+"autoMappingSaved" = "Автовоспроизведение подогнано";
+"autoMappingFailed" = "Не удалось подогнать автовоспроизведение";
 "autoPlayRestore" = "Восстановить предыдущее автовоспроизведение";
-"autoPlayNoBackup" = "Сохранённой копии нет";
-"autoPlayRestoreConfirmTitle" = "Восстановить предыдущую копию?";
-"autoPlayRestoreConfirmMessage" = "Она поменяется местами с текущим автовоспроизведением. Их можно будет поменять снова.";
+"autoPlayRestoreConfirmTitle" = "Восстановить предыдущее автовоспроизведение?";
 "autoPlayRestoreApply" = "Восстановить";
-"autoPlayRestored" = "Предыдущее автовоспроизведение восстановлено. В меню можно поменять их снова.";
-"autoPlayRestoreFailed" = "Не удалось восстановить. Текущее автовоспроизведение и резервная копия не изменены.";
+"autoPlayRestored" = "Предыдущее автовоспроизведение восстановлено";
+"autoPlayRestoreFailed" = "Не удалось восстановить автовоспроизведение";
+"autoPlayUndo" = "Отменить";
 "sound_load_too_large %lld" = "Слишком длинные или большие звуки (%lld) не будут воспроизводиться";
 "sound_load_unreadable %lld" = "Не удаётся прочитать файлы звуков: %lld";
 "sound_load_undecodable %lld" = "Не удаётся воспроизвести звуки: %lld";

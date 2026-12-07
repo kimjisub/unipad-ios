@@ -6,11 +6,6 @@
 "errOccur" = "Terjadi kesalahan.";
 "importing" = "Mengimpor";
 "loading" = "Memuat";
-"loading_phase_info" = "Membaca info…";
-"loading_phase_keysound" = "Memuat suara…";
-"loading_phase_keyled" = "Memuat LED…";
-"loading_phase_autoplay" = "Memuat autoplay…";
-"loading_phase_audio" = "Memuat audio…";
 "download" = "Unduh";
 "downloadWaiting" = "Menunggu Unduhan";
 "downloading" = "Mengunduh";
@@ -83,7 +78,6 @@
 "stepPractice" = "Langkah";
 "feedbackLight" = "Lampu umpan balik";
 "traceLog" = "Rekam jejak";
-"traceLogClear" = "Jejak semua rantai telah dihapus.";
 "record" = "Rekam";
 "hideUI" = "Sembunyikan UI";
 "watermark" = "Tanda air";
@@ -290,18 +284,16 @@
 "trace_lines" = "Garis dan titik";
 "trace_clear_all" = "Hapus semua jejak";
 
-"autoMappingConfirmTitle" = "Sesuaikan putar otomatis?";
-"autoMappingConfirmMessage" = "Jeda akan mengikuti durasi suara. Putar otomatis saat ini akan dicadangkan. Pad yang ditekan bersamaan tetap bersamaan.";
+"autoMappingConfirmTitle" = "Sesuaikan putar otomatis dengan durasi suara?";
 "autoMappingApply" = "Sesuaikan";
-"autoMappingSaved" = "Putar otomatis disimpan. Versi sebelumnya dapat dipulihkan dari menu.";
-"autoMappingFailed" = "Gagal menyimpan. Putar otomatis yang ada tidak berubah.";
+"autoMappingSaved" = "Putar otomatis disesuaikan";
+"autoMappingFailed" = "Tidak dapat menyesuaikan putar otomatis";
 "autoPlayRestore" = "Pulihkan putar otomatis sebelumnya";
-"autoPlayNoBackup" = "Tidak ada cadangan tersimpan";
-"autoPlayRestoreConfirmTitle" = "Pulihkan cadangan sebelumnya?";
-"autoPlayRestoreConfirmMessage" = "Cadangan akan ditukar dengan putar otomatis saat ini. Keduanya dapat ditukar lagi.";
+"autoPlayRestoreConfirmTitle" = "Pulihkan putar otomatis sebelumnya?";
 "autoPlayRestoreApply" = "Pulihkan";
-"autoPlayRestored" = "Putar otomatis sebelumnya dipulihkan. Keduanya dapat ditukar lagi dari menu.";
-"autoPlayRestoreFailed" = "Gagal memulihkan. Putar otomatis saat ini dan cadangan tidak berubah.";
+"autoPlayRestored" = "Putar otomatis sebelumnya dipulihkan";
+"autoPlayRestoreFailed" = "Tidak dapat memulihkan putar otomatis";
+"autoPlayUndo" = "Urungkan";
 "sound_load_too_large %lld" = "%lld suara yang terlalu panjang atau besar tidak akan diputar";
 "sound_load_unreadable %lld" = "Tidak dapat membaca file %lld suara";
 "sound_load_undecodable %lld" = "Tidak dapat memutar %lld suara";

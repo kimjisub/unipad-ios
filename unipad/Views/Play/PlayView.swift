@@ -60,25 +60,19 @@ struct PlayView: View {
             Text(vm.unipackWarning ?? "")
         }
         .overlay(alignment: .bottom) {
-            if let toast = vm.toastMessage {
-                Text(toast)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color.black.opacity(0.75))
-                    .clipShape(Capsule())
+            if let toast = vm.toast {
+                toastView(toast)
                     .padding(.bottom, 40)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    .onAppear {
-                        Task {
-                            try? await Task.sleep(nanoseconds: 2_000_000_000)
-                            withAnimation { vm.toastMessage = nil }
-                        }
+                    // Keyed by the notice, so a new one (an undo's own notice) gets its full time.
+                    .task(id: toast) {
+                        try? await Task.sleep(for: toast.offersUndo ? .seconds(4) : .seconds(2))
+                        guard !Task.isCancelled else { return }
+                        withAnimation { vm.toast = nil }
                     }
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: vm.toastMessage)
+        .animation(.easeInOut(duration: 0.2), value: vm.toast)
         .onChange(of: vm.preparationNotice.progressVisible) { wasVisible, isVisible in
             if wasVisible, !isVisible, vm.preparationNotice.preparation.total > 0,
                vm.preparationNotice.preparation.report.entries.isEmpty {
@@ -450,6 +444,33 @@ struct PlayView: View {
         }
     }
 
+    // MARK: - Toast
+
+    private func toastView(_ toast: PlayToast) -> some View {
+        HStack(spacing: 12) {
+            Text(toast.message)
+                .font(.system(size: 13))
+                .foregroundStyle(.white)
+            if toast.offersUndo {
+                Button {
+                    vm.undoAutoPlayChange()
+                } label: {
+                    Text(String(localized: "autoPlayUndo"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppColors.playAccent)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("autoPlayUndo")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, toast.offersUndo ? 0 : 8)
+        .background(Color.black.opacity(0.75))
+        .clipShape(Capsule())
+    }
+
     // MARK: - Loading / Error Overlays
 
     @ViewBuilder
@@ -457,11 +478,7 @@ struct PlayView: View {
         if vm.unipackLoading {
             ZStack {
                 Color.black.opacity(0.5).ignoresSafeArea()
-                LoadingView(
-                    phase: loadingPhaseLabel,
-                    progress: loadingProgress,
-                    detail: loadingDetail
-                )
+                LoadingView(progress: loadingProgress)
             }
         }
     }
@@ -540,19 +557,6 @@ struct PlayView: View {
 
     // MARK: - Loading Helpers
 
-    private var loadingPhaseLabel: String {
-        if vm.soundLoadingActive {
-            return String(localized: "loading_phase_audio")
-        }
-        switch vm.loadingPhase {
-        case "info": return String(localized: "loading_phase_info")
-        case "keySound": return String(localized: "loading_phase_keysound")
-        case "keyLed": return String(localized: "loading_phase_keyled")
-        case "autoPlay": return String(localized: "loading_phase_autoplay")
-        default: return String(localized: "loading")
-        }
-    }
-
     private var loadingProgress: Double {
         if vm.soundLoadingActive {
             return vm.soundLoadingMax > 0
@@ -562,13 +566,6 @@ struct PlayView: View {
         return vm.loadingPhaseTotal > 0
             ? Double(vm.loadingPhaseIndex) / Double(vm.loadingPhaseTotal)
             : 0
-    }
-
-    private var loadingDetail: String? {
-        if vm.soundLoadingActive {
-            return "\(loadingPhaseLabel) (\(vm.soundLoadingProgress)/\(vm.soundLoadingMax))"
-        }
-        return nil
     }
 }
 

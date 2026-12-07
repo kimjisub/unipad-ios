@@ -6,11 +6,6 @@
 "errOccur" = "एक त्रुटि हुई है।";
 "importing" = "आयात हो रहा है";
 "loading" = "लोड हो रहा है";
-"loading_phase_info" = "जानकारी पढ़ रहा है…";
-"loading_phase_keysound" = "ध्वनियां लोड हो रही हैं…";
-"loading_phase_keyled" = "LED लोड हो रहे हैं…";
-"loading_phase_autoplay" = "ऑटोप्ले लोड हो रहा है…";
-"loading_phase_audio" = "ऑडियो लोड हो रहा है…";
 "download" = "डाउनलोड";
 "downloadWaiting" = "डाउनलोड प्रतीक्षा";
 "downloading" = "डाउनलोड हो रहा है";
@@ -83,7 +78,6 @@
 "stepPractice" = "चरण";
 "feedbackLight" = "फीडबैक लाइट";
 "traceLog" = "निशान रिकॉर्ड करें";
-"traceLogClear" = "सभी चेन के निशान मिटा दिए गए।";
 "record" = "रिकॉर्ड";
 "hideUI" = "UI छुपाएं";
 "watermark" = "वॉटरमार्क";
@@ -290,18 +284,16 @@
 "trace_lines" = "रेखाएँ और बिंदु";
 "trace_clear_all" = "सभी निशान मिटाएँ";
 
-"autoMappingConfirmTitle" = "अपने आप बजाने को समायोजित करें?";
-"autoMappingConfirmMessage" = "प्रतीक्षा की जगह ध्वनि की अवधि लगेगी। वर्तमान क्रम का बैकअप बनेगा। साथ दबाए गए पैड साथ ही रहेंगे।";
+"autoMappingConfirmTitle" = "अपने आप बजाने को ध्वनि की अवधि से मिलाएं?";
 "autoMappingApply" = "समायोजित करें";
-"autoMappingSaved" = "अपने आप बजाने का क्रम सहेजा गया। मेन्यू से पिछला क्रम बहाल कर सकते हैं।";
-"autoMappingFailed" = "सहेज नहीं सके। मौजूदा क्रम बदला नहीं है।";
+"autoMappingSaved" = "अपने आप बजाने का क्रम मिलाया गया";
+"autoMappingFailed" = "अपने आप बजाने का क्रम नहीं मिला सके";
 "autoPlayRestore" = "पिछला क्रम बहाल करें";
-"autoPlayNoBackup" = "कोई बैकअप नहीं है";
-"autoPlayRestoreConfirmTitle" = "पिछला बैकअप बहाल करें?";
-"autoPlayRestoreConfirmMessage" = "यह वर्तमान क्रम से बदल जाएगा। बहाल करने के बाद फिर बदल सकते हैं।";
+"autoPlayRestoreConfirmTitle" = "पिछला क्रम बहाल करें?";
 "autoPlayRestoreApply" = "बहाल करें";
-"autoPlayRestored" = "पिछला क्रम बहाल हुआ। मेन्यू से फिर बदल सकते हैं।";
-"autoPlayRestoreFailed" = "बहाल नहीं कर सके। वर्तमान क्रम और बैकअप बदले नहीं हैं।";
+"autoPlayRestored" = "पिछला क्रम बहाल हुआ";
+"autoPlayRestoreFailed" = "पिछला क्रम बहाल नहीं कर सके";
+"autoPlayUndo" = "पूर्ववत करें";
 "sound_load_too_large %lld" = "बहुत लंबी या बड़ी %lld ध्वनियाँ नहीं चलेंगी";
 "sound_load_unreadable %lld" = "%lld ध्वनियों की फ़ाइलें पढ़ी नहीं जा सकतीं";
 "sound_load_undecodable %lld" = "%lld ध्वनियाँ चलाई नहीं जा सकतीं";

@@ -8,10 +8,10 @@ final class AutoPlayRelaunchUITests: XCTestCase {
                            launchArguments: ["-SelectedTheme", "default"]) { app, grid, idle in
             openOptions(in: app)
             app.buttons["autoMapping"].tap()
-            let question = app.alerts["Fit the autoplay?"]
+            let question = app.alerts["Fit autoplay to sound lengths?"]
             XCTAssertTrue(question.waitForExistence(timeout: 5))
             question.buttons["Fit"].tap()
-            XCTAssertTrue(app.staticTexts["Autoplay saved. You can restore the previous version from the menu."].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts["Autoplay fitted"].waitForExistence(timeout: 20))
             app.buttons["Autoplay"].firstMatch.tap()
             waitForTransportToGo(app, timeout: 15, "The mapped wormhole fixture must finish")
             UITestSupport.attachScreenshot("mapping-wormhole-press-page", to: self)

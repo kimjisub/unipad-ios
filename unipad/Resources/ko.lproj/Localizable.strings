@@ -6,11 +6,6 @@
 "errOccur" = "문제가 발생하였습니다.";
 "importing" = "불러오는 중";
 "loading" = "로딩중";
-"loading_phase_info" = "정보 읽는 중…";
-"loading_phase_keysound" = "사운드 로딩 중…";
-"loading_phase_keyled" = "LED 로딩 중…";
-"loading_phase_autoplay" = "오토플레이 로딩 중…";
-"loading_phase_audio" = "오디오 로딩 중…";
 "download" = "다운로드";
 "downloadWaiting" = "다운로드 대기중";
 "downloading" = "다운로드 중";
@@ -83,7 +78,6 @@
 "stepPractice" = "스텝";
 "feedbackLight" = "피드백 표시";
 "traceLog" = "흔적 기록";
-"traceLogClear" = "모든 체인의 흔적을 지웠습니다.";
 "record" = "녹음";
 "hideUI" = "UI 숨기기";
 "watermark" = "워터마크";
@@ -348,18 +342,16 @@
 "trace_lines" = "선과 점";
 "trace_clear_all" = "흔적 모두 지우기";
 
-"autoMappingConfirmTitle" = "자동 연주를 맞출까요?";
-"autoMappingConfirmMessage" = "기다림을 소리 길이로 바꿉니다. 지금의 자동 연주는 백업합니다. 동시에 누른 패드는 함께 둡니다";
+"autoMappingConfirmTitle" = "자동 연주를 소리 길이에 맞출까요?";
 "autoMappingApply" = "맞추기";
-"autoMappingSaved" = "자동 연주를 저장했습니다. 메뉴에서 이전 것으로 복원할 수 있어요";
-"autoMappingFailed" = "저장하지 못했습니다. 기존 자동 연주는 그대로입니다";
+"autoMappingSaved" = "자동 연주를 맞췄어요";
+"autoMappingFailed" = "자동 연주를 맞추지 못했어요";
 "autoPlayRestore" = "이전 자동 연주로 복원";
-"autoPlayNoBackup" = "저장된 백업이 없습니다";
-"autoPlayRestoreConfirmTitle" = "직전 백업으로 되돌릴까요?";
-"autoPlayRestoreConfirmMessage" = "현재 자동 연주와 자리를 바꿉니다. 복원 후에도 다시 되돌릴 수 있어요";
+"autoPlayRestoreConfirmTitle" = "이전 자동 연주로 복원할까요?";
 "autoPlayRestoreApply" = "복원하기";
-"autoPlayRestored" = "이전 자동 연주로 복원했습니다. 메뉴에서 다시 되돌릴 수 있어요";
-"autoPlayRestoreFailed" = "복원하지 못했습니다. 현재 자동 연주와 백업은 그대로입니다";
+"autoPlayRestored" = "이전 자동 연주로 복원했어요";
+"autoPlayRestoreFailed" = "복원하지 못했어요";
+"autoPlayUndo" = "되돌리기";
 "sound_load_too_large %lld" = "너무 길거나 큰 소리 %lld개는 재생하지 않습니다";
 "sound_load_unreadable %lld" = "소리 %lld개의 파일을 읽을 수 없습니다";
 "sound_load_undecodable %lld" = "소리 %lld개를 재생할 수 없습니다";

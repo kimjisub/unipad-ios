@@ -6,11 +6,6 @@
 "errOccur" = "An error has occurred.";
 "importing" = "Importing";
 "loading" = "Loading";
-"loading_phase_info" = "Reading info…";
-"loading_phase_keysound" = "Loading sounds…";
-"loading_phase_keyled" = "Loading LEDs…";
-"loading_phase_autoplay" = "Loading autoplay…";
-"loading_phase_audio" = "Loading audio…";
 "download" = "Download";
 "downloadWaiting" = "Download Waiting";
 "downloading" = "Downloading";
@@ -83,7 +78,6 @@
 "stepPractice" = "Step";
 "feedbackLight" = "Feedback light";
 "traceLog" = "Trace recording";
-"traceLogClear" = "Cleared traces from all chains.";
 "record" = "Record";
 "hideUI" = "Hide UI";
 "watermark" = "Watermark";
@@ -348,18 +342,16 @@
 "trace_lines" = "Lines and dots";
 "trace_clear_all" = "Clear all traces";
 
-"autoMappingConfirmTitle" = "Fit the autoplay?";
-"autoMappingConfirmMessage" = "Waits will match sound lengths. Your current autoplay will be backed up. Simultaneous pads stay together.";
+"autoMappingConfirmTitle" = "Fit autoplay to sound lengths?";
 "autoMappingApply" = "Fit";
-"autoMappingSaved" = "Autoplay saved. You can restore the previous version from the menu.";
-"autoMappingFailed" = "Could not save. Your existing autoplay is unchanged.";
+"autoMappingSaved" = "Autoplay fitted";
+"autoMappingFailed" = "Couldn't fit autoplay";
 "autoPlayRestore" = "Restore previous autoplay";
-"autoPlayNoBackup" = "No saved backup";
-"autoPlayRestoreConfirmTitle" = "Restore the previous backup?";
-"autoPlayRestoreConfirmMessage" = "It will swap with the current autoplay. You can swap them again after restoring.";
+"autoPlayRestoreConfirmTitle" = "Restore previous autoplay?";
 "autoPlayRestoreApply" = "Restore";
-"autoPlayRestored" = "Previous autoplay restored. You can swap back from the menu.";
-"autoPlayRestoreFailed" = "Could not restore. Your current autoplay and backup are unchanged.";
+"autoPlayRestored" = "Previous autoplay restored";
+"autoPlayRestoreFailed" = "Couldn't restore autoplay";
+"autoPlayUndo" = "Undo";
 "sound_load_too_large %lld" = "%lld sounds that are too long or too large won't play";
 "sound_load_unreadable %lld" = "Can't read the files of %lld sounds";
 "sound_load_undecodable %lld" = "Can't play %lld sounds";

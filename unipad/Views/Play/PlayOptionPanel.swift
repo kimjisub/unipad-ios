@@ -58,7 +58,10 @@ struct PlayOptionPanel: View {
                     if let unipack = vm.unipack, unipack.autoPlayExist {
                         // Auto Mapping is conceptually tied to AutoPlay — lifted out of Tools
                         autoMappingRow
-                        restoreAutoPlayRow
+                        // Shown once there is something to restore: an auto mapping leaves the backup.
+                        if vm.autoPlayBackupExists {
+                            restoreAutoPlayRow
+                        }
                     }
                     Spacer().frame(height: 16)
                 }
@@ -235,27 +238,18 @@ struct PlayOptionPanel: View {
             .alert(String(localized: "autoMappingConfirmTitle"), isPresented: $confirmingAutoMapping) {
                 Button(String(localized: "cancel"), role: .cancel) {}
                 Button(String(localized: "autoMappingApply")) { vm.autoMapping() }
-            } message: {
-                Text(String(localized: "autoMappingConfirmMessage"))
             }
         }
     }
 
     private var restoreAutoPlayRow: some View {
-        // The row dims as a whole only in its label: the reason it is off has to stay readable.
+        // Dimmed only while a mapping runs; without a backup the row is not shown at all.
         let rowOpacity = vm.canRestoreAutoPlay ? 1 : PlayViewModel.lockedAlpha
         return Button { confirmingRestore = true } label: {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: "autoPlayRestore"))
-                        .font(.system(size: 13))
-                        .foregroundStyle(colors.text.opacity(rowOpacity))
-                    if !vm.autoPlayBackupExists {
-                        Text(String(localized: "autoPlayNoBackup"))
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.65))
-                    }
-                }
+                Text(String(localized: "autoPlayRestore"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(colors.text.opacity(rowOpacity))
                 Spacer()
                 Image(systemName: "arrow.uturn.backward")
                     .font(.system(size: 14))
@@ -271,8 +265,6 @@ struct PlayOptionPanel: View {
         .alert(String(localized: "autoPlayRestoreConfirmTitle"), isPresented: $confirmingRestore) {
             Button(String(localized: "cancel"), role: .cancel) {}
             Button(String(localized: "autoPlayRestoreApply")) { vm.restoreAutoPlay() }
-        } message: {
-            Text(String(localized: "autoPlayRestoreConfirmMessage"))
         }
     }
 
