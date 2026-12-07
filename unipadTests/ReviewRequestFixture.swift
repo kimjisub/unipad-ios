@@ -67,6 +67,8 @@ final class ReviewRequestFixture {
     var uptime: TimeInterval = 1_000
     var timeZone = ReviewRequestFixture.seoul
     var canRequest = true
+    /// The system text size is one of the accessibility sizes.
+    var accessibilityText = false
     private(set) var requests = 0
     /// What was stored when the request was made.
     private(set) var historyAtRequest: ReviewRequestHistory?
@@ -86,6 +88,7 @@ final class ReviewRequestFixture {
             uptime: { [unowned self] in uptime },
             timeZone: { [unowned self] in timeZone },
             sleep: { [unowned self] in try await rest.sleep($0) },
+            usesAccessibilityTextSize: { [unowned self] in accessibilityText },
             version: version,
             remoteConfig: remote,
             store: store,

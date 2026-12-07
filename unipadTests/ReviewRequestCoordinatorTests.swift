@@ -623,6 +623,52 @@ struct ReviewRequestCoordinatorTests {
         #expect(f.remote.refreshes == 1)
     }
 
+    // MARK: - Text size
+
+    /// At the largest sizes the system's prompt can have its buttons off the screen and no other way
+    /// to close it, so an accessibility size gives no chance; the days still count.
+    @Test func anAccessibilityTextSizeAsksNothingAndKeepsTheDays() async {
+        let f = ReviewRequestFixture()
+        f.accessibilityText = true
+        f.playOnDays(3)
+        #expect(f.coordinator.chance == .none)
+        await f.restOnList()
+        #expect(f.requests == 0)
+        #expect(f.rest.waits.isEmpty)
+        #expect(f.analytics.events.isEmpty)
+        #expect(f.store.history.lastRequest == nil)
+        #expect(f.successDays.count == 3)
+        // Back at a smaller size, the next successful performance asks as usual.
+        f.accessibilityText = false
+        f.nextDay()
+        f.play()
+        await f.restOnList()
+        #expect(f.requests == 1)
+    }
+
+    @Test func anAccessibilityTextSizeSetDuringTheRestStopsTheRequest() async {
+        let f = ReviewRequestFixture()
+        f.playOnDays(3)
+        f.returnToList()
+        await f.settle { f.rest.waits.count == 1 }
+        f.accessibilityText = true
+        f.rest.end()
+        await f.settle { f.coordinator.chance == .none }
+        #expect(f.requests == 0)
+        #expect(f.store.history.lastRequest == nil)
+        #expect(f.analytics.events.isEmpty)
+    }
+
+    /// Every size the app draws smaller than set is a size that never asks, and no size it draws as set does.
+    @Test(arguments: [
+        UIContentSizeCategory.extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge,
+        .extraExtraExtraLarge, .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge,
+        .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge,
+    ])
+    func theSizesThatNeverAskAreTheSizesTheAppCaps(size: UIContentSizeCategory) {
+        #expect(size.isAccessibilityCategory == (TextSizeCap.override(for: size) != nil))
+    }
+
     // MARK: - Storage and analytics
 
     @Test func aRequestThatCannotBeStoredIsNotMade() async {
