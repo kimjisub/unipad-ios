@@ -29,11 +29,18 @@ struct PlayUsageRecordTests {
         }
     }
 
-    @Test func beforeReadyReleaseAndInvalidPadsDoNotCount() async throws {
+    @Test func beforeEngineSetupReleaseAndInvalidPadsDoNotCount() async throws {
         try await PlayUsageScenario.run { s in
+            let setupGate = DispatchSemaphore(value: 0)
+            defer { setupGate.signal() }
+            s.vm.makeSoundEngine = { pack, chain, listener in
+                SoundEngine(unipack: pack, chain: chain, loadingListener: listener,
+                            observeLoading: { if $0 == .setupStarted { setupGate.wait() } })
+            }
             try await s.load()
-            try #require(!s.vm.startReady, "before-ready condition was not reached")
+            try #require(!s.vm.soundOutputPrepared, "engine setup must still be pending")
             s.press()
+            setupGate.signal()
             try await s.ready()
             s.release(); s.press(-1, 0); s.press(8, 0); s.press(0, 8)
             #expect(s.starts.isEmpty)
@@ -99,7 +106,7 @@ struct PlayUsageRecordTests {
         }
     }
 
-    @Test func autoplayChosenBeforeReadyDoesNotCountAsHuman() async throws {
+    @Test func autoplayChosenBeforeEngineSetupRequiresANewPressAndNeverCountsAsHuman() async throws {
         try await PlayUsageScenario.run { s in
             // Hold loading so selecting autoplay is unambiguously before readiness.
             let setupGate = DispatchSemaphore(value: 0)
@@ -109,17 +116,21 @@ struct PlayUsageRecordTests {
                             observeLoading: { if $0 == .setupStarted { setupGate.wait() } })
             }
             try await s.load()
-            try #require(!s.vm.startReady, "before-ready condition was not reached")
-            // Real time can finish the short song while loading. Keep later notes pending
-            // until ready instead, without changing the loading or completion deadlines.
+            try #require(!s.vm.soundOutputPrepared, "engine setup must still be pending")
+            // A loading Play request must leave the song clock untouched and must not be
+            // remembered when loading ends.
             let clock = try s.useManualSongClock()
             s.vm.switchPlayMode(.autoPlay)
-            try await s.waitWhile { !clock.wasRead }
-            try #require(clock.wasRead, "autoplay never sampled its song clock")
-            #expect(!s.vm.startReady)
+            #expect(!clock.wasRead)
+            #expect(!s.vm.isAutoPlayPlaying)
+            #expect(s.vm.autoPlayRunner?.active == false)
             #expect(s.starts.isEmpty)
             setupGate.signal()
             try await s.ready()
+            #expect(!s.vm.isAutoPlayPlaying)
+            s.vm.autoPlayResume()
+            try await s.waitWhile { !s.vm.isAutoPlayPlaying }
+            try #require(s.vm.isAutoPlayPlaying)
             try await s.autoplayEnded(advancing: clock)
             #expect(s.starts == ["autoplay"])
             #expect(s.firstInputs.isEmpty)

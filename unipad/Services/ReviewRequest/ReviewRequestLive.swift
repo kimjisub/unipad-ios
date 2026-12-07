@@ -20,7 +20,7 @@ extension ReviewRequestCoordinator {
         guard isSupported(idiom: UIDevice.current.userInterfaceIdiom,
                           runsOnMac: process.isiOSAppOnMac || process.isMacCatalystApp),
               process.environment["XCTestConfigurationFilePath"] == nil else { return nil }
-        let live = Dependencies(
+        var live = Dependencies(
             version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
             remoteConfig: FirebaseManager.shared.remoteConfig,
             store: ReviewRequestDefaultsStore(defaults: .standard),
@@ -31,6 +31,8 @@ extension ReviewRequestCoordinator {
             },
             recordRequest: { UsageAnalytics.shared.reviewRequested() }
         )
+        // The system's own size: the app caps the text size of its scenes, not of the prompt.
+        live.usesAccessibilityTextSize = { UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory }
 #if DEBUG || UNIPAD_RELEASE_TESTS
         return ReviewRequestTestSupport.adapt(live)
 #else

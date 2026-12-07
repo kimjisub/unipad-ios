@@ -128,17 +128,17 @@ enum UITestSupport {
             XCTAssertTrue(waitUntilHittable(icon, timeout: 5))
             tapOnScreen(icon, in: app)
         }
-        let browse = app.buttons.matching(NSPredicate(format: "label IN %@", ["Browse", "둘러보기", "Durchsuchen", "Telusuri", "Explorar"])).firstMatch
+        let browse = app.buttons.matching(NSPredicate(format: "label IN %@", filePickerBrowseLabels)).firstMatch
         if browse.exists { browse.tap() }
         let localNames = ["On My iPhone", "나의 iPhone", "Auf meinem iPhone", "Di iPhone Saya", "No Meu iPhone",
                           "On My iPad", "나의 iPad", "Auf meinem iPad", "Di iPad Saya", "No Meu iPad"]
         let localStorage = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label IN %@", localNames)).firstMatch
-        // On iOS 27 Browse restores its last folder after switching from Recents.
+        // Browse restores its last folder after switching from Recents (iOS 26 and 27).
         // Return through its navigation history to Locations before choosing the path.
         for _ in 0..<4 {
             if localStorage.waitForExistence(timeout: 2) { break }
-            let back = app.buttons["DOC.navBarButton.backInHistory"]
+            let back = filePickerBack(in: app)
             guard back.exists && back.isEnabled else { break }
             XCTAssertTrue(waitUntilHittable(back, timeout: 5))
             back.tap()
@@ -171,7 +171,7 @@ enum UITestSupport {
                 .firstMatch.cells.firstMatch
             if contents.waitForExistence(timeout: 10) && fixtureFolder.waitForExistence(timeout: 3) { break }
             XCTContext.runActivity(named: "UniPad folder \(index + 1) holds no import folder") { _ in }
-            let back = app.buttons["DOC.navBarButton.backInHistory"]
+            let back = filePickerBack(in: app)
             XCTAssertTrue(waitUntilHittable(back, timeout: 5))
             back.tap()
         }
@@ -304,6 +304,32 @@ enum UITestSupport {
         let expectation = XCTNSPredicateExpectation(predicate: ready, object: nil)
         guard XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed else { return nil }
         return recents
+    }
+
+    static let filePickerBrowseLabels = ["Browse", "둘러보기", "Durchsuchen", "Telusuri", "Explorar"]
+
+    /// The phone picker's Browse tab, beside Recents. An iPad picker has no tabs.
+    static func filePickerBrowseTab(in app: XCUIApplication) -> XCUIElement {
+        app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", filePickerBrowseLabels)).firstMatch
+    }
+
+    /// What a phone's Browse shows: a folder, whose browsing root is not Recents', or
+    /// Locations with its storage rows. Recents shows neither.
+    static func filePickerBrowseContent(in app: XCUIApplication) -> XCUIElement {
+        let browsing = "(identifier BEGINSWITH 'DOC.browsingRoot' AND NOT (identifier CONTAINS 'RecentDocuments'))"
+        return app.descendants(matching: .any)
+            .matching(NSPredicate(format: browsing + " OR identifier BEGINSWITH 'DOC.sidebar.item.'")).firstMatch
+    }
+
+    /// The picker's control that returns to the previous folder. iOS 27 names it
+    /// `DOC.navBarButton.backInHistory`. iOS 26 names it `BackButton`, labelled with the
+    /// parent folder, so only the picker's own folder bar is searched for that name:
+    /// a file, a tab or another bar's button is never pressed in its place.
+    static func filePickerBack(in app: XCUIApplication) -> XCUIElement {
+        let history = app.buttons["DOC.navBarButton.backInHistory"]
+        if history.exists { return history }
+        return app.navigationBars.matching(identifier: fullPickerBar)
+            .buttons.matching(identifier: "BackButton").firstMatch
     }
 
     /// Clears system alerts left over the app when a test starts. The app itself
@@ -703,10 +729,36 @@ enum UITestSupport {
         return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 
+    static var screenSize: CGSize {
+        let shot = XCUIScreen.main.screenshot().image
+        let scale = shot.scale / UIScreen.main.scale
+        return CGSize(width: shot.size.width * scale, height: shot.size.height * scale)
+    }
+
+    /// Full-screen restoration needs both dimensions and the screen's corner. The approximate
+    /// resize helper can stop short, leaving a full-width window below the status bar.
+    static func fillScreen(of app: XCUIApplication) {
+        let screen = screenSize
+        let origin = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+        let window = app.windows.firstMatch
+        for _ in 0..<3 {
+            let frame = window.frame
+            guard frame.width < screen.width - 1 || frame.height < screen.height - 1 else { return }
+            origin.withOffset(CGVector(dx: frame.maxX - 6, dy: frame.maxY - 6))
+                .press(forDuration: 0.6, thenDragTo: origin.withOffset(
+                    CGVector(dx: screen.width - 6, dy: screen.height - 6)))
+            sleep(2)
+        }
+    }
+
     /// Resizes an iPad app window to about `size` by dragging its bottom-right corner; the window
     /// stays centred, so both sides move. iPadOS remembers the size per orientation: give the
     /// screen's own size to fill it again.
     static func resizeWindow(of app: XCUIApplication, to size: CGSize) {
+        if size == screenSize {
+            fillScreen(of: app)
+            return
+        }
         let origin = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
         let window = app.windows.firstMatch
         for _ in 0..<3 {

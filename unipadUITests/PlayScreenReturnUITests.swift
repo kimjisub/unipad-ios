@@ -145,7 +145,7 @@ final class PlayScreenReturnUITests: XCTestCase {
 
         // The sound count appears once the engine reads the sounds; opening the device screen
         // before that would only restart the load when the play screen is shown again.
-        let soundProgress = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*\\(\\d+/\\d+\\)")).firstMatch
+        let soundProgress = app.descendants(matching: .any).matching(identifier: "soundPreparationProgress").firstMatch
         XCTAssertTrue(soundProgress.waitForExistence(timeout: 30), "the sounds never started loading")
         record("sound-progress-visible")
         let loadState = app.otherElements["test.soundLoadState"]
@@ -186,12 +186,13 @@ final class PlayScreenReturnUITests: XCTestCase {
         record("device-confirm-tap")
         ok.tap()
 
-        let failure = app.staticTexts["Can't open this pack's sounds"]
+        let failure = app.descendants(matching: .any).matching(identifier: "soundPreparationFailure").firstMatch
         XCTAssertTrue(failure.waitForExistence(timeout: 15), "the play screen did not say its sounds failed")
         record("failure-visible-after-return")
         UITestSupport.attachScreenshot("failure-03-after-the-return", to: self)
         XCTAssertFalse(soundProgress.exists, "the sounds were still loading when the device screen closed; nothing was checked")
-        app.buttons["soundLoadPackListButton"].tap()
+        app.buttons["line.3.horizontal"].tap()
+        app.buttons["Quit"].tap()
         XCTAssertTrue(UITestSupport.waitUntilHittable(title, timeout: 15), "the pack list button did not go back to the list")
     }
 

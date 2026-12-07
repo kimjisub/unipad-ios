@@ -6,7 +6,7 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "UniPad",
 
 /// Asks for an App Store review after enough successful performances, while the person rests on the
 /// pack list. Off unless Remote Config says otherwise, and never allowed to get in the way: whatever
-/// is missing, stale or failing means not asking.
+/// is missing, stale or failing means not asking. Nor is anything asked at an accessibility text size.
 ///
 /// A successful performance that meets every condition gives one chance. It becomes a wait once the
 /// pack list is in view with nothing over it, and is dropped for good by any touch, scroll, other
@@ -23,6 +23,10 @@ final class ReviewRequestCoordinator {
         var timeZone: () -> TimeZone = { .autoupdatingCurrent }
         var sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
         var minimumPlayTime: TimeInterval = 120
+        /// Whether the system text size is one of the accessibility sizes. The system draws the prompt
+        /// at that size, out of the app's reach, and at the largest ones its buttons can end up off the
+        /// screen with no other way to close it, so nothing is asked then.
+        var usesAccessibilityTextSize: () -> Bool = { false }
         var version: String
         var remoteConfig: RemoteConfigServiceProtocol
         var store: ReviewRequestHistoryStore
@@ -179,7 +183,7 @@ final class ReviewRequestCoordinator {
 
     /// `history` must already have this moment's time zone noted, as `update` does.
     private func allowsRequest(_ history: ReviewRequestHistory, _ dependencies: Dependencies) -> Bool {
-        guard !storageFailed, isRemotelyOn(dependencies) else { return false }
+        guard !storageFailed, isRemotelyOn(dependencies), !dependencies.usesAccessibilityTextSize() else { return false }
         return history.mayRequest(at: dependencies.now(), in: dependencies.timeZone(), version: dependencies.version)
     }
 

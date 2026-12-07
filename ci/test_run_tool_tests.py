@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -42,6 +43,52 @@ class Swift(unittest.TestCase):
 
 
 class RunToolTestsTests(unittest.TestCase):
+    def test_cancel_reaps_all_children_when_an_exited_group_denies_signals(self):
+        for denied_signal in (signal.SIGTERM, signal.SIGKILL):
+            with self.subTest(signal=denied_signal), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory)
+                exited = run_tool_tests.start_child('exited', folder / 'exited', sys.executable,
+                    "import sys; from pathlib import Path; print('FINISHED'); Path(sys.argv[1]).write_text('1')", [])
+                active = run_tool_tests.start_child('active', folder / 'active', sys.executable,
+                    "import time; print('PARTIAL', flush=True); time.sleep(30)", [])
+                killpg = os.killpg
+                def signal_group(pid, signum):
+                    if pid == exited.process.pid:
+                        if signum == denied_signal:
+                            raise PermissionError('exited process group')
+                        return  # Keep the other signal from masking the case under test.
+                    return killpg(pid, signum)
+                try:
+                    deadline = time.monotonic() + 5
+                    while not exited.count.exists() or 'PARTIAL' not in active.log.read_text():
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(.01)
+                    while not subprocess.check_output(
+                            ['ps', '-o', 'stat=', '-p', str(exited.process.pid)], text=True).strip().startswith('Z'):
+                        self.assertLess(time.monotonic(), deadline, 'the finished child has not exited')
+                        time.sleep(.01)
+                    # Leave the exited child unreaped, as in the cancellation race.
+                    with patch.object(run_tool_tests.os, 'killpg', side_effect=signal_group):
+                        run_tool_tests.terminate([exited, active])
+                    self.assertIsNotNone(exited.process.returncode)
+                    self.assertIsNotNone(active.process.returncode)
+                    results = [run_tool_tests.finish(child) for child in (exited, active)]
+                    self.assertEqual(results[0].tests, 1)
+                    self.assertIn('FINISHED', results[0].output)
+                    self.assertIn('PARTIAL', results[1].output)
+                    with redirect_stdout(io.StringIO()) as output:
+                        self.assertEqual(run_tool_tests.report(results, 2), 1)
+                    self.assertIn('active ran no tests', output.getvalue())
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(active.process.pid, 0)
+                finally:
+                    for child in (exited, active):
+                        try:
+                            killpg(child.process.pid, signal.SIGKILL)
+                        except (ProcessLookupError, PermissionError):
+                            pass
+                        child.process.wait(timeout=5)
+
     def run_folder(self, files: dict[str, str], workers: int = 4):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

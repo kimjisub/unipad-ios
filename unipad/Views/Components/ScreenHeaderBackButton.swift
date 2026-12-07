@@ -39,10 +39,12 @@ extension View {
     /// Moves a column that starts in a screen's top leading corner down below the window
     /// controls of a resized window, for content that would wrap or overflow if narrowed beside
     /// them. Apply it to a view whose top leading corner stays put, such as a whole column.
+    /// `clearance`, when given, receives how far the view moved down, for a column that must
+    /// still fit the height left below.
     @ViewBuilder
-    func belowWindowControls() -> some View {
+    func belowWindowControls(clearance: Binding<CGFloat>? = nil) -> some View {
         if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
-            modifier(WindowControlsClearanceBelow())
+            modifier(WindowControlsClearanceBelow(reported: clearance))
         } else {
             self
         }
@@ -58,18 +60,24 @@ private enum WindowControlsCorner {
 
 @available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
 private struct WindowControlsClearanceBelow: ViewModifier {
+    let reported: Binding<CGFloat>?
     @Environment(\.windowFillsScreen) private var windowFillsScreen
     @State private var corner = CGSize.zero
 
+    private var clearance: CGFloat {
+        !windowFillsScreen && corner.width >= WindowControlsCorner.smallestControlsWidth ? corner.height : 0
+    }
+
     func body(content: Content) -> some View {
         content
-            .padding(.top, !windowFillsScreen && corner.width >= WindowControlsCorner.smallestControlsWidth ? corner.height : 0)
+            .padding(.top, clearance)
             // Measured outside the padding, whose corner does not move with it.
             .onGeometryChange(for: CGSize.self) { proxy in
                 proxy.containerCornerInsets.topLeading
             } action: { size in
                 corner = size
             }
+            .onChange(of: clearance, initial: true) { _, value in reported?.wrappedValue = value }
     }
 }
 

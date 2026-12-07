@@ -10,6 +10,62 @@ import Testing
 extension PlayUsageRecordTests {
     @MainActor
     struct PlayLateSoundLoadTests {
+        @Test func padsAndLightsAreAvailableWhileSoundDecodingIsHeld() async throws {
+            try await PlayUsageScenario.run(keyLed: ["1 1 1": "on 1 1 a 5\n"]) { s in
+                let gate = DispatchSemaphore(value: 0)
+                let trace = SoundLoadingTrace()
+                defer { gate.signal() }
+                s.vm.makeSoundEngine = { pack, chain, listener in
+                    SoundEngine(unipack: pack, chain: chain, loadingListener: listener,
+                                observeLoading: { event in
+                                    trace.record(event)
+                                    if event == .loadStarted { gate.wait() }
+                                })
+                }
+                try await s.load()
+                try await s.waitWhile(timeout: 20) { trace.lastEvent != .loadStarted }
+                try #require(trace.lastEvent == .loadStarted)
+                #expect(s.vm.startReady, "the pads must appear before their sounds finish loading")
+                #expect(s.vm.scbLed.checked, "pack lights are independent of sound decoding")
+                #expect(s.vm.soundLoadingActive)
+                s.press()
+                #expect(s.vm.soundEngine?.playsStarted == 0)
+                s.release()
+                gate.signal()
+                try await s.waitWhile(timeout: 20) { s.vm.soundLoadingActive }
+                #expect(s.vm.soundEngine?.playsStarted == 0, "completion must never replay a loading press")
+            }
+        }
+
+        @Test func autoPlayWaitsForRequiredOutcomesWithoutRememberingAnOldPlayRequest() async throws {
+            try await PlayUsageScenario.run { s in
+                let gate = DispatchSemaphore(value: 0)
+                let trace = SoundLoadingTrace()
+                defer { gate.signal() }
+                s.vm.makeSoundEngine = { pack, chain, listener in
+                    SoundEngine(unipack: pack, chain: chain, loadingListener: listener,
+                                observeLoading: { event in
+                                    trace.record(event)
+                                    if event == .loadStarted { gate.wait() }
+                                })
+                }
+                try await s.load()
+                try await s.waitWhile(timeout: 20) { trace.lastEvent != .loadStarted }
+                try #require(trace.lastEvent == .loadStarted)
+                _ = try s.useManualSongClock()
+                s.vm.switchPlayMode(.autoPlay)
+                #expect(!s.vm.isAutoPlayPlaying)
+                #expect(s.vm.autoPlayRunner?.active == false, "loading must not advance the song clock")
+                gate.signal()
+                try await s.waitWhile(timeout: 20) { s.vm.soundLoadingActive }
+                #expect(!s.vm.isAutoPlayPlaying, "completion must not fulfil the old Play request")
+                #expect(s.vm.autoPlayRunner?.active == false)
+                s.vm.autoPlayResume()
+                try await s.waitWhile(timeout: 5) { !s.vm.isAutoPlayPlaying }
+                #expect(s.vm.isAutoPlayPlaying, "a fresh Play press starts once outcomes are known")
+            }
+        }
+
         /// The main screen, holding the launchpad as it does once the play screen has closed.
         private func withMainScreenOnTheLaunchpad(_ body: (MidiController) async throws -> Void) async throws {
             let main = MainViewModel()
@@ -52,8 +108,9 @@ extension PlayUsageRecordTests {
 
             meanwhile()
             report.signal()
-            try await s.waitWhile(timeout: 5) { trace.lastEvent != .completionDelivered }
-            try #require(trace.lastEvent == .completionDelivered, "the report never arrived: \(trace.summary)")
+            let expected: SoundEngine.LoadingEvent = s.vm.enable ? .completionDelivered : .completionDiscarded
+            try await s.waitWhile(timeout: 5) { trace.lastEvent != expected }
+            try #require(trace.lastEvent == expected, "completion was neither delivered nor discarded: \(trace.summary)")
             try await Task.sleep(for: .milliseconds(100))
         }
 
@@ -62,7 +119,11 @@ extension PlayUsageRecordTests {
         func aLoadEndingAfterTheScreenClosedChangesNothing(soundsFail: Bool) async throws {
             try await PlayUsageScenario.run(keyLed: ["1 1 1": "on 1 1 a 5\n"]) { s in
                 try await withMainScreenOnTheLaunchpad { mainReceiver in
-                    try await loadWithTheReportHeld(s, soundsFail: soundsFail) { s.vm.cleanup() }
+                    try await loadWithTheReportHeld(s, soundsFail: soundsFail) {
+                        s.vm.cleanup()
+                        // Returning home installs its receiver before the old load report arrives.
+                        MidiManager.shared.controller = mainReceiver
+                    }
 
                     expectLeftAlone(by: s.vm, mainReceiver)
                     #expect(!s.vm.scbLed.checked, "the closed play screen applied its start settings")
@@ -146,7 +207,7 @@ extension PlayUsageRecordTests {
 
         /// A failure on a screen still open has to reach the user: without the failure screen, the
         /// loading screen stays up with no way out.
-        @Test func aFailedLoadOnAnOpenScreenTellsTheUser() async throws {
+        @Test func failedSoundFilesKeepTheOpenScreenUsableAndTellTheUser() async throws {
             try await PlayUsageScenario.run { s in
                 s.vm.makeSoundEngine = { pack, chain, listener in
                     SoundEngine(
@@ -154,13 +215,15 @@ extension PlayUsageRecordTests {
                         openAudioFile: { _ in throw CocoaError(.fileReadCorruptFile) })
                 }
                 try await s.load()
-                try await s.waitWhile(timeout: 20) { s.vm.soundLoadFailure == nil }
+                // A settled preparation update can show the failure one main-queue turn before the
+                // finish report closes the loading screen, so wait for the finish to be handled too.
+                try await s.waitWhile(timeout: 20) { s.vm.soundLoadFailure == nil || s.vm.soundLoadingActive }
 
                 let failure = try #require(s.vm.soundLoadFailure, "the open screen never said its sounds failed")
                 #expect(failure.count(.undecodable) == failure.entries.count && !failure.entries.isEmpty)
                 #expect(!s.vm.soundLoadingActive, "the loading screen stayed up")
-                #expect(!s.vm.startReady)
-                #expect(s.sink.events(named: "pack_load").first?.parameters["result"] != "success")
+                #expect(s.vm.startReady, "lights and pads remain usable even when every sound fails")
+                #expect(s.sink.events(named: "pack_load").first?.parameters["result"] == "success")
             }
         }
     }

@@ -11,6 +11,8 @@ struct PlayView: View {
     /// How many screens the navigation stack held with this one on top. Fewer means it was closed;
     /// as many or more, another screen covers it.
     @State private var stackDepth = 0
+    /// How far a resized window's controls push the preparation status down.
+    @State private var preparationClearance: CGFloat = 0
     @AppStorage(PreferenceManager.Keys.traceLogClassic) private var traceLogClassic = true
     @AppStorage(PreferenceManager.Keys.slideEnabled) private var slideEnabled = false
 
@@ -24,7 +26,6 @@ struct PlayView: View {
             optionWindowOverlay
             loadingOverlay
             errorOverlay
-            soundFailureOverlay
         }
         .background {
             Color.black.ignoresSafeArea()
@@ -58,26 +59,6 @@ struct PlayView: View {
         } message: {
             Text(vm.unipackWarning ?? "")
         }
-        .alert(soundNoticeTitle, isPresented: Binding(
-            get: { vm.soundLoadNotice != nil && vm.unipackWarning == nil && vm.soundLoadDetails == nil },
-            set: { if !$0 { vm.soundLoadNotice = nil } }
-        )) {
-            Button(String(localized: "sound_load_details")) {
-                vm.soundLoadDetails = vm.soundLoadNotice
-                vm.soundLoadNotice = nil
-            }
-            Button(String(localized: "accept"), role: .cancel) {
-                vm.soundLoadNotice = nil
-            }
-        }
-        .sheet(isPresented: Binding(
-            get: { vm.soundLoadDetails != nil },
-            set: { if !$0 { vm.soundLoadDetails = nil } }
-        )) {
-            SoundLoadDetailsView(report: vm.soundLoadDetails ?? SoundLoadReport()) {
-                vm.soundLoadDetails = nil
-            }
-        }
         .overlay(alignment: .bottom) {
             if let toast = vm.toastMessage {
                 Text(toast)
@@ -98,6 +79,16 @@ struct PlayView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: vm.toastMessage)
+        .onChange(of: vm.preparationNotice.progressVisible) { wasVisible, isVisible in
+            if wasVisible, !isVisible, vm.preparationNotice.preparation.total > 0,
+               vm.preparationNotice.preparation.report.entries.isEmpty {
+                #if canImport(UIKit)
+                let announcement = NSAttributedString(string: String(localized: "sound_preparation_complete"),
+                    attributes: [.accessibilitySpeechQueueAnnouncement: true])
+                UIAccessibility.post(notification: .announcement, argument: announcement)
+                #endif
+            }
+        }
         .onKeyPress(.escape) {
             handleBackAction()
             return .handled
@@ -186,6 +177,22 @@ struct PlayView: View {
                 let padLeft = layout.padCenterX - layout.gridWidth / 2
                 playContentGrid(unipack: unipack, layout: layout, centerX: layout.padCenterX, centerY: layout.padCenterY, padLeft: padLeft, showAllSides: showAllSides)
                 playContentRightColumn(layout: layout, viewWidth: geometry.size.width, viewHeight: geometry.size.height, centerY: geometry.size.height / 2)
+                let showsPreparation = vm.preparationNotice.progressVisible
+                    || !vm.preparationNotice.preparation.report.entries.isEmpty || vm.soundPreparationHint != nil
+                Group {
+                    if showsPreparation {
+                        SoundPreparationStatusView(notice: vm.preparationNotice, hint: vm.soundPreparationHint,
+                                                   availableWidth: layout.preparationWidth,
+                                                   availableHeight: max(0, geometry.size.height - PlayLayout.preparationInset * 2
+                                                                           - preparationClearance))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            // A resized iPad window has its controls in this corner.
+                            .belowWindowControls(clearance: $preparationClearance)
+                            .offset(x: PlayLayout.preparationInset, y: PlayLayout.preparationInset)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.2), value: showsPreparation)
             }
         }
     }
@@ -195,7 +202,12 @@ struct PlayView: View {
         // Android shows the bottom row whenever the pack has more than 8 chains; here
         // chains 9-16 were unreachable on screen without Pro Light Mode.
         let showBottomRow = vm.scbProLightMode.checked || (unipack?.chain ?? 0) > PlayViewModel.chainIndexOffset
-        return PlayLayout(viewSize: geometry.size, buttonX: unipack?.buttonX ?? 8, buttonY: unipack?.buttonY ?? 8, showAllSides: showBottomRow, reservedWidth: chromeStripWidth, safeAreaInsets: geometry.safeAreaInsets)
+        // The left column holds chains 17-24.
+        let showsLeftChains = vm.scbProLightMode.checked || (unipack?.chain ?? 0) > PlayViewModel.chainIndexOffset * 2
+        let natural = PlayLayout(viewSize: geometry.size, buttonX: unipack?.buttonX ?? 8, buttonY: unipack?.buttonY ?? 8, showAllSides: showBottomRow, showsLeftChains: showsLeftChains, reservedWidth: chromeStripWidth, safeAreaInsets: geometry.safeAreaInsets)
+        if natural.preparationWidth >= 110 { return natural }
+        // Reserve the same margin for the whole visit, including after progress disappears.
+        return PlayLayout(viewSize: geometry.size, buttonX: unipack?.buttonX ?? 8, buttonY: unipack?.buttonY ?? 8, showAllSides: showBottomRow, showsLeftChains: showsLeftChains, reservedWidth: chromeStripWidth, reservedLeadingWidth: 140, safeAreaInsets: geometry.safeAreaInsets)
     }
 
     @ViewBuilder
@@ -219,6 +231,7 @@ struct PlayView: View {
                 selectedChain: vm.chain.value,
                 theme: theme,
                 inputResetVersion: vm.inputResetVersion,
+                soundPreparation: (state: vm.preparationNotice.preparation, chainCount: unipack.chain),
                 onChainTap: { vm.selectChain($0) }
             )
             .frame(width: layout.chainWidth * CGFloat(PlayViewModel.topBarCount), height: layout.chainHeight)
@@ -235,6 +248,7 @@ struct PlayView: View {
             selectedChain: vm.chain.value,
             theme: theme,
             inputResetVersion: vm.inputResetVersion,
+            soundPreparation: (state: vm.preparationNotice.preparation, chainCount: unipack.chain),
             onChainTap: { vm.selectChain($0) }
         )
         .frame(width: layout.chainWidth, height: layout.chainHeight * CGFloat(PlayViewModel.topBarCount))
@@ -273,6 +287,7 @@ struct PlayView: View {
             selectedChain: vm.chain.value,
             theme: theme,
             inputResetVersion: vm.inputResetVersion,
+            soundPreparation: (state: vm.preparationNotice.preparation, chainCount: unipack.chain),
             onChainTap: { vm.selectChain($0) }
         )
         .frame(width: layout.chainWidth, height: layout.chainHeight * CGFloat(PlayViewModel.topBarCount))
@@ -289,6 +304,7 @@ struct PlayView: View {
                 selectedChain: vm.chain.value,
                 theme: theme,
                 inputResetVersion: vm.inputResetVersion,
+                soundPreparation: (state: vm.preparationNotice.preparation, chainCount: unipack.chain),
                 onChainTap: { vm.selectChain($0) }
             )
             .frame(width: layout.chainWidth * CGFloat(PlayViewModel.topBarCount), height: layout.chainHeight)
@@ -331,9 +347,20 @@ struct PlayView: View {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 22))
                     .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 36, height: 36)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
+                    .overlay(alignment: .topTrailing) {
+                        if !vm.preparationNotice.preparation.report.entries.isEmpty {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppColors.red)
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
+            .accessibilityLabel(Text(vm.preparationNotice.preparation.report.entries.isEmpty
+                ? String(localized: "menu") : String(localized: "menu") + ", " + vm.soundFailureSummary))
+            .accessibilityIdentifier("line.3.horizontal")
 
             if showTransport {
                 RoundedRectangle(cornerRadius: 1)
@@ -355,10 +382,13 @@ struct PlayView: View {
                 } label: {
                     Image(systemName: vm.isAutoPlayPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.white.opacity(!vm.isAutoPlayPlaying && vm.playMode == .autoPlay && !vm.canStartAutoPlay ? 0.35 : 1))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(vm.isAutoPlayPlaying ? String(localized: "sound_preparation_pause") : String(localized: "sound_preparation_play")))
+                .accessibilityHint(Text(vm.autoPlayPreparationHint ?? ""))
+                .accessibilityIdentifier(vm.isAutoPlayPlaying ? "pause.fill" : "play.fill")
 
                 Button { vm.autoPlayNext() } label: {
                     Image(systemName: "forward.end.fill")
@@ -410,7 +440,8 @@ struct PlayView: View {
             PlayOptionPanel(
                 vm: vm,
                 theme: theme,
-                onQuit: { leave(.person) }
+                onQuit: { leave(.person) },
+                onReload: { retryLoad() }
             )
             .transition(.asymmetric(
                 insertion: .move(edge: .trailing).animation(.easeOut(duration: 0.3)),
@@ -423,7 +454,7 @@ struct PlayView: View {
 
     @ViewBuilder
     private var loadingOverlay: some View {
-        if vm.unipackLoading || vm.soundLoadingActive {
+        if vm.unipackLoading {
             ZStack {
                 Color.black.opacity(0.5).ignoresSafeArea()
                 LoadingView(
@@ -463,61 +494,6 @@ struct PlayView: View {
                 }
             }
         }
-    }
-
-    private var soundNoticeTitle: String {
-        vm.soundLoadNotice.map { PlayViewModel.soundLoadSummary($0).joined(separator: "\n") } ?? ""
-    }
-
-    /// The pack uses sounds and none of them can play.
-    @ViewBuilder
-    private var soundFailureOverlay: some View {
-        if let report = vm.soundLoadFailure {
-            ZStack {
-                Color.black.opacity(0.7).ignoresSafeArea()
-                VStack(spacing: 12) {
-                    Image(systemName: "speaker.slash.fill")
-                        .font(.system(size: 36))
-                        .foregroundStyle(.yellow)
-                    Text(String(localized: "sound_load_all_failed"))
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                    ForEach(PlayViewModel.soundLoadSummary(report), id: \.self) { line in
-                        Text(line)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    HStack(spacing: 12) {
-                        soundFailureButton("sound_load_details", id: "soundLoadDetailsButton") {
-                            vm.soundLoadDetails = report
-                        }
-                        soundFailureButton("sound_load_retry", id: "soundLoadRetryButton") {
-                            retryLoad()
-                        }
-                        soundFailureButton("sound_load_pack_list", id: "soundLoadPackListButton", prominent: true) {
-                            leave(.failure)
-                        }
-                    }
-                    .padding(.top, 8)
-                }
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-            }
-        }
-    }
-
-    private func soundFailureButton(_ key: String.LocalizationValue, id: String, prominent: Bool = false,
-                                    action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(String(localized: key))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(prominent ? Color(hex: 0xFF6B6B) : Color.white.opacity(0.2))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-        }
-        .accessibilityIdentifier(id)
     }
 
     /// Opens the pack again on a fresh model: the same files, the same selection, nothing rewritten.
@@ -614,11 +590,20 @@ struct PlayLayout {
     /// narrowed to stay clear of the chains, including a top or bottom chain row that reaches past
     /// a narrow grid's chain columns. Empty when no width is left.
     let logoFrame: CGRect
+    /// The preparation status's width, from `preparationInset` to `preparationClearance` short of the
+    /// nearest pad or chain on its left side, up to 240pt. It does not depend on current text or
+    /// progress. Without a left chain column the status reaches past where that column would be.
+    let preparationWidth: CGFloat
+    /// The status's distance from the safe area's leading and top edges.
+    static let preparationInset: CGFloat = 8
+    /// The least gap between the status and a pad or chain.
+    static let preparationClearance: CGFloat = 16
+    static let preparationMaximumWidth: CGFloat = 240
 
-    init(viewSize: CGSize, buttonX: Int, buttonY: Int, showAllSides: Bool = false, reservedWidth: CGFloat = 0, safeAreaInsets: EdgeInsets = EdgeInsets()) {
+    init(viewSize: CGSize, buttonX: Int, buttonY: Int, showAllSides: Bool = false, showsLeftChains: Bool = true, reservedWidth: CGFloat = 0, reservedLeadingWidth: CGFloat = 0, safeAreaInsets: EdgeInsets = EdgeInsets()) {
         let chainColumns = 2
         let chainRows = showAllSides ? 2 : 0
-        let totalWidth = max(viewSize.width - reservedWidth, 0)
+        let totalWidth = max(viewSize.width - reservedWidth - reservedLeadingWidth, 0)
         let totalHeight = max(viewSize.height, 0)
 
         cellSize = min(
@@ -635,7 +620,12 @@ struct PlayLayout {
         chainHeight = chainWidth
         let screenCenterX = (viewSize.width + safeAreaInsets.trailing - safeAreaInsets.leading) / 2
         let halfWidth = max(gridWidth / 2 + chainWidth, showAllSides ? chainWidth * chainsPerSide / 2 : 0)
-        padCenterX = max(halfWidth, min(screenCenterX, totalWidth - halfWidth))
+        padCenterX = max(reservedLeadingWidth + halfWidth, min(screenCenterX, reservedLeadingWidth + totalWidth - halfWidth))
+        // A top or bottom chain row can reach past a narrow grid's sides.
+        let leftReach = showsLeftChains ? halfWidth
+            : max(gridWidth / 2, showAllSides ? chainWidth * chainsPerSide / 2 : 0)
+        preparationWidth = max(0, min(Self.preparationMaximumWidth,
+                                      padCenterX - leftReach - Self.preparationClearance - Self.preparationInset))
         padCenterY = viewSize.height / 2
         let logoMargin: CGFloat = 8
         let logoRight = viewSize.width - reservedWidth - logoMargin
@@ -651,36 +641,5 @@ struct PlayLayout {
         let halfHeight = max(center.y, screenSize.height - center.y)
         let scale = max(halfWidth * 2 / imageSize.width, halfHeight * 2 / imageSize.height)
         return CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
-    }
-}
-
-/// The sound files of a pack that will not play, by name, with why.
-struct SoundLoadDetailsView: View {
-    let report: SoundLoadReport
-    let close: () -> Void
-
-    var body: some View {
-        NavigationStack {
-            List(Array(report.entries.enumerated()), id: \.offset) { _, entry in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.file.lastPathComponent)
-                        .font(.system(size: 14, weight: .medium))
-                    Text(PlayViewModel.soundLoadReason(entry.failure))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .navigationTitle(String(localized: "sound_load_details"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "sound_load_close"), action: close)
-                        .accessibilityIdentifier("soundLoadDetailsClose")
-                }
-            }
-        }
     }
 }

@@ -29,10 +29,15 @@ final class SoundEngine {
     // main thread; the unguarded dictionary rehashed under the reader.
     private let buffersLock = NSLock()
     private var buffers: [Int: AVAudioPCMBuffer] = [:]
+    private var preparation = SoundPreparation(files: [])
+    private let identityBySoundID: [Int: String]
+    private var preparationDeliveryPending = false
+    private var pendingSuccessTicks = 0
     private var destroyed = false
     /// False until the worker has set the engine up, and for good when that failed. Whether the engine
     /// renders is the gate's to say.
     private var isUsable = false
+    private var hasStartedOutput = false
     private var observerTokens: [NSObjectProtocol] = []
     private var playerNodes: [AVAudioPlayerNode] = []
     private var nextPlayerIndex = 0
@@ -94,6 +99,7 @@ final class SoundEngine {
     /// Told after the engine has handled an interruption or the app's return to the front, so the
     /// screen can release output and wait for an explicit playback request.
     var onInterruption: ((Interruption) -> Void)?
+    var onOutputRecovery: ((Bool) -> Void)?
     /// How many pads have reached `play()`. A test seam, and the counter a suppressed pad leaves alone.
     private(set) var playsStarted = 0
     /// How the last pad that reached `play()` was scheduled. A test seam.
@@ -117,6 +123,8 @@ final class SoundEngine {
         get { gate.hooks.activateSession }
         set { gate.hooks.activateSession = newValue }
     }
+    /// Tests can finish a decode after a press captures readiness but before it is resolved.
+    var preparationDecisionDelivery: ((String) -> Void)?
     /// The gate's rendering observation. Tests can model hardware reconfiguration stopping I/O.
     var isEngineRunningForRecovery: () -> Bool {
         get { gate.hooks.isEngineRunning }
@@ -136,7 +144,7 @@ final class SoundEngine {
     nonisolated enum LoadingEvent: String {
         case setupQueued, setupStarted, setupFinished, setupDelivered
         case loadQueued, loadStarted, soundStarted, soundFinished
-        case completionQueued, completionDelivered
+        case completionQueued, completionDelivered, completionDiscarded
     }
     /// Lets tests exercise older systems whose file reader does not support Ogg Opus.
     private let openAudioFile: (URL) throws -> AVAudioFile
@@ -150,6 +158,7 @@ final class SoundEngine {
     protocol LoadingListener: AnyObject {
         func onStart(soundCount: Int)
         func onProgressTick()
+        func onPreparationUpdate(_ preparation: SoundPreparation)
         /// Loading finished; `report` names every sound file that will not play and why.
         func onEnd(_ report: SoundLoadReport)
         /// The engine itself could not start. Nothing in the pack can play.
@@ -209,18 +218,11 @@ final class SoundEngine {
         ))
 
         let table = unipack.soundTable
-        var soundCount = 0
-        if let table {
-            for i in 0..<unipack.chain {
-                for j in 0..<unipack.buttonX {
-                    for k in 0..<unipack.buttonY {
-                        soundCount += table[i][j][k]?.count ?? 0
-                    }
-                }
-            }
-        }
-
-        logger.info("SoundEngine init: soundCount=\(soundCount), chain=\(unipack.chain), buttonX=\(unipack.buttonX), buttonY=\(unipack.buttonY)")
+        preparation = Self.preparationFiles(table, of: unipack)
+        identityBySoundID = Dictionary(uniqueKeysWithValues: preparation.files.flatMap { file in
+            file.soundIDs.map { ($0, file.identity) }
+        })
+        let soundCount = preparation.total
 
         playerCount = Self.maxStreams
         stopID = Array(
@@ -239,6 +241,15 @@ final class SoundEngine {
         // Before the set-up is handed over: a call or a route change while the worker configures the
         // session must reach the gate, or it would allow pads on an engine that is not rendering.
         observeSession()
+        gate.onOutputRecovery = { [weak self] recovered in
+            guard let self, !self.isDestroyed(), self.isUsable else { return }
+            if recovered {
+                self.hasStartedOutput = true
+                self.onOutputRecovery?(true)
+            } else if self.hasStartedOutput {
+                self.onOutputRecovery?(false)
+            }
+        }
 
         let nodes = playerNodes
         observeLoading(.setupQueued)
@@ -333,6 +344,7 @@ final class SoundEngine {
         guard !isDestroyed() else { return }
         switch result {
         case .success(let setUp):
+            hasStartedOutput = setUp.hasSession
             if !setUp.hasSession { gate.startedWithoutSession() }
         case .failure(let error):
             // Nothing will play on this engine; a later notification must not start it.
@@ -342,12 +354,12 @@ final class SoundEngine {
         }
         isUsable = true
         loadingListener?.onStart(soundCount: soundCount)
+        loadingListener?.onPreparationUpdate(preparationSnapshot)
         load(table)
     }
 
-    /// Selects the files the pack may keep before decoding any, then decodes only those, in the
-    /// order they were selected. A file that fails to decode keeps its reservation: what is selected
-    /// never depends on how decoding went.
+    /// Admission is fixed in numeric pack order before decoding. Only the next pending file's
+    /// priority follows the selected chain; the current decode and its reservation are never undone.
     private func load(_ table: [[[Deque<Sound>?]]]?) {
         let unipack = self.unipack
         let inspect = self.inspect, openAudioFile = self.openAudioFile, availableMemory = self.availableMemory
@@ -355,59 +367,122 @@ final class SoundEngine {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self else { return }
             self.observeLoading(.loadStarted)
-            var report = SoundLoadReport()
             defer {
                 if !self.isDestroyed() {
+                    let report = self.preparationSnapshot.report
                     self.observeLoading(.completionQueued)
-                    DispatchQueue.main.async { [weak self, report] in
-                        self?.loadingListener?.onEnd(report)
-                        self?.observeLoading(.completionDelivered)
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self else { return }
+                        guard !self.isDestroyed() else {
+                            self.observeLoading(.completionDiscarded)
+                            return
+                        }
+                        self.loadingListener?.onEnd(report)
+                        self.observeLoading(.completionDelivered)
                     }
                 }
             }
             guard let table else { return }
             let (plan, facts) = Self.select(table, of: unipack, inspect: inspect)
-            // One decoded buffer per file, shared by every pad that maps it (Android and web decode
-            // per file); decoding per keySound line multiplied load time and memory on packs that
-            // reuse a sample.
-            var byFile: [String: AVAudioPCMBuffer] = [:]
-            var settled = Set<String>()
-            outer: for i in 0..<unipack.chain {
-                for j in 0..<unipack.buttonX {
-                    for k in 0..<unipack.buttonY {
-                        guard let sounds = table[i][j][k] else { continue }
-                        for sound in sounds {
-                            if self.isDestroyed() { break outer }
-                            let identity = Self.identity(of: sound)
-                            if settled.insert(identity).inserted {
-                                if let failure = plan[identity] ?? nil {
-                                    report.failed(sound.file, failure)
-                                } else if let facts = facts[identity] {
-                                    self.observeLoading(.soundStarted)
-                                    do {
-                                        byFile[identity] = try Self.decode(sound.file, facts: facts, opening: openAudioFile,
-                                                                           availableMemory: availableMemory)
-                                        report.loaded()
-                                    } catch {
-                                        logger.error("sound load failed: \(sound.file.lastPathComponent): \(error.localizedDescription)")
-                                        report.failed(sound.file, Self.failure(of: error))
-                                    }
-                                    self.observeLoading(.soundFinished)
-                                }
-                            }
-                            if let playBuffer = byFile[identity] {
-                                self.buffersLock.lock()
-                                if !self.destroyed { self.buffers[sound.id] = playBuffer }
-                                self.buffersLock.unlock()
-                            }
-                            DispatchQueue.main.async { [weak self] in
-                                self?.loadingListener?.onProgressTick()
-                            }
-                        }
+            for file in self.preparationSnapshot.files {
+                if let failure = plan[file.identity] ?? nil {
+                    self.settle(file, state: .failed(failure))
+                }
+            }
+            while !self.isDestroyed() {
+                self.buffersLock.lock()
+                let file = self.preparation.nextFile(chain: self.chain.value)
+                if let file { self.preparation.set(.decoding, for: file.identity) }
+                self.buffersLock.unlock()
+                guard let file else { break }
+                guard let facts = facts[file.identity] else {
+                    self.settle(file, state: .failed(.unreadable))
+                    continue
+                }
+                self.observeLoading(.soundStarted)
+                do {
+                    let buffer = try Self.decode(file.url, facts: facts, opening: openAudioFile,
+                                                 availableMemory: availableMemory)
+                    self.settle(file, state: .ready, buffer: buffer)
+                } catch {
+                    logger.error("sound load failed: \(file.url.lastPathComponent): \(error.localizedDescription)")
+                    self.settle(file, state: .failed(Self.failure(of: error)))
+                }
+                self.observeLoading(.soundFinished)
+            }
+        }
+    }
+
+    /// A snapshot and its buffers are committed under one lock: every mapping, including mappings
+    /// on a later chain, is playable as soon as its file becomes ready.
+    private func settle(_ file: SoundPreparation.File, state: SoundPreparation.State, buffer: AVAudioPCMBuffer? = nil) {
+        buffersLock.lock()
+        guard !destroyed else { buffersLock.unlock(); return }
+        if let buffer { for id in file.soundIDs { buffers[id] = buffer } }
+        if case .failed = state { for id in file.soundIDs { buffers.removeValue(forKey: id) } }
+        preparation.set(state, for: file.identity)
+        if state == .ready { pendingSuccessTicks += 1 }
+        let scheduleDelivery = !preparationDeliveryPending
+        preparationDeliveryPending = true
+        buffersLock.unlock()
+        if scheduleDelivery {
+            DispatchQueue.main.async { [weak self] in self?.deliverPreparation() }
+        }
+    }
+
+    /// At most one queued delivery retains the latest state. Thousands of tiny files finishing
+    /// while main is busy must not retain thousands of dictionary snapshots.
+    private func deliverPreparation() {
+        buffersLock.lock()
+        guard !destroyed else { buffersLock.unlock(); return }
+        let snapshot = preparation
+        let ticks = pendingSuccessTicks
+        pendingSuccessTicks = 0
+        preparationDeliveryPending = false
+        buffersLock.unlock()
+        loadingListener?.onPreparationUpdate(snapshot)
+        for _ in 0..<ticks { loadingListener?.onProgressTick() }
+    }
+
+    var preparationSnapshot: SoundPreparation {
+        buffersLock.lock()
+        defer { buffersLock.unlock() }
+        return preparation
+    }
+
+    func identity(for sound: Sound) -> String { identityBySoundID[sound.id] ?? Self.identity(of: sound) }
+
+    func hasPreparedSound(_ sound: Sound) -> Bool { buffer(for: sound.id) != nil }
+
+    /// Unexpected buffer loss is one file failure, shared by all of its mappings. Voices that
+    /// already scheduled a buffer keep their own lifetime until their input releases them.
+    func invalidatePreparedFile(_ identity: String) {
+        let snapshot = preparationSnapshot
+        guard snapshot.states[identity] == .ready,
+              let file = snapshot.files.first(where: { $0.identity == identity }) else { return }
+        settle(file, state: .failed(.undecodable))
+    }
+
+    /// The source table is a value snapshot made before the player can turn any pad's queue.
+    nonisolated private static func preparationFiles(_ table: [[[Deque<Sound>?]]]?, of pack: UniPack) -> SoundPreparation {
+        guard let table else { return SoundPreparation(files: []) }
+        var order: [String] = [], urls: [String: URL] = [:]
+        var ids: [String: Set<Int>] = [:], chains: [String: Set<Int>] = [:]
+        for c in 0..<pack.chain {
+            for x in 0..<pack.buttonX {
+                for y in 0..<pack.buttonY {
+                    for sound in table[c][x][y] ?? Deque() {
+                        let identity = Self.identity(of: sound)
+                        if urls[identity] == nil { order.append(identity); urls[identity] = sound.file }
+                        ids[identity, default: []].insert(sound.id)
+                        chains[identity, default: []].insert(c)
                     }
                 }
             }
         }
+        return SoundPreparation(files: order.compactMap { identity in
+            urls[identity].map { .init(url: $0, soundIDs: ids[identity] ?? [], chains: chains[identity] ?? []) }
+        })
     }
 
     /// The same file reached through different keySound spellings is one sound.
@@ -785,30 +860,46 @@ final class SoundEngine {
         }
     }
 
-    func soundOn(x: Int, y: Int, inputID: UUID? = nil, followWormhole: Bool = true) {
+    enum PressResult: Equatable {
+        case silent
+        case loading(String)
+        case started(String)
+    }
+
+    @discardableResult
+    func soundOn(x: Int, y: Int, inputID: UUID? = nil, followWormhole: Bool = true) -> PressResult {
         let input = input(x: x, y: y, id: inputID)
-        guard !isDestroyed() else { return }
+        guard !isDestroyed() else { return .silent }
         let c = chain.value
-        guard stopID.indices.contains(c), stopID[c].indices.contains(x), stopID[c][x].indices.contains(y) else { return }
+        guard stopID.indices.contains(c), stopID[c].indices.contains(x), stopID[c][x].indices.contains(y) else { return .silent }
         guard let sound = unipack.soundGet(c: c, x: x, y: y) else {
             logger.debug("soundOn(\(x),\(y)): no sound for chain=\(c)")
-            return
+            return .silent
         }
         // Input consumes the author's sequence even while loading, interrupted, or unable to
         // schedule this voice. Autoplay supplies chain changes through its own parsed timeline.
         defer { advance(past: sound, c: c, x: x, y: y, followWormhole: followWormhole) }
         // An engine that is not rendering makes play() raise "player did not see an IO cycle", which
         // Swift cannot catch. When the gate cannot get it running, the pad is silent instead.
-        guard isUsable, gate.ensureEngineRunning() else { return }
+        // Choose once. A decoder completing after this snapshot must not join a press that was
+        // silent when accepted, nor make the screen describe a loading press that actually played.
+        let identity = self.identity(for: sound)
+        buffersLock.lock()
+        let preparedBuffer = buffers[sound.id]
+        let state = preparation.states[identity]
+        buffersLock.unlock()
+        let silentResult: PressResult = state.map { $0.isSettled ? .silent : .loading(identity) } ?? .silent
+        preparationDecisionDelivery?(identity)
+        guard isUsable, gate.ensureEngineRunning() else { return silentResult }
 
         // Stop previous sound on this pad (using unique play ID, like Android's stream ID)
         stopByPlayID(stopID[c][x][y])
 
-        guard let buffer = buffer(for: sound.id) else {
+        guard let buffer = preparedBuffer else {
             // A sound that could not be decoded is silent where it stands; the pad still moves on
             // to its next line and the sound's wormhole still applies.
             logger.warning("soundOn(\(x),\(y)): buffer not loaded for sound id=\(sound.id)")
-            return
+            return silentResult
         }
 
         let (node, nodeIndex) = acquirePlayerNode()
@@ -867,7 +958,7 @@ final class SoundEngine {
             nodePlayID[nodeIndex] = 0
             stopID[c][x][y] = 0
             gate.playbackFailed(reason: failure)
-            return
+            return .silent
         }
         playsStarted += 1
         lastStartedRepeat = repeats
@@ -877,6 +968,7 @@ final class SoundEngine {
             voices.append(playID)
             inputPlayback[input] = voices
         }
+        return .started(identity)
     }
 
     /// Moves the pad to its next keySound line and optionally follows `sound`'s wormhole.
@@ -1039,4 +1131,9 @@ nonisolated final class FiniteRepeatScheduler: @unchecked Sendable {
             }
         }
     }
+}
+
+/// Existing listeners need only the final report. Interactive play also consumes file snapshots.
+extension SoundEngine.LoadingListener {
+    func onPreparationUpdate(_ preparation: SoundPreparation) {}
 }

@@ -156,30 +156,48 @@ final class ReviewRequestUITests: XCTestCase {
         }
     }
 
-    /// The prompt as Korean users see it, and over the list at the largest text size, which the app's cap
-    /// keeps on the screen: its lower button can be tapped, and the list takes taps again after it.
-    func testPromptInKoreanAndAtTheLargestText() throws {
+    /// The prompt over the app in Korean: its lower button closes it, and the list takes taps again
+    /// after it. The prompt's own words follow the device's language, not the app's.
+    func testPromptInKorean() throws {
+        try XCTSkipIf(UITestSupport.isPad, "only an iPhone asks")
+        launch(language: "ko", locale: "ko_KR")
+        playAndQuit()
+        XCTAssertTrue(waitForStatus(containing: "requests=1"), status)
+        sleep(10)
+        shot("korean")
+        // The prompt is modal: without it this tap would open the settings.
+        app.buttons["gearshape"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        sleep(2)
+        XCTAssertTrue(app.buttons["gearshape"].exists, "no prompt over the list")
+        shot("korean-tapped-outside")
+        closePrompt()
+        shot("korean-closed")
+        playAndQuit()
+        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 10), "never back on the list")
+        // Longer than the wait on the list that comes before a request.
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertEqual(requests, "requests=1", "asked again: \(status)")
+        shot("korean-after-second-performance")
+    }
+
+    /// At the largest text size a Korean device draws the prompt with its buttons off the screen, so
+    /// nothing is asked at any accessibility size, whatever the language: the list stays free and the
+    /// days still count.
+    func testNothingIsAskedAtTheLargestText() throws {
         try XCTSkipIf(UITestSupport.isPad, "only an iPhone asks")
         let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        for (name, extra, buttonHeight) in [("korean", [], 0.755), ("korean-largest", largest, 0.873)] {
-            launch(language: "ko", locale: "ko_KR", extra: extra)
-            playAndQuit()
-            XCTAssertTrue(waitForStatus(containing: "requests=1"), "\(name): \(status)")
-            sleep(10)
-            shot(name)
-            // The prompt is modal: without it this tap would open the settings.
-            app.buttons["gearshape"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            sleep(2)
-            XCTAssertTrue(app.buttons["gearshape"].exists, "\(name): no prompt over the list")
-            shot("\(name)-tapped-outside")
-            closePrompt(buttonAt: buttonHeight)
-            shot("\(name)-closed")
+        for (name, language, locale) in [("korean", "ko", "ko_KR"), ("english", "en", "en_US")] {
+            launch(language: language, locale: locale, extra: largest)
             playAndQuit()
             XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 10), "\(name): never back on the list")
-            // Longer than the wait on the list that comes before a request.
-            Thread.sleep(forTimeInterval: 5)
-            XCTAssertEqual(requests, "requests=1", "\(name): asked again: \(status)")
-            shot("\(name)-after-second-performance")
+            XCTAssertTrue(waitForStatus(containing: "days=3"), "\(name): \(status)")
+            XCTAssertTrue(status.contains("chance=none"), "\(name): \(status)")
+            expectNoRequest(name)
+            shot("\(name)-largest")
+            // With no prompt over it, the list takes the tap and the settings open.
+            app.buttons["gearshape"].tap()
+            XCTAssertTrue(UITestSupport.backButton(in: app).waitForExistence(timeout: 10), "\(name): the list did not take the tap")
+            shot("\(name)-largest-settings")
             app.terminate()
         }
     }

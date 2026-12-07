@@ -376,3 +376,28 @@
 "sound_load_reason_unreadable" = "파일을 읽을 수 없음";
 "sound_load_reason_undecodable" = "재생할 수 없음";
 "sound_load_reason_out_of_memory" = "기기 메모리 부족";
+
+// Sound preparation on the play screen.
+"sound_preparation_loading %lld" = "소리 준비 중 %lld%%";
+"sound_preparation_loading_accessibility %lld" = "소리 준비 중 %lld%%";
+"sound_preparation_press" = "준비 중인 소리예요\n잠시 뒤 다시 눌러 주세요";
+"sound_preparation_hold" = "준비됐어요\n손을 떼고 다시 눌러 주세요";
+"sound_preparation_complete" = "모든 소리가 준비됐어요";
+"sound_preparation_failed %lld" = "소리 %lld개 준비 실패";
+"sound_preparation_failed_one" = "소리 1개 준비 실패";
+"sound_preparation_chain %lld %lld" = "체인 %lld, 소리 %lld%% 준비됨";
+"sound_preparation_retry_message" = "연주를 멈추고 이 팩의 소리를 다시 준비해요";
+"sound_preparation_retry_confirm" = "다시 준비";
+"sound_preparation_auto_loading" = "자동 연주에 필요한\n소리를 준비 중이에요";
+"sound_preparation_auto_ready" = "자동 연주가 준비됐어요\n▶를 눌러 주세요";
+"sound_preparation_auto_partial" = "일부 소리 없이\n자동 연주할 수 있어요\n▶를 눌러 주세요";
+"sound_preparation_auto_silent" = "소리 없이\n자동 연주할 수 있어요\n▶를 눌러 주세요";
+"sound_preparation_auto_needed" = "자동 연주에 필요한\n소리가 준비됐어요\n▶를 눌러 주세요";
+"sound_preparation_auto_playing_partial" = "일부 소리 없이\n자동 연주 중이에요";
+"sound_preparation_auto_playing_silent" = "소리 없이\n자동 연주 중이에요";
+"sound_preparation_auto_stopped" = "필요한 소리를 쓸 수 없어\n자동 연주를 멈췄어요";
+"sound_preparation_output_stopped" = "소리를 낼 수 없어\n연주를 멈췄어요\n팩을 다시 열어 주세요";
+"sound_preparation_back" = "뒤로";
+"sound_preparation_play" = "재생";
+"sound_preparation_pause" = "일시 중지";
+"sound_preparation_all_failed" = "이 팩의 소리를\n열 수 없습니다";
