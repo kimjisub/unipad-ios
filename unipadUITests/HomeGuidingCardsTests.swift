@@ -74,7 +74,10 @@ final class HomeGuidingCardsTests: XCTestCase {
         UITestSupport.revealHomeCard(.download, in: app).tap()
         XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.storeTab(in: app), timeout: 10),
                       "download card did not open the store")
-        XCTAssertFalse(app.scrollViews["main.packList"].exists, "the pack list still shows after tapping the download card")
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                             object: app.scrollViews["main.packList"])
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed,
+                       "the pack list still shows after tapping the download card")
         XCTAssertFalse(backButton.exists, "the store tab has a back button")
         UITestSupport.attachScreenshot("store-from-card", to: self)
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")

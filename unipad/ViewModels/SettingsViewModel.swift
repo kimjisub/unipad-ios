@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 @Observable
@@ -11,7 +12,7 @@ final class SettingsViewModel {
     struct CommunityLink: Identifiable {
         let id = UUID()
         let title: String
-        let subtitle: String
+        let subtitle: String?
         let url: String
         let iconName: String
     }
@@ -38,11 +39,11 @@ final class SettingsViewModel {
     }
 
     let communityLinks: [CommunityLink] = [
-        CommunityLink(title: String(localized: "officialHomepage"), subtitle: String(localized: "officialHomepage_"), url: "https://unipad.io", iconName: "globe"),
+        CommunityLink(title: String(localized: "officialHomepage"), subtitle: nil, url: "https://unipad.io", iconName: "globe"),
         CommunityLink(title: String(localized: "officialFacebook"), subtitle: String(localized: "officialFacebook_"), url: "https://www.facebook.com/playunipad", iconName: "person.2"),
         CommunityLink(title: String(localized: "facebookCommunity"), subtitle: String(localized: "facebookCommunity_"), url: "https://www.facebook.com/groups/playunipad", iconName: "person.3"),
         CommunityLink(title: String(localized: "naverCafe"), subtitle: String(localized: "naverCafe_"), url: "https://cafe.naver.com/unipad", iconName: "cup.and.saucer"),
-        CommunityLink(title: String(localized: "discord"), subtitle: String(localized: "discord_"), url: "https://discord.gg/ESDgyNs", iconName: "message"),
+        CommunityLink(title: String(localized: "discord"), subtitle: nil, url: "https://discord.gg/ESDgyNs", iconName: "message"),
         CommunityLink(title: String(localized: "kakaotalk"), subtitle: String(localized: "kakaotalk_"), url: "https://qr.kakao.com/talk/R4p8KwFLXRZsqEjA1FrAnACDyfc-", iconName: "bubble.left"),
         CommunityLink(title: String(localized: "email"), subtitle: String(localized: "email_"), url: "mailto:0226unipad@gmail.com", iconName: "envelope"),
     ]
@@ -79,6 +80,27 @@ final class SettingsViewModel {
 
     func openGitHub() {
         openURL("https://github.com/kimjisub/unipad-android")
+    }
+
+    /// The language the app's words are shown in, named in that language.
+    var appLanguageName: String? {
+        guard let code = Bundle.main.preferredLocalizations.first else { return nil }
+        return Locale(identifier: code).localizedString(forIdentifier: code)?.localizedCapitalized
+    }
+
+    /// Whether the push identifier row is shown: on development and test installs (TestFlight),
+    /// never on an App Store installation, where the value means nothing to the person reading it.
+    private(set) var showsPushIdentifier = false
+
+    func readInstallKind() async {
+#if DEBUG || UNIPAD_RELEASE_TESTS || targetEnvironment(simulator)
+        showsPushIdentifier = true
+#else
+        guard let result = try? await AppTransaction.shared, case .verified(let transaction) = result else {
+            return
+        }
+        showsPushIdentifier = transaction.environment != .production
+#endif
     }
 
     var pushIdentifierTitle: String {

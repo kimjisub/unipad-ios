@@ -271,7 +271,7 @@
 "mb" = "MB";
 "autoMapping" = "स्वचालित मैपिंग";
 "settings_midi_report" = "सहायता";
-"settings_midi_report_title" = "MIDI कनेक्शन लॉग";
+"settings_midi_report_title" = "कनेक्शन समस्या की रिपोर्ट करें";
 "settings_midi_report_desc" = "अगर Launchpad पहचाना नहीं जा रहा तो इसे खोलें और लॉग को अपनी रिपोर्ट में कॉपी करें।";
 "settings_midi_rescan" = "फिर से खोजें";
 "settings_midi_copy_log" = "लॉग कॉपी करें";

@@ -28,7 +28,7 @@ struct ThemeView: View {
         .background(AppColors.background1)
         .platformNavigationBarHidden(true)
         .animation(.easeInOut(duration: 0.3), value: isFullscreen)
-        .alert(String(localized: "theme_delete_title"), isPresented: $showDeleteConfirmation) {
+        .alert(deleteTarget?.name ?? String(localized: "theme_delete_title"), isPresented: $showDeleteConfirmation) {
             Button(String(localized: "delete"), role: .destructive) {
                 if let target = deleteTarget {
                     vm.deleteTheme(target)
@@ -37,10 +37,6 @@ struct ThemeView: View {
             }
             Button(String(localized: "cancel"), role: .cancel) {
                 deleteTarget = nil
-            }
-        } message: {
-            if let target = deleteTarget {
-                Text(String(localized: "theme_delete_confirm \(target.name)"))
             }
         }
         .fileImporter(
@@ -57,12 +53,16 @@ struct ThemeView: View {
                 }
             }
         }
-        .alert(String(localized: "theme"), isPresented: $showImportResultAlert) {
-            Button(String(localized: "accept"), role: .cancel) {
+        // A theme that came in shows as the selected row; only a failure needs a word, with the
+        // way on from it.
+        .alert(vm.importResultMessage ?? "", isPresented: $showImportResultAlert) {
+            Button(String(localized: "theme_add_zip")) {
+                vm.importResultMessage = nil
+                showThemeZipPicker = true
+            }
+            Button(String(localized: "cancel"), role: .cancel) {
                 vm.importResultMessage = nil
             }
-        } message: {
-            Text(vm.importResultMessage ?? "")
         }
     }
 
@@ -353,36 +353,13 @@ struct ThemeView: View {
                     .font(.system(size: 20))
                     .foregroundStyle(AppColors.textPrimary)
 
-                addThemeOption(
-                    icon: "folder",
-                    title: String(localized: "theme_add_zip"),
-                    subtitle: String(localized: "theme_add_zip_desc")
-                ) {
+                addThemeOption(icon: "folder", title: String(localized: "theme_add_zip")) {
                     showThemeZipPicker = true
                 }
 
-                addThemeOption(
-                    icon: "pencil",
-                    title: String(localized: "theme_add_create"),
-                    subtitle: String(localized: "theme_add_create_desc")
-                ) {
+                addThemeOption(icon: "pencil", title: String(localized: "theme_add_create")) {
                     PlatformHelpers.openURL(ThemeGuideLink.url())
                 }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 18))
-                        .foregroundStyle(AppColors.textPrimary.opacity(0.4))
-
-                    Text(String(localized: "theme_apk_deprecated"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(AppColors.textPrimary.opacity(0.4))
-                        .lineSpacing(4)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.white.opacity(0.04))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
             .frame(maxWidth: 320)
             .padding(24)
@@ -395,7 +372,6 @@ struct ThemeView: View {
     private func addThemeOption(
         icon: String,
         title: String,
-        subtitle: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -405,14 +381,9 @@ struct ThemeView: View {
                     .foregroundStyle(AppColors.orange)
                     .frame(width: 28)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 15))
-                        .foregroundStyle(AppColors.textPrimary)
-                    Text(subtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppColors.textPrimary.opacity(0.5))
-                }
+                Text(title)
+                    .font(.system(size: 15))
+                    .foregroundStyle(AppColors.textPrimary)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

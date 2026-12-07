@@ -271,7 +271,7 @@
 "mb" = "MB";
 "autoMapping" = "แมปอัตโนมัติ";
 "settings_midi_report" = "การสนับสนุน";
-"settings_midi_report_title" = "บันทึกการเชื่อมต่อ MIDI";
+"settings_midi_report_title" = "รายงานปัญหาการเชื่อมต่อ";
 "settings_midi_report_desc" = "เปิดส่วนนี้หากไม่พบ Launchpad แล้วคัดลอกบันทึกไปใส่ในรายงานของคุณ";
 "settings_midi_rescan" = "ค้นหาอีกครั้ง";
 "settings_midi_copy_log" = "คัดลอกบันทึก";

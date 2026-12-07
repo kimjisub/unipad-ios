@@ -258,7 +258,7 @@ struct SettingsView: View {
                 rowLabel(
                     icon: "waveform.path.ecg",
                     title: String(localized: "settings_midi_report_title"),
-                    subtitle: String(localized: "settings_midi_report_desc"),
+                    subtitle: nil,
                     accessory: showMidiLog ? .collapse : .expand
                 )
             }
@@ -296,13 +296,21 @@ struct SettingsView: View {
                         }
                     }
                     HStack(spacing: 16) {
-                        Button(String(localized: "settings_midi_rescan")) {
-                            midiManager.scanForDevices()
-                        }
-                        Button(String(localized: "settings_midi_copy_log")) {
+                        Button {
                             #if canImport(UIKit)
                             UIPasteboard.general.string = midiManager.debugLog.joined(separator: "\n")
                             #endif
+                        } label: {
+                            Label(String(localized: "settings_midi_copy_log"), systemImage: "doc.on.doc")
+                                .foregroundStyle(AppColors.onLogoOrange)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 36)
+                                .background(AppColors.logoOrange, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Button(String(localized: "settings_midi_rescan")) {
+                            midiManager.scanForDevices()
                         }
                         Button(String(localized: "settings_midi_clear_log")) {
                             midiManager.clearDebugLog()
@@ -323,11 +331,10 @@ struct SettingsView: View {
     @ViewBuilder
     private var playItems: some View {
         card {
-            toggleRow(icon: "hand.draw", title: String(localized: "slide_title"),
-                      subtitle: String(localized: "slide_desc"), isOn: $slideEnabled, identifier: "SlideEnabled")
+            toggleRow(icon: "hand.draw", title: String(localized: "slide_title"), isOn: $slideEnabled,
+                      identifier: "SlideEnabled")
             cardDivider
-            toggleRow(icon: "number", title: String(localized: "trace_log_classic"),
-                      subtitle: String(localized: "trace_log_classic_desc"), isOn: $traceLogClassic,
+            toggleRow(icon: "number", title: String(localized: "trace_log_classic"), isOn: $traceLogClassic,
                       identifier: "TraceLogClassic")
         }
     }
@@ -366,8 +373,7 @@ struct SettingsView: View {
         card {
             itemRow(icon: "info.circle", title: vm.appVersionInfo, subtitle: String(localized: "copyright"))
             cardDivider
-            itemRow(icon: "character.bubble", title: String(localized: "language"),
-                    subtitle: String(localized: "translated_by"))
+            itemRow(icon: "character.bubble", title: String(localized: "language"), subtitle: vm.appLanguageName)
             cardDivider
             itemRow(icon: "chevron.left.forwardslash.chevron.right", title: String(localized: "github"),
                     accessory: .external) {
@@ -377,15 +383,19 @@ struct SettingsView: View {
             itemRow(icon: "doc.text", title: String(localized: "openSourceLicense"), accessory: .chevron) {
                 router.openSettingsScreen(.openSourceLicenses)
             }
-            cardDivider
-            itemRow(icon: "bell", title: vm.pushIdentifierTitle, subtitle: String(localized: "tap_to_copy"),
-                    accessory: .copy) {
-                Task {
-                    alertMessage = await vm.copyPushIdentifier()
-                    showAlert = true
+            // A developer's row: shown on test installs only, never to people who got the app
+            // from the App Store.
+            if vm.showsPushIdentifier {
+                cardDivider
+                itemRow(icon: "bell", title: vm.pushIdentifierTitle, accessory: .copy) {
+                    Task {
+                        alertMessage = await vm.copyPushIdentifier()
+                        showAlert = true
+                    }
                 }
             }
         }
+        .task { await vm.readInstallKind() }
     }
 
     // MARK: - Rows
@@ -467,24 +477,18 @@ struct SettingsView: View {
         .contentShape(Rectangle())
     }
 
-    /// The words stay readable text of their own; the switch beside them carries the title for
+    /// The title stays readable text of its own; the switch beside it carries the title for
     /// VoiceOver.
-    private func toggleRow(icon: String, title: String, subtitle: String, isOn: Binding<Bool>,
-                           identifier: String) -> some View {
+    private func toggleRow(icon: String, title: String, isOn: Binding<Bool>, identifier: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 17))
                 .foregroundStyle(AppColors.textPrimary)
                 .frame(width: 24)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline)
-                    .foregroundStyle(AppColors.white)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textPrimary)
-            }
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(AppColors.white)
             Spacer(minLength: 8)
             Toggle(title, isOn: isOn)
                 .labelsHidden()
