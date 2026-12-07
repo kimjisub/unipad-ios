@@ -343,3 +343,6 @@
 "sound_preparation_play" = "Play";
 "sound_preparation_pause" = "Pause";
 "sound_preparation_all_failed" = "Can't open\nthis pack's\nsounds";
+"main_tab_library" = "लाइब्रेरी";
+"retry" = "फिर से कोशिश करें";
+"store_show_in_library" = "लाइब्रेरी में दिखाएँ";

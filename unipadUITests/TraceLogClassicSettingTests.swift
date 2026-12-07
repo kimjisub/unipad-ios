@@ -57,6 +57,10 @@ final class TraceLogClassicSettingTests: XCTestCase {
 
     private func openSettingsRow(_ language: Language) -> XCUIElement {
         app.buttons["gearshape"].tap()
+        // Play is the second category, in every language.
+        let play = app.scrollViews["settings.categories"].buttons.element(boundBy: 1)
+        XCTAssertTrue(play.waitForExistence(timeout: 10), "[\(language.code)] settings has no categories")
+        play.tap()
         let title = app.staticTexts[language.title]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "[\(language.code)] settings has no \"\(language.title)\"")
         // Subscript lookup rejects identifiers longer than 128 characters, and the French description is longer.

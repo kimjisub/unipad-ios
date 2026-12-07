@@ -40,16 +40,25 @@ final class SettingsTextLanguageTests: XCTestCase {
         XCTAssertTrue(app.buttons[language.information].waitForExistence(timeout: 10),
                       "[\(language.code)] settings never opened")
 
-        XCTAssertTrue(app.staticTexts[language.notConnected].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "value == %@", language.notConnected)).firstMatch
+                        .waitForExistence(timeout: 5),
                       "[\(language.code)] MIDI status is not \"\(language.notConnected)\"")
-        let tapToCopy = app.staticTexts[language.tapToCopy]
-        XCTAssertTrue(UITestSupport.scrollIntoView(tapToCopy, in: app.scrollViews.firstMatch, app: app, maxSwipes: 4),
+        UITestSupport.attachScreenshot("\(language.code)-settings-device", to: self)
+        if language.code != "en" {
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "value == %@", "Not connected")).firstMatch.exists,
+                           "[\(language.code)] MIDI status is still English")
+        }
+        UITestSupport.chooseSettingsCategory(language.information, in: app)
+        let copyHint = NSPredicate(format: "value == %@", language.tapToCopy)
+        let tapToCopy = app.buttons.matching(copyHint).firstMatch
+        let pane = app.scrollViews.containing(copyHint).firstMatch
+        XCTAssertTrue(UITestSupport.scrollIntoView(tapToCopy, in: pane, app: app, maxSwipes: 4),
                       "[\(language.code)] push identifier hint never scrolled into view")
         XCTAssertTrue(tapToCopy.exists, "[\(language.code)] push identifier hint is not \"\(language.tapToCopy)\"")
         UITestSupport.attachScreenshot("\(language.code)-settings-info", to: self)
         if language.code != "en" {
-            XCTAssertFalse(app.staticTexts["Not connected"].exists, "[\(language.code)] MIDI status is still English")
-            XCTAssertFalse(app.staticTexts["Tap to copy"].exists, "[\(language.code)] push identifier hint is still English")
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "value == %@", "Tap to copy")).firstMatch.exists,
+                           "[\(language.code)] push identifier hint is still English")
         }
 
         app.buttons[language.storage].tap()

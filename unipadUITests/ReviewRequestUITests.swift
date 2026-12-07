@@ -124,7 +124,7 @@ final class ReviewRequestUITests: XCTestCase {
             ("settings", {
                 self.app.buttons["gearshape"].tap()
                 Thread.sleep(forTimeInterval: 3)
-                UITestSupport.tapBack(in: self.app)
+                UITestSupport.showLibrary(in: self.app)
             }),
             ("other app", {
                 XCUIDevice.shared.press(.home)
@@ -196,7 +196,7 @@ final class ReviewRequestUITests: XCTestCase {
             shot("\(name)-largest")
             // With no prompt over it, the list takes the tap and the settings open.
             app.buttons["gearshape"].tap()
-            XCTAssertTrue(UITestSupport.backButton(in: app).waitForExistence(timeout: 10), "\(name): the list did not take the tap")
+            XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "\(name): the list did not take the tap")
             shot("\(name)-largest-settings")
             app.terminate()
         }

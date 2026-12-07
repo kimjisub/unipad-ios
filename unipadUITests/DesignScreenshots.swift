@@ -109,19 +109,18 @@ final class DesignScreenshots: XCTestCase {
                 dumpTree("00-tree-theme")
                 try back(to: app.buttons["Information"], "settings from theme")
             }
-            try back(to: app.buttons["gearshape"], "home from settings")
+            XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab never came back from settings")
         }
 
         // Store, reached by the download card under the pack list.
-        arrive(app.buttons["gearshape"], "home before store")
         UITestSupport.revealHomeCard(.download, in: app).tap()
-        if arrive(app.buttons["chevron.left"], "store") {
+        if arrive(app.scrollViews["store.list"], "store") {
             // The store loads over the network; give the list a moment so the shot
-            // is of the store rather than of its spinner.
-            _ = app.staticTexts.element(boundBy: 1).waitForExistence(timeout: 15)
+            // is of the store rather than of its placeholder rows.
+            _ = UITestSupport.storeRows(in: app.scrollViews["store.list"]).firstMatch.waitForExistence(timeout: 15)
             shot("04-store")
             dumpTree("00-tree-store")
-            try back(to: app.buttons["gearshape"], "home from store")
+            XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab never came back from the store")
         }
 
         // Play. The pack row is not a cell and not a button; it is an `Other`

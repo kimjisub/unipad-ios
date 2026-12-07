@@ -66,11 +66,12 @@ final class StoreListEndTests: XCTestCase {
         )
 
         last.tap()
-        let flag = NSPredicate(format: "label == %@ OR label == %@", "Download", "Downloaded")
         XCTAssertTrue(
-            app.staticTexts.matching(flag).firstMatch.waitForExistence(timeout: 5),
+            UITestSupport.waitUntilSelected(last, timeout: 5),
             "\(name): tapping the last row did not select it"
         )
+        XCTAssertTrue(app.staticTexts["store.pack.title"].waitForExistence(timeout: 5),
+                      "\(name): the panel does not show the chosen pack")
         UITestSupport.attachScreenshot("store-end-selected-\(name)", to: self)
     }
 

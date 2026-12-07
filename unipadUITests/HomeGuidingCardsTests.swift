@@ -58,10 +58,11 @@ final class HomeGuidingCardsTests: XCTestCase {
 
     @MainActor
     func testRailOpensStoreAndFilePicker() throws {
-        app.buttons["main.rail.store"].tap()
-        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "the rail did not open the store")
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "back from the store did not arrive home")
+        let store = UITestSupport.storeTab(in: app)
+        store.tap()
+        XCTAssertTrue(UITestSupport.waitUntilSelected(store, timeout: 10), "the rail did not open the store")
+        XCTAssertFalse(app.buttons["main.rail.import"].exists, "the library's import stays on the store tab")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
         app.buttons["main.rail.import"].tap()
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소"])).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the rail did not open the file picker")
@@ -71,11 +72,13 @@ final class HomeGuidingCardsTests: XCTestCase {
     @MainActor
     func testDownloadCardOpensStoreAndReturnsHome() throws {
         UITestSupport.revealHomeCard(.download, in: app).tap()
-        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "download card did not open the store")
-        XCTAssertFalse(home.exists, "still on home after tapping the download card")
+        XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.storeTab(in: app), timeout: 10),
+                      "download card did not open the store")
+        XCTAssertFalse(app.scrollViews["main.packList"].exists, "the pack list still shows after tapping the download card")
+        XCTAssertFalse(backButton.exists, "the store tab has a back button")
         UITestSupport.attachScreenshot("store-from-card", to: self)
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "back from the store did not arrive home")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
+        XCTAssertTrue(app.scrollViews["main.packList"].waitForExistence(timeout: 10), "the pack list did not come back")
     }
 
     @MainActor
@@ -118,15 +121,16 @@ final class HomeGuidingCardsTests: XCTestCase {
         XCTAssertTrue(card.isHittable, "download card is covered after the keyboard went away")
         UITestSupport.attachScreenshot("search-empty", to: self)
         card.tap()
-        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "download card in empty search did not open the store")
+        XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.storeTab(in: app), timeout: 10),
+                      "download card in empty search did not open the store")
     }
 
     @MainActor
     func testSettingsStillOpensFromHome() throws {
-        home.tap()
-        XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "settings never opened")
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "back from settings did not arrive home")
+        XCTAssertTrue(UITestSupport.openSettings(in: app), "settings never opened")
+        XCTAssertTrue(home.isSelected, "the rail does not mark settings as shown")
+        XCTAssertFalse(backButton.exists, "the settings tab has a back button")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
     }
 
     @MainActor

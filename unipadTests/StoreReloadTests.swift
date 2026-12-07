@@ -3,8 +3,8 @@ import os
 import Testing
 @testable import unipad
 
-/// The store reads its list again each time its screen shows, including when a screen opened over it
-/// (the device screen from the connection banner, a play link) closes. Reading it again must not
+/// The store reads its list again each time its tab shows, including when play or the device screen
+/// opened over it closes. Reading it again must not
 /// forget a download that is running or failed, nor the selected row.
 @MainActor
 struct StoreReloadTests {
@@ -98,10 +98,10 @@ struct StoreReloadTests {
 
         let after = try row(vm)
         #expect(after.downloading, "the running download is no longer shown")
-        #expect(after.playText == before.playText)
-        #expect(after.flagColorOverride == before.flagColorOverride)
+        #expect(after.receivedBytes == before.receivedBytes)
+        #expect(after.totalBytes == before.totalBytes)
         #expect(vm.selectedItem?.id == packId)
-        #expect(vm.storeItems.contains { $0.downloading }, "the back button no longer sees a running download")
+        #expect(vm.downloadsProgress != nil, "the rail no longer sees a running download")
 
         vm.startDownload(after)
         try await Task.sleep(for: .milliseconds(300))
@@ -137,8 +137,7 @@ struct StoreReloadTests {
 
         let after = try row(vm)
         #expect(after.downloadFailed)
-        #expect(after.listFlagText == String(localized: "failed"))
-        #expect(after.flagColorOverride == AppColors.red)
+        #expect(after.statusText == String(localized: "failed"))
         #expect(vm.selectedItem?.id == packId)
     }
 }

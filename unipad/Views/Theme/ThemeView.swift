@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ThemeView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.closeScreen) private var closeScreen
     @State private var vm = ThemeViewModel()
     @State private var showDeleteConfirmation = false
     @State private var deleteTarget: ThemeViewModel.ThemeItem?
@@ -69,7 +70,7 @@ struct ThemeView: View {
 
     private var themeListPanel: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ScreenHeader(String(localized: "theme"), onBack: { router.pop() }) {
+            ScreenHeader(String(localized: "theme"), onBack: { if let closeScreen { closeScreen() } else { router.pop() } }) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.25)) {
                     vm.selectedIndex = vm.themes.count
@@ -92,7 +93,6 @@ struct ThemeView: View {
                                     vm.selectedIndex = index
                                 }
                             },
-                            onApply: { vm.applyTheme(at: index) },
                             onLongPress: theme.isDeletable ? {
                                 deleteTarget = theme
                                 showDeleteConfirmation = true
@@ -102,6 +102,23 @@ struct ThemeView: View {
 
                     addThemeGuideItem
                 }
+            }
+
+            if vm.selectedIndex < vm.themes.count && vm.selectedIndex != vm.appliedIndex {
+                Button {
+                    vm.applyTheme(at: vm.selectedIndex)
+                } label: {
+                    Label(String(localized: "apply"), systemImage: "checkmark")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(AppColors.onLogoOrange)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(AppColors.logoOrange, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+                .transition(.opacity)
+                .accessibilityIdentifier("theme.apply")
             }
         }
         .padding(.vertical, 24)
@@ -412,7 +429,6 @@ private struct ThemeListItemView: View {
     let isSelected: Bool
     let isApplied: Bool
     var onTap: () -> Void
-    var onApply: () -> Void
     var onLongPress: (() -> Void)?
 
     var body: some View {
@@ -464,33 +480,23 @@ private struct ThemeListItemView: View {
 
                 if isApplied {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 20))
-                        .foregroundStyle(AppColors.orange)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(AppColors.white)
                         .padding(.trailing, 4)
+                        .accessibilityLabel(String(localized: "apply"))
                 }
-            }
-
-            if isSelected && !isApplied {
-                Button(action: onApply) {
-                    Text(String(localized: "apply"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 30)
-                        .background(AppColors.orange)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(PlainButtonStyle())
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(isSelected ? Color.white.opacity(0.12) : .clear)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(isSelected ? AppColors.orange : .clear, lineWidth: 1.5)
-        )
+        .background(isSelected ? AppColors.darkSurfaceHigh : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Capsule()
+                    .fill(AppColors.logoCyan)
+                    .frame(width: 4, height: 30)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             onTap()

@@ -23,6 +23,7 @@ final class OpenSourceLicensesUITests: XCTestCase {
         XCTAssertTrue(home.waitForExistence(timeout: 30), "home never appeared")
         home.tap()
         XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "settings never opened")
+        UITestSupport.chooseSettingsCategory("Information", in: app)
     }
 
     private func button(titled title: String) -> XCUIElement {

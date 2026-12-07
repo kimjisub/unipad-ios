@@ -401,3 +401,6 @@
 "sound_preparation_play" = "재생";
 "sound_preparation_pause" = "일시 중지";
 "sound_preparation_all_failed" = "이 팩의 소리를\n열 수 없습니다";
+"main_tab_library" = "보관함";
+"retry" = "다시 시도";
+"store_show_in_library" = "보관함에서 보기";
