@@ -318,6 +318,29 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
         }
     }
 
+    /// At the default text size a recognised Launchpad's model source sits at the foot of the left column,
+    /// where an iPhone in landscape can show only a sliver of it at first: scrolling the column brings all
+    /// of it into view, in both languages.
+    @MainActor
+    func testRecognisedSourceIsReachableAtTheDefaultTextSize() throws {
+        for language in ["en", "ko"] {
+            let name = "\(language)-default-automatic"
+            let labels = try openSelection(with: "Launchpad MK2", language: language)
+            XCTAssertTrue(waitForStatus(containing: labels.connected("Launchpad MK2")), name)
+            XCTAssertTrue(source.waitForExistence(timeout: 5), "\(name): no model source")
+            XCTAssertEqual(source.label, labels.automatic, name)
+            let report = XCTAttachment(string: "window \(try app.windows.firstMatch.snapshot().frame)"
+                                       + "\ncolumn \(try column.snapshot().frame)\nsource \(try source.snapshot().frame)")
+            report.name = "\(name)-frames-before"
+            report.lifetime = .keepAlways
+            add(report)
+            attachWindow("\(name)-before")
+            try reach(source, name)
+            attachWindow("\(name)-reached")
+            app.terminate()
+        }
+    }
+
     @MainActor
     private func checkLongStatus(_ name: String, _ labels: Labels) throws {
         let help = app.buttons["midi.help.open"]
