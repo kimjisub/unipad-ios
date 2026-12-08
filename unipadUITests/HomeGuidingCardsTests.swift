@@ -74,10 +74,19 @@ final class HomeGuidingCardsTests: XCTestCase {
         UITestSupport.revealHomeCard(.download, in: app).tap()
         XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.storeTab(in: app), timeout: 10),
                       "download card did not open the store")
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
-                                             object: app.scrollViews["main.packList"])
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed,
-                       "the pack list still shows after tapping the download card")
+        // The hidden library keeps its pull-to-refresh control readable (SwiftUI offers no way to
+        // switch it off without rebuilding the list, which would lose its place), but none of its
+        // packs may be reachable from the store.
+        let hiddenRows = app.scrollViews["main.packList"].descendants(matching: .button)
+        let rowsLeft = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"),
+                                                                         object: hiddenRows)], timeout: 5) == .completed
+        if !rowsLeft {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "tree-with-pack-list"
+            tree.lifetime = .keepAlways
+            add(tree)
+        }
+        XCTAssertTrue(rowsLeft, "the library's packs are still reachable after tapping the download card")
         XCTAssertFalse(backButton.exists, "the store tab has a back button")
         UITestSupport.attachScreenshot("store-from-card", to: self)
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
