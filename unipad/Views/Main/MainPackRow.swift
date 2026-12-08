@@ -74,9 +74,8 @@ struct MainPackRow: View {
         Button(action: onPreview) {
             Image(systemName: isListening ? "waveform" : "livephoto.play")
                 .font(.system(size: 18))
-                .foregroundStyle(isListening ? AppColors.background1 : AppColors.white)
-                .frame(width: 34, height: 34)
-                .background(isListening ? AppColors.logoCyan : AppColors.background2, in: Circle())
+                // No fill: the row's bar is its one cyan mark and play stays the brightest thing.
+                .foregroundStyle(isListening ? AppColors.white : AppColors.textPrimary)
                 .frame(width: MainLayout.touchSize, height: MainLayout.touchSize)
                 .contentShape(Rectangle())
         }

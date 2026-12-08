@@ -120,7 +120,7 @@
 "main_sort_descending %@" = "%@, turun";
 "main_more" = "Lainnya";
 "main_preview_stop" = "Hentikan pratinjau";
-"main_preview_play" = "Dengarkan lagi";
+"main_preview_play" = "Putar pratinjau";
 "main_empty_title" = "Mainkan UniPack pertama Anda";
 "main_empty_guide_link" = "Panduan memulai";
 "unipack_play" = "Play";

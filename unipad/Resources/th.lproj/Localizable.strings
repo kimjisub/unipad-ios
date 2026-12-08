@@ -120,7 +120,7 @@
 "main_sort_descending %@" = "%@, จากมากไปน้อย";
 "main_more" = "เพิ่มเติม";
 "main_preview_stop" = "หยุดฟังตัวอย่าง";
-"main_preview_play" = "ฟังตัวอย่างอีกครั้ง";
+"main_preview_play" = "ฟังตัวอย่าง";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

@@ -27,7 +27,7 @@ final class HomePreviewUITests: XCTestCase {
         expect(preview, label: "Stop preview", "choosing the pack must start its preview")
         UITestSupport.attachScreenshot("preview-1-listening", to: self)
         preview.tap()
-        expect(preview, label: "Listen again", "the mark must stop the preview")
+        expect(preview, label: "Play preview", "the mark must stop the preview")
         UITestSupport.attachScreenshot("preview-2-stopped", to: self)
         preview.tap()
         expect(preview, label: "Stop preview", "the mark must start the preview again")
@@ -42,7 +42,7 @@ final class HomePreviewUITests: XCTestCase {
         XCTAssertTrue(exit.waitForExistence(timeout: 5))
         exit.tap()
         XCTAssertTrue(UITestSupport.waitUntilHittable(title, timeout: 15), "the main screen did not come back")
-        expect(preview, label: "Listen again", "coming back from play must not resume the preview")
+        expect(preview, label: "Play preview", "coming back from play must not resume the preview")
         UITestSupport.attachScreenshot("preview-3-after-play", to: self)
     }
 

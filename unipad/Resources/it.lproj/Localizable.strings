@@ -120,7 +120,7 @@
 "main_sort_descending %@" = "%@, decrescente";
 "main_more" = "Altro";
 "main_preview_stop" = "Ferma anteprima";
-"main_preview_play" = "Ascolta di nuovo";
+"main_preview_play" = "Riproduci anteprima";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";
