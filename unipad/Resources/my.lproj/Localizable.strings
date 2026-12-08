@@ -6,11 +6,6 @@
 "errOccur" = "အမှားတစ်ခုဖြစ်ပွားခဲ့သည်။";
 "importing" = "ထည့်သွင်းနေသည်";
 "loading" = "ဖွင့်နေသည်";
-"loading_phase_info" = "အချက်အလက် ဖတ်နေသည်…";
-"loading_phase_keysound" = "အသံများ ဖွင့်နေသည်…";
-"loading_phase_keyled" = "LED များ ဖွင့်နေသည်…";
-"loading_phase_autoplay" = "အလိုအလျောက်ဖွင့်ခြင်း ဖွင့်နေသည်…";
-"loading_phase_audio" = "အော်ဒီယို ဖွင့်နေသည်…";
 "download" = "ဒေါင်းလုဒ်";
 "downloadWaiting" = "ဒေါင်းလုဒ်စောင့်နေသည်";
 "downloading" = "ဒေါင်းလုဒ်ဆွဲနေသည်";
@@ -83,7 +78,6 @@
 "stepPractice" = "အဆင့်";
 "feedbackLight" = "တုံ့ပြန်မှုမီး";
 "traceLog" = "ခြေရာ မှတ်တမ်းတင်ရန်";
-"traceLogClear" = "ချိန်းအားလုံး၏ ခြေရာများကို ရှင်းပြီးပါပြီ။";
 "record" = "အသံဖမ်း";
 "hideUI" = "UI ဖျောက်";
 "watermark" = "ရေစာ";
@@ -294,18 +288,16 @@
 "trace_lines" = "မျဉ်းများနှင့် အစက်များ";
 "trace_clear_all" = "ခြေရာအားလုံး ရှင်းရန်";
 
-"autoMappingConfirmTitle" = "အလိုအလျောက်တီးခတ်မှုကို ချိန်ညှိမလား။";
-"autoMappingConfirmMessage" = "စောင့်ချိန်ကို အသံအရှည်ဖြင့် အစားထိုးပါမည်။ လက်ရှိတီးခတ်မှုကို အရန်သိမ်းပါမည်။ တစ်ပြိုင်တည်းနှိပ်ထားသော ပက်ဒ်များသည် တစ်ပြိုင်တည်းရှိနေပါမည်။";
+"autoMappingConfirmTitle" = "အလိုအလျောက်တီးခတ်မှုကို အသံအရှည်နှင့် ချိန်ညှိမလား။";
 "autoMappingApply" = "ချိန်ညှိရန်";
-"autoMappingSaved" = "အလိုအလျောက်တီးခတ်မှုကို သိမ်းပြီးပါပြီ။ မီနူးမှ ယခင်ဗားရှင်းကို ပြန်ယူနိုင်ပါသည်။";
-"autoMappingFailed" = "မသိမ်းနိုင်ပါ။ ရှိပြီးသားတီးခတ်မှု မပြောင်းလဲပါ။";
+"autoMappingSaved" = "အလိုအလျောက်တီးခတ်မှုကို ချိန်ညှိပြီးပါပြီ";
+"autoMappingFailed" = "အလိုအလျောက်တီးခတ်မှုကို မချိန်ညှိနိုင်ပါ";
 "autoPlayRestore" = "ယခင်အလိုအလျောက်တီးခတ်မှု ပြန်ယူရန်";
-"autoPlayNoBackup" = "သိမ်းထားသော အရန်မရှိပါ";
-"autoPlayRestoreConfirmTitle" = "ယခင်အရန်ကို ပြန်ယူမလား။";
-"autoPlayRestoreConfirmMessage" = "လက်ရှိတီးခတ်မှုနှင့် နေရာလဲပါမည်။ ပြန်ယူပြီးနောက် ထပ်လဲနိုင်ပါသည်။";
+"autoPlayRestoreConfirmTitle" = "ယခင်အလိုအလျောက်တီးခတ်မှုကို ပြန်ယူမလား။";
 "autoPlayRestoreApply" = "ပြန်ယူရန်";
-"autoPlayRestored" = "ယခင်တီးခတ်မှုကို ပြန်ယူပြီးပါပြီ။ မီနူးမှ ထပ်လဲနိုင်ပါသည်။";
-"autoPlayRestoreFailed" = "ပြန်မယူနိုင်ပါ။ လက်ရှိတီးခတ်မှုနှင့် အရန် မပြောင်းလဲပါ။";
+"autoPlayRestored" = "ယခင်အလိုအလျောက်တီးခတ်မှုကို ပြန်ယူပြီးပါပြီ";
+"autoPlayRestoreFailed" = "ပြန်မယူနိုင်ပါ";
+"autoPlayUndo" = "နောက်ပြန်ရန်";
 "sound_load_too_large %lld" = "အလွန်ရှည် သို့မဟုတ် ကြီးလွန်းသော အသံ %lld ခုကို မဖွင့်ပါ";
 "sound_load_unreadable %lld" = "အသံ %lld ခု၏ ဖိုင်များကို မဖတ်နိုင်ပါ";
 "sound_load_undecodable %lld" = "အသံ %lld ခုကို မဖွင့်နိုင်ပါ";

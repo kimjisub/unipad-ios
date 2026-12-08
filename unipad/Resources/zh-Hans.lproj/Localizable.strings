@@ -6,11 +6,6 @@
 "errOccur" = "发生错误。";
 "importing" = "导入中";
 "loading" = "加载中";
-"loading_phase_info" = "读取信息中…";
-"loading_phase_keysound" = "加载音效中…";
-"loading_phase_keyled" = "加载LED中…";
-"loading_phase_autoplay" = "加载自动播放中…";
-"loading_phase_audio" = "加载音频中…";
 "download" = "下载";
 "downloadWaiting" = "等待下载";
 "downloading" = "下载中";
@@ -83,7 +78,6 @@
 "stepPractice" = "分步";
 "feedbackLight" = "反馈灯光";
 "traceLog" = "记录轨迹";
-"traceLogClear" = "已清除所有链的轨迹。";
 "record" = "录制";
 "hideUI" = "隐藏UI";
 "watermark" = "UI灯光";
@@ -294,18 +288,16 @@
 "trace_lines" = "线和点";
 "trace_clear_all" = "清除所有轨迹";
 
-"autoMappingConfirmTitle" = "调整自动演奏吗？";
-"autoMappingConfirmMessage" = "等待时间将替换为声音长度。当前自动演奏将备份。同时按下的打击垫仍将同时演奏。";
+"autoMappingConfirmTitle" = "按声音长度调整自动演奏吗？";
 "autoMappingApply" = "调整";
-"autoMappingSaved" = "已保存自动演奏。可从菜单恢复之前的版本。";
-"autoMappingFailed" = "无法保存。现有自动演奏保持不变。";
+"autoMappingSaved" = "已调整自动演奏";
+"autoMappingFailed" = "无法调整自动演奏";
 "autoPlayRestore" = "恢复之前的自动演奏";
-"autoPlayNoBackup" = "没有已保存的备份";
-"autoPlayRestoreConfirmTitle" = "恢复上次备份吗？";
-"autoPlayRestoreConfirmMessage" = "它将与当前自动演奏交换。恢复后仍可再次交换。";
+"autoPlayRestoreConfirmTitle" = "恢复之前的自动演奏吗？";
 "autoPlayRestoreApply" = "恢复";
-"autoPlayRestored" = "已恢复之前的自动演奏。可从菜单再次交换。";
-"autoPlayRestoreFailed" = "无法恢复。当前自动演奏和备份均保持不变。";
+"autoPlayRestored" = "已恢复之前的自动演奏";
+"autoPlayRestoreFailed" = "无法恢复自动演奏";
+"autoPlayUndo" = "撤销";
 "sound_load_too_large %lld" = "%lld 个过长或过大的声音不会播放";
 "sound_load_unreadable %lld" = "无法读取 %lld 个声音的文件";
 "sound_load_undecodable %lld" = "无法播放 %lld 个声音";

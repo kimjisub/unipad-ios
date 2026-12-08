@@ -33,9 +33,8 @@ final class AudioOutputUITests: XCTestCase {
                                missingMessage: "the isolated reference pack was not prepared")
         let grid = app.otherElements["playPadGrid"]
         // The menu and grid exist below the loading overlay. Wait for its
-        // actual text to disappear before asking the host to record any input.
-        let loading = app.staticTexts.matching(NSPredicate(
-            format: "label == %@ OR label BEGINSWITH %@", "Loading", "Loading audio")).firstMatch
+        // bar to disappear before asking the host to record any input.
+        let loading = app.progressIndicators["packLoadingProgress"]
         guard loading.waitForNonExistence(timeout: 30) else {
             throw NSError(domain: "AudioOutputCheck", code: 3,
                           userInfo: [NSLocalizedDescriptionKey: "audio loading did not finish before recording"])

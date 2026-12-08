@@ -6,11 +6,6 @@
 "errOccur" = "エラーが発生しました。";
 "importing" = "インポート中";
 "loading" = "読み込み中";
-"loading_phase_info" = "情報を読み込み中…";
-"loading_phase_keysound" = "サウンドを読み込み中…";
-"loading_phase_keyled" = "LEDを読み込み中…";
-"loading_phase_autoplay" = "オートプレイを読み込み中…";
-"loading_phase_audio" = "オーディオを読み込み中…";
 "download" = "ダウンロード";
 "downloadWaiting" = "ダウンロード待機中";
 "downloading" = "ダウンロード中";
@@ -83,7 +78,6 @@
 "stepPractice" = "ステップ";
 "feedbackLight" = "フィードバックライト";
 "traceLog" = "軌跡を記録";
-"traceLogClear" = "すべてのチェーンの軌跡を消去しました。";
 "record" = "録音";
 "hideUI" = "UIを非表示";
 "watermark" = "ウォーターマーク";
@@ -294,18 +288,16 @@
 "trace_lines" = "線と点";
 "trace_clear_all" = "すべての軌跡を消去";
 
-"autoMappingConfirmTitle" = "自動演奏を調整しますか？";
-"autoMappingConfirmMessage" = "待ち時間を音の長さに置き換えます。現在の自動演奏をバックアップします。同時に押したパッドは同時のままです。";
+"autoMappingConfirmTitle" = "自動演奏を音の長さに合わせますか？";
 "autoMappingApply" = "調整する";
-"autoMappingSaved" = "自動演奏を保存しました。メニューから以前のものに復元できます。";
-"autoMappingFailed" = "保存できませんでした。既存の自動演奏は変更されていません。";
+"autoMappingSaved" = "自動演奏を合わせました";
+"autoMappingFailed" = "自動演奏を合わせられませんでした";
 "autoPlayRestore" = "以前の自動演奏に復元";
-"autoPlayNoBackup" = "保存されたバックアップはありません";
-"autoPlayRestoreConfirmTitle" = "直前のバックアップに戻しますか？";
-"autoPlayRestoreConfirmMessage" = "現在の自動演奏と入れ替えます。復元後も再び入れ替えられます。";
+"autoPlayRestoreConfirmTitle" = "以前の自動演奏に復元しますか？";
 "autoPlayRestoreApply" = "復元する";
-"autoPlayRestored" = "以前の自動演奏に復元しました。メニューから再び入れ替えられます。";
-"autoPlayRestoreFailed" = "復元できませんでした。現在の自動演奏とバックアップは変更されていません。";
+"autoPlayRestored" = "以前の自動演奏に復元しました";
+"autoPlayRestoreFailed" = "復元できませんでした";
+"autoPlayUndo" = "元に戻す";
 "sound_load_too_large %lld" = "長すぎる・大きすぎるサウンド%lld個は再生しません";
 "sound_load_unreadable %lld" = "サウンド%lld個のファイルを読み込めません";
 "sound_load_undecodable %lld" = "サウンド%lld個を再生できません";
