@@ -2,37 +2,51 @@ import SwiftUI
 
 /// File details and retry confirmation stay inside the existing menu. Merely opening either
 /// page does not stop playback; only the explicit Load again action replaces the play model.
+/// Both pages say what is wrong in the menu row's words and let the buttons name what they do.
 struct SoundLoadMenuView: View {
     let report: SoundLoadReport
     /// Why playback stopped, else how many sounds failed: the menu row's words, kept as the title.
     let summary: String
     let onBack: () -> Void
     let onReload: () -> Void
-    @State private var confirmingReload = false
+    /// With no failed file to list, as when only the output stopped, the page opens on the
+    /// confirmation and going back leaves the page instead of showing an empty list.
+    @State private var confirmingReload: Bool
+
+    init(report: SoundLoadReport, summary: String, onBack: @escaping () -> Void, onReload: @escaping () -> Void) {
+        self.report = report
+        self.summary = summary
+        self.onBack = onBack
+        self.onReload = onReload
+        _confirmingReload = State(initialValue: report.entries.isEmpty)
+    }
+
+    private var hasFileList: Bool { !report.entries.isEmpty }
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 8) {
                 Button {
-                    if confirmingReload { confirmingReload = false } else { onBack() }
+                    if confirmingReload && hasFileList { confirmingReload = false } else { onBack() }
                 } label: {
                     Image(systemName: "chevron.left").frame(width: 44, height: 44)
                 }
                 .accessibilityLabel(Text(String(localized: "sound_preparation_back")))
                 .accessibilityIdentifier("soundLoadDetailsBack")
-                Text(confirmingReload ? String(localized: "sound_load_retry") : summary)
+                Text(summary)
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
             }
             if confirmingReload {
-                Text(String(localized: "sound_preparation_retry_message"))
-                    .fixedSize(horizontal: false, vertical: true)
-                // Loading again stops the performance, so it is the one primary action here.
+                // Loading again stops the performance, so it is the one primary action here and its
+                // name says so.
                 action(String(localized: "sound_preparation_retry_confirm"), id: "soundLoadConfirmReload", role: .primary) {
                     onReload()
                 }
-                action(String(localized: "cancel"), id: "soundLoadCancelReload", role: .secondary) { confirmingReload = false }
+                action(String(localized: "cancel"), id: "soundLoadCancelReload", role: .secondary) {
+                    if hasFileList { confirmingReload = false } else { onBack() }
+                }
             } else {
                 ForEach(report.entries, id: \.file) { entry in
                     VStack(alignment: .leading, spacing: 4) {

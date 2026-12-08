@@ -166,6 +166,10 @@ final class PlayViewModel {
     @ObservationIgnored private var suspendedPlayMode: PlayMode?
     @ObservationIgnored private var isAppAway = false
     @ObservationIgnored private var playbackResumeRequest: UUID?
+#if DEBUG || UNIPAD_RELEASE_TESTS
+    /// A UI test's way into the stopped states; see ReleaseTestSoundStop.
+    @ObservationIgnored private var releaseTestSoundStop: ReleaseTestSoundStop?
+#endif
     @ObservationIgnored private var userPausedTimedPlayback = false
 
     @ObservationIgnored private let usageSession: PlaySessionTracker
@@ -272,6 +276,11 @@ final class PlayViewModel {
         soundEngine = makeSoundEngine(pack, chain, SoundLoadingAdapter(viewModel: self))
         soundEngine?.onInterruption = { [weak self] in self?.handleAudioInterruption($0) }
         soundEngine?.onOutputRecovery = { [weak self] in self?.handleOutputRecovery($0) }
+#if DEBUG || UNIPAD_RELEASE_TESTS
+        releaseTestSoundStop = ReleaseTestSoundStop.configured { [weak self] kind in
+            Task { @MainActor [weak self] in self?.stopForReleaseTest(kind) }
+        }
+#endif
         if let snapshot = soundEngine?.preparationSnapshot { onSoundPreparationUpdate(snapshot) }
 
         if pack.keyLedExist {
@@ -1463,6 +1472,7 @@ final class PlayViewModel {
 #if DEBUG || UNIPAD_RELEASE_TESTS
         ReleaseTestSupport.soundLoadGate?.cancel()
         ReleaseTestSupport.preparationGate?.cancel()
+        releaseTestSoundStop = nil
 #endif
         chain.clearObservers()
         // Last, so a crash in the teardown on this thread still reports the play window. The
@@ -1614,6 +1624,21 @@ final class PlayViewModel {
         removeAllGuide()
         ledInit()
     }
+
+#if DEBUG || UNIPAD_RELEASE_TESTS
+    /// Takes the path a real stop takes: an output that failed to restart, or the first sound
+    /// autoplay started with going missing while it plays.
+    private func stopForReleaseTest(_ kind: ReleaseTestSoundStop.Kind) {
+        switch kind {
+        case .output:
+            handleOutputRecovery(false)
+        case .autoplay:
+            guard let identity = preparationNotice.successfulAtStart.sorted().first,
+                  preparationNotice.neededSoundLost(identity) else { return }
+            stopAutoPlayAfterSoundLoss()
+        }
+    }
+#endif
 
     private func handleOutputRecovery(_ recovered: Bool) {
         guard enable else { return }
