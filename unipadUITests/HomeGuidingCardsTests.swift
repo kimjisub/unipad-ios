@@ -63,6 +63,8 @@ final class HomeGuidingCardsTests: XCTestCase {
         XCTAssertTrue(UITestSupport.waitUntilSelected(store, timeout: 10), "the rail did not open the store")
         XCTAssertFalse(app.buttons["main.rail.import"].exists, "the library's import stays on the store tab")
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
+        XCTAssertFalse(app.scrollViews["store.list"].exists, "the store's list is still reachable from the library")
+        XCTAssertFalse(app.buttons["store.pack.download"].exists, "the store's panel is still reachable from the library")
         app.buttons["main.rail.import"].tap()
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소"])).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the rail did not open the file picker")
@@ -87,6 +89,7 @@ final class HomeGuidingCardsTests: XCTestCase {
             add(tree)
         }
         XCTAssertTrue(rowsLeft, "the library's packs are still reachable after tapping the download card")
+        XCTAssertFalse(app.buttons["main.guide.download"].exists, "the library's cards are still reachable from the store")
         XCTAssertFalse(backButton.exists, "the store tab has a back button")
         UITestSupport.attachScreenshot("store-from-card", to: self)
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
