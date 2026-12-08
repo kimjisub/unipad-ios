@@ -296,6 +296,7 @@ final class MainViewModel {
     /// Adds the saved record (bookmark, play count) to the packs that were read and shows them.
     private func publish(_ packs: [ReadPack]) {
         let repo = modelContainer.map { UnipackRepository(modelContainer: $0) }
+        preview.forgetSilentPacks()
         loadedItems = packs.map { read in
             let entity = try? repo?.getOrCreate(id: read.pack.id)
             return UniPackItem(

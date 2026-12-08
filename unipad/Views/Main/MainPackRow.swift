@@ -9,6 +9,8 @@ struct MainPackRow: View {
     let isBookmarked: Bool
     let isSelected: Bool
     let hasError: Bool
+    /// False once the pack's autoplay turned out to have nothing to hear; its lights still play.
+    var canPreview = true
     var isListening = false
     var onTap: () -> Void
     var onPreview: () -> Void = {}
@@ -68,7 +70,7 @@ struct MainPackRow: View {
     }
 
     /// The chosen pack's autoplay mark is the button for its preview.
-    private var showsPreview: Bool { isSelected && hasAutoPlay }
+    private var showsPreview: Bool { isSelected && hasAutoPlay && canPreview }
 
     private var previewButton: some View {
         Button(action: onPreview) {

@@ -360,11 +360,11 @@ struct MainView: View {
                                 ? item.unipack.getPathString()
                                 : item.unipack.producerName,
                             hasLed: item.unipack.keyLedExist,
-                            hasAutoPlay: item.unipack.autoPlayExist
-                                && !vm.preview.silentPackIDs.contains(item.id),
+                            hasAutoPlay: item.unipack.autoPlayExist,
                             isBookmarked: item.isBookmarked,
                             isSelected: isSelected,
                             hasError: item.unipack.criticalError,
+                            canPreview: !vm.preview.silentPackIDs.contains(item.id),
                             isListening: vm.preview.listeningPackID == item.id,
                             onTap: {
                                 isSearchFocused = false

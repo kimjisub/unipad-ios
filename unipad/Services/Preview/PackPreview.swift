@@ -76,6 +76,11 @@ final class PackPreview {
         if !wasListening { start(pack, delayMs: 0, detail: detail) }
     }
 
+    /// The library was read again: a pack fixed in place may have sounds now.
+    func forgetSilentPacks() {
+        if !silentPackIDs.isEmpty { silentPackIDs = [] }
+    }
+
     func stop() {
         generation += 1
         listeningPackID = nil
@@ -143,7 +148,8 @@ final class PackPreview {
                 let left = event.ms - (now() - began)
                 if left <= 0 { break }
                 do { try await sleep(min(left, 20)) } catch { return }
-                guard self.generation == generation else { return }
+                // An output that stopped by itself (a new route, a lost audio server) ends the preview.
+                guard self.generation == generation, output.isOpen else { return }
             }
             switch event.action {
             case .start(let pad, let sound):
@@ -218,8 +224,11 @@ protocol PackPreviewOutput: AnyObject {
     func open() async -> Bool
     func play(_ buffer: AVAudioPCMBuffer, pad: PackPreviewPlan.Pad, repeats: SoundRepeat)
     func release(x: Int, y: Int)
+    /// False before `open()` succeeds, after `close()`, and once the output stops by itself.
+    var isOpen: Bool { get }
     var isSounding: Bool { get }
-    /// Silent at once. Safe at any time, including while `open()` is under way.
+    /// Silent at once when open; while `open()` is still under way the engine is never touched here,
+    /// it is taken down after the opening on the same worker.
     func close()
 }
 
@@ -245,8 +254,9 @@ final class PackPreviewEngine: PackPreviewOutput {
     private let worker = AudioSessionWorker.shared
     private var voices = [Voice](repeating: Voice(), count: voiceCount)
     private var nextPlayID = 1
-    private var isOpen = false
+    private(set) var isOpen = false
     private var isClosed = false
+    private var configurationObserver: NSObjectProtocol?
 
     func open() async -> Bool {
         guard !isClosed else { return false }
@@ -274,6 +284,19 @@ final class PackPreviewEngine: PackPreviewOutput {
             }, then: { continuation.resume(returning: $0) })
         }
         isOpen = started && !isClosed
+        if isOpen {
+            // A new output (earphones connected, a changed sample rate) stops the engine. The preview
+            // does not restart it: it ends, so the mark does not stay on with nothing to hear.
+            configurationObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.isOpen else { return }
+                    logger.notice("preview engine stopped by a configuration change")
+                    self.isOpen = false
+                }
+            }
+        }
         return isOpen
     }
 
@@ -321,10 +344,15 @@ final class PackPreviewEngine: PackPreviewOutput {
 
     func close() {
         guard !isClosed else { return }
+        let wasOpen = isOpen
         isClosed = true
         isOpen = false
-        // Silent now; the engine itself is taken down where blocking holds nothing up.
-        engine.mainMixerNode.outputVolume = 0
+        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
+        configurationObserver = nil
+        // Silent now; the engine itself is taken down where blocking holds nothing up. Before `open()`
+        // has finished the worker is still building the engine, and nothing has been scheduled to
+        // sound, so the main thread leaves it alone.
+        if wasOpen { engine.mainMixerNode.outputVolume = 0 }
         let engine = self.engine, nodes = self.nodes
         worker.run {
             for node in nodes where node.engine != nil {

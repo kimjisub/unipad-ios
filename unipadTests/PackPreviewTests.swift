@@ -9,25 +9,35 @@ struct PackPreviewTests {
     private final class Output: PackPreviewOutput {
         var played: [PackPreviewPlan.Pad] = []
         var closed = false
+        var isOpen = false
         var isSounding = false
-        func open() async -> Bool { !closed }
+        func open() async -> Bool {
+            isOpen = !closed
+            return isOpen
+        }
         func play(_ buffer: AVAudioPCMBuffer, pad: PackPreviewPlan.Pad, repeats: SoundRepeat) {
             if !closed { played.append(pad) }
         }
         func release(x: Int, y: Int) {}
-        func close() { closed = true }
+        func close() {
+            closed = true
+            isOpen = false
+        }
     }
 
     private final class Pack: UniPack {
         private let path: String
-        init(_ path: String, presses: Int = 1) {
+        init(_ path: String, presses: Int = 1, apartMs: Int = 0) {
             self.path = path
             super.init()
             let sound = Sound(file: URL(fileURLWithPath: "/\(path).wav"), loop: 0)
             var sounds = Deque<Sound>()
             sounds.append(sound)
             soundTable = [[[sounds]]]
-            autoPlayTable = AutoPlay(elements: (0..<presses).map { _ in .on(x: 0, y: 0, currChain: 0, num: 0) })
+            autoPlayTable = AutoPlay(elements: (0..<presses).flatMap { index -> [AutoPlay.Element] in
+                let press = AutoPlay.Element.on(x: 0, y: 0, currChain: 0, num: 0)
+                return index == 0 || apartMs == 0 ? [press] : [.delay(delay: apartMs), press]
+            })
         }
         override var id: String { path }
         override func getPathString() -> String { path }
@@ -135,6 +145,38 @@ struct PackPreviewTests {
         try await until { preview.silentPackIDs.contains("empty") }
         #expect(preview.listeningPackID == nil)
         #expect(outputs.all.isEmpty)
+    }
+
+    @Test func anOutputThatStopsByItselfEndsThePreview() async throws {
+        let outputs = Outputs()
+        let preview = preview(outputs)
+        preview.selected(Pack("long", presses: 2, apartMs: 20_000)) {}
+        try await until { outputs.all.first?.played.count == 1 }
+        // As a new route stops the engine: the next sound is 20 s away, the mark must not wait for it.
+        outputs.all.first?.isOpen = false
+        try await until { preview.listeningPackID == nil }
+        #expect(outputs.all.first?.played.count == 1)
+    }
+
+    @Test func libraryReadAgainForgetsSilentPacks() async throws {
+        let preview = preview(Outputs())
+        preview.selected(Pack("empty", presses: 0)) {}
+        try await until { preview.silentPackIDs.contains("empty") }
+        preview.forgetSilentPacks()
+        #expect(preview.silentPackIDs.isEmpty)
+    }
+
+    /// Closing while the worker is still building the engine leaves the engine to the worker.
+    @Test func theEngineClosedWhileOpeningStaysClosed() async {
+        for yields in 0..<10 {
+            let engine = PackPreviewEngine()
+            let opening = Task { await engine.open() }
+            // A different moment of the opening each round, from before it starts to deep inside it.
+            for _ in 0..<yields { await Task.yield() }
+            engine.close()
+            #expect(await opening.value == false)
+            #expect(!engine.isOpen)
+        }
     }
 
     @Test func passingOverPacksByKeyPlaysOnlyTheLast() async throws {
