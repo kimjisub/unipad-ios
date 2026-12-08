@@ -116,6 +116,8 @@
 "main_search_close" = "Đóng tìm kiếm";
 "main_sort" = "Sắp xếp";
 "main_sort_hint" = "Chọn lại cùng một mục để đảo thứ tự";
+"main_sort_ascending %@" = "%@, tăng dần";
+"main_sort_descending %@" = "%@, giảm dần";
 "main_more" = "Thêm";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

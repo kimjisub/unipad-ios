@@ -116,6 +116,8 @@
 "main_search_close" = "検索を閉じる";
 "main_sort" = "並べ替え";
 "main_sort_hint" = "同じ項目をもう一度選ぶと順序が逆になります";
+"main_sort_ascending %@" = "%@、昇順";
+"main_sort_descending %@" = "%@、降順";
 "main_more" = "その他";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

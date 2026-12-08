@@ -116,6 +116,8 @@
 "main_search_close" = "Aramayı kapat";
 "main_sort" = "Sırala";
 "main_sort_hint" = "Sırayı tersine çevirmek için aynı seçeneği yeniden seçin";
+"main_sort_ascending %@" = "%@, artan";
+"main_sort_descending %@" = "%@, azalan";
 "main_more" = "Daha fazla";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

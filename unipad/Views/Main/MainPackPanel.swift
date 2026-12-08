@@ -36,14 +36,14 @@ struct MainPackPanel: View {
     }
 
     /// The facts the panel shows, at most six, in order.
-    enum Fact: Equatable {
+    nonisolated enum Fact: Equatable {
         case padSize, chain, sounds, leds, playCount, lastPlayed, fileSize, downloaded
     }
 
     /// A pack that was played shows how often and when; one that never was shows its size and when it arrived
     /// in those places instead, so no tile reads 0 or a dash. LED events show only for a pack that has LEDs.
-    static func facts(openCount: Int64, lastOpenedAt: Date?, hasLed: Bool,
-                      hasFileSize: Bool, createdAt: Date?) -> [Fact] {
+    nonisolated static func facts(openCount: Int64, lastOpenedAt: Date?, hasLed: Bool,
+                                  hasFileSize: Bool, createdAt: Date?) -> [Fact] {
         var facts: [Fact] = [.padSize, .chain, .sounds]
         if hasLed { facts.append(.leds) }
         if openCount > 0 {

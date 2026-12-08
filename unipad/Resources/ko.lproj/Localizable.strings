@@ -116,6 +116,8 @@
 "main_search_close" = "검색 닫기";
 "main_sort" = "정렬";
 "main_sort_hint" = "고른 항목을 다시 누르면 순서가 바뀝니다";
+"main_sort_ascending %@" = "%@, 오름차순";
+"main_sort_descending %@" = "%@, 내림차순";
 "main_more" = "더보기";
 "main_empty_title" = "첫 유니팩을 연주해 보세요";
 "main_empty_guide_link" = "시작 안내 보기";

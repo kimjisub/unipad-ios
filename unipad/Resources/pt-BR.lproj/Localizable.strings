@@ -116,6 +116,8 @@
 "main_search_close" = "Fechar busca";
 "main_sort" = "Ordenar";
 "main_sort_hint" = "Escolha a mesma opção de novo para inverter a ordem";
+"main_sort_ascending %@" = "%@, crescente";
+"main_sort_descending %@" = "%@, decrescente";
 "main_more" = "Mais";
 "main_empty_title" = "Toque seu primeiro UniPack";
 "main_empty_guide_link" = "Guia para começar";

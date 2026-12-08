@@ -132,7 +132,9 @@ final class MainSearchUITests: XCTestCase {
         let waited = XCTWaiter().wait(for: [updated, measured], timeout: 10)
         UITestSupport.attachScreenshot("09b-panel-after-play", to: self)
         XCTAssertEqual(waited, .completed, "panel play count '\(panelPlayCount.value ?? "")' (expected \(expectedCount)) or its sound/LED counts never settled")
-        XCTAssertEqual(panelLastPlayed.value as? String, "Today", "panel last played was not updated to today")
+        // A play just before midnight reads "Yesterday" once the day turns.
+        XCTAssertTrue(["Today", "Yesterday"].contains(panelLastPlayed.value as? String ?? ""),
+                      "panel last played was not updated to today: \(panelLastPlayed.value ?? "nil")")
 
         clearSearch()
         expectOnly([Self.faded, Self.sunflower, Self.spring], "10-cleared-after-play")

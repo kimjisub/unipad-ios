@@ -116,6 +116,8 @@
 "main_search_close" = "ရှာဖွေမှု ပိတ်ရန်";
 "main_sort" = "စီရန်";
 "main_sort_hint" = "အစဉ်ပြောင်းပြန်လှန်ရန် ထိုအရာကို ထပ်ရွေးပါ";
+"main_sort_ascending %@" = "%@၊ ငယ်စဉ်ကြီးလိုက်";
+"main_sort_descending %@" = "%@၊ ကြီးစဉ်ငယ်လိုက်";
 "main_more" = "နောက်ထပ်";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

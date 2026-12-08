@@ -116,6 +116,8 @@
 "main_search_close" = "Tutup carian";
 "main_sort" = "Isih";
 "main_sort_hint" = "Pilih sekali lagi pilihan yang sama untuk menterbalikkan susunan";
+"main_sort_ascending %@" = "%@, menaik";
+"main_sort_descending %@" = "%@, menurun";
 "main_more" = "Lagi";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

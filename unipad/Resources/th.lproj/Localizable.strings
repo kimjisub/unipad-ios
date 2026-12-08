@@ -116,6 +116,8 @@
 "main_search_close" = "ปิดการค้นหา";
 "main_sort" = "เรียงลำดับ";
 "main_sort_hint" = "เลือกรายการเดิมอีกครั้งเพื่อกลับลำดับ";
+"main_sort_ascending %@" = "%@, จากน้อยไปมาก";
+"main_sort_descending %@" = "%@, จากมากไปน้อย";
 "main_more" = "เพิ่มเติม";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

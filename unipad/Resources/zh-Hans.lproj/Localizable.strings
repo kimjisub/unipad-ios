@@ -116,6 +116,8 @@
 "main_search_close" = "关闭搜索";
 "main_sort" = "排序";
 "main_sort_hint" = "再次选择同一项可颠倒顺序";
+"main_sort_ascending %@" = "%@，升序";
+"main_sort_descending %@" = "%@，降序";
 "main_more" = "更多";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

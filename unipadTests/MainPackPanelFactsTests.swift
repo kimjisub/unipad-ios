@@ -3,6 +3,7 @@ import Testing
 @testable import unipad
 
 /// Which facts the selected pack's panel shows, and how a size reads in one of its tiles.
+@MainActor
 struct MainPackPanelFactsTests {
     private let day = Date(timeIntervalSince1970: 1_800_000_000)
 
