@@ -52,7 +52,8 @@ final class StoreDownloadFailureUITests: XCTestCase {
     func testFailureOnAnotherTabMarksTheStoreTab() throws {
         XCUIDevice.shared.orientation = .landscapeLeft
         app = XCUIApplication()
-        app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments()
+        // The 404 arrives 3 s late, after the test has left the store.
+        app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments() + ["-UniPadReleaseLateFailure", "YES"]
         app.launch()
         UITestSupport.dismissSystemAlerts()
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30), "home never appeared")

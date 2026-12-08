@@ -63,7 +63,17 @@ final class HomeGuidingCardsTests: XCTestCase {
         XCTAssertTrue(UITestSupport.waitUntilSelected(store, timeout: 10), "the rail did not open the store")
         XCTAssertFalse(app.buttons["main.rail.import"].exists, "the library's import stays on the store tab")
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
-        XCTAssertFalse(app.scrollViews["store.list"].exists, "the store's list is still reachable from the library")
+        // As with the hidden library, the store's list may stay readable, but none of its packs may be reachable.
+        let hiddenRows = UITestSupport.storeRows(in: app.scrollViews["store.list"])
+        let rowsLeft = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"),
+                                                                         object: hiddenRows)], timeout: 5) == .completed
+        if !rowsLeft {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "tree-with-store-list"
+            tree.lifetime = .keepAlways
+            add(tree)
+        }
+        XCTAssertTrue(rowsLeft, "the store's packs are still reachable from the library")
         XCTAssertFalse(app.buttons["store.pack.download"].exists, "the store's panel is still reachable from the library")
         app.buttons["main.rail.import"].tap()
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소"])).firstMatch

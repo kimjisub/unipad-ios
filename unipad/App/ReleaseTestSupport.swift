@@ -485,6 +485,11 @@ private final class ReleaseURLProtocol: URLProtocol, @unchecked Sendable {
                 deliverSlowly(body, url: url)
                 return
             }
+            if status == 404, UserDefaults.standard.bool(forKey: "UniPadReleaseLateFailure") {
+                // Fails after the user has had time to leave the store.
+                deliverLate(status: status, url: url)
+                return
+            }
             let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
                                            headerFields: ["Content-Type": contentType, "Content-Length": String(body.count)])!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -494,6 +499,21 @@ private final class ReleaseURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: error)
         }
     }
+    private func deliverLate(status: Int, url: URL) {
+        deliveryLock.withLock {
+            delivery = Task { [self] in
+                do {
+                    try await Task.sleep(for: .seconds(3))
+                    try Task.checkCancellation()
+                    let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                                                   headerFields: ["Content-Type": "text/html", "Content-Length": "0"])!
+                    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                    client?.urlProtocolDidFinishLoading(self)
+                } catch { /* Cancellation must stop the answer. */ }
+            }
+        }
+    }
+
     private func deliverSlowly(_ body: Data, url: URL) {
         let offset = request.value(forHTTPHeaderField: "Range")
             .flatMap { Int($0.dropFirst("bytes=".count).dropLast()) } ?? 0
