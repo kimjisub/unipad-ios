@@ -116,6 +116,8 @@
 "main_search_close" = "Isara ang paghahanap";
 "main_sort" = "Ayusin";
 "main_sort_hint" = "Piliin muli ang pareho para baligtarin ang ayos";
+"main_sort_ascending %@" = "%@, pataas";
+"main_sort_descending %@" = "%@, pababa";
 "main_more" = "Higit pa";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

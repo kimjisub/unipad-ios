@@ -11,6 +11,22 @@ enum UITestSupport {
 
     static var isReleaseSuite: Bool { ProcessInfo.processInfo.environment["UNIPAD_RELEASE_SUITE"] == "1" }
 
+    /// The home sort methods as the menu lists them in English.
+    static let sortMethodNames = ["Title", "Producer", "Play Count", "Last Opened Date", "Download Date"]
+
+    /// The method an English sort value names, such as "Title" for "Title, ascending", or nil when the value
+    /// does not say both the method and the direction.
+    static func sortMethod(in value: String) -> String? {
+        sortMethodNames.first { value == "\($0), ascending" || value == "\($0), descending" }
+    }
+
+    /// The same English sort value with the order turned around.
+    static func sortValueTurnedAround(_ value: String) -> String {
+        value.hasSuffix(", ascending")
+            ? String(value.dropLast(", ascending".count)) + ", descending"
+            : String(value.dropLast(", descending".count)) + ", ascending"
+    }
+
     /// Launch arguments for tests that find controls by their English text
     /// ("Information", "Theme", "Play", option names). The app follows the
     /// simulator's language, so these pin it to English to make the result the

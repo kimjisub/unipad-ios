@@ -116,6 +116,8 @@
 "main_search_close" = "खोज बंद करें";
 "main_sort" = "क्रमबद्ध करें";
 "main_sort_hint" = "क्रम उलटने के लिए उसी विकल्प को फिर से चुनें";
+"main_sort_ascending %@" = "%@, आरोही";
+"main_sort_descending %@" = "%@, अवरोही";
 "main_more" = "अधिक";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";

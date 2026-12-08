@@ -166,8 +166,6 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
 
     // MARK: - Home screen
 
-    private static let sortMethodNames = ["Title", "Producer", "Play Count", "Last Opened Date", "Download Date"]
-
     func testHomeTopControlsRespondInFullUprightWindow() throws {
         standUp()
         try touchHomeTopControls("home-upright")
@@ -220,13 +218,17 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         let menu = app.buttons["main.rail.sort"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "the sort menu is not on the home screen")
         let current = menu.value as? String ?? ""
-        XCTAssertTrue(Self.sortMethodNames.contains(current), "the sort menu does not say its method: \(current)")
-        let item = app.buttons.matching(NSPredicate(format: "label == %@", current)).firstMatch
+        XCTAssertNotNil(UITestSupport.sortMethod(in: current),
+                        "the sort menu does not say its method and direction: \(current)")
+        var shown = current
         for pick in 1...2 {
+            // The item in use reads the same as the button: its method and its direction.
+            let item = app.buttons.matching(NSPredicate(format: "label == %@", shown)).firstMatch
             touch(menu, "\(name)-sort-menu-\(pick)", responds: { item.waitForExistence(timeout: 5) })
             item.tap()
             XCTAssertTrue(item.waitForNonExistence(timeout: 5), "the sort menu did not close")
-            XCTAssertEqual(menu.value as? String, current, "picking the method in use changed the method")
+            shown = UITestSupport.sortValueTurnedAround(shown)
+            XCTAssertEqual(menu.value as? String, shown, "picking the method in use did not turn the order around")
         }
     }
 
