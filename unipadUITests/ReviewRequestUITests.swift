@@ -195,8 +195,9 @@ final class ReviewRequestUITests: XCTestCase {
             expectNoRequest(name)
             shot("\(name)-largest")
             // With no prompt over it, the list takes the tap and the settings open.
-            app.buttons["gearshape"].tap()
-            XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "\(name): the list did not take the tap")
+            let settings = UITestSupport.settingsTab(in: app)
+            settings.tap()
+            XCTAssertTrue(UITestSupport.waitUntilSelected(settings, timeout: 10), "\(name): the list did not take the tap")
             shot("\(name)-largest-settings")
             app.terminate()
         }
