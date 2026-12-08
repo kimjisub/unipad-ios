@@ -6,11 +6,6 @@
 "errOccur" = "Si è verificato un errore.";
 "importing" = "Importazione";
 "loading" = "Caricamento";
-"loading_phase_info" = "Lettura informazioni…";
-"loading_phase_keysound" = "Caricamento suoni…";
-"loading_phase_keyled" = "Caricamento LED…";
-"loading_phase_autoplay" = "Caricamento autoplay…";
-"loading_phase_audio" = "Caricamento audio…";
 "download" = "Scarica";
 "downloadWaiting" = "In attesa di download";
 "downloading" = "Download in corso";
@@ -83,7 +78,6 @@
 "stepPractice" = "Passo";
 "feedbackLight" = "Luce di feedback";
 "traceLog" = "Registra tracce";
-"traceLogClear" = "Tracce di tutte le catene cancellate.";
 "record" = "Registra";
 "hideUI" = "Nascondi UI";
 "watermark" = "Filigrana";
@@ -294,18 +288,16 @@
 "trace_lines" = "Linee e punti";
 "trace_clear_all" = "Cancella tutte le tracce";
 
-"autoMappingConfirmTitle" = "Adattare la riproduzione automatica?";
-"autoMappingConfirmMessage" = "Le attese seguiranno la durata dei suoni. La riproduzione attuale verrà salvata come copia. I pad simultanei resteranno insieme.";
+"autoMappingConfirmTitle" = "Adattare la riproduzione automatica alla durata dei suoni?";
 "autoMappingApply" = "Adatta";
-"autoMappingSaved" = "Riproduzione automatica salvata. Puoi ripristinare la precedente dal menu.";
-"autoMappingFailed" = "Salvataggio non riuscito. La riproduzione automatica esistente è invariata.";
+"autoMappingSaved" = "Riproduzione automatica adattata";
+"autoMappingFailed" = "Impossibile adattare la riproduzione automatica";
 "autoPlayRestore" = "Ripristina riproduzione automatica precedente";
-"autoPlayNoBackup" = "Nessuna copia salvata";
-"autoPlayRestoreConfirmTitle" = "Ripristinare la copia precedente?";
-"autoPlayRestoreConfirmMessage" = "Verrà scambiata con la riproduzione attuale. Potrai scambiarle di nuovo.";
+"autoPlayRestoreConfirmTitle" = "Ripristinare la riproduzione automatica precedente?";
 "autoPlayRestoreApply" = "Ripristina";
-"autoPlayRestored" = "Riproduzione precedente ripristinata. Puoi scambiarle di nuovo dal menu.";
-"autoPlayRestoreFailed" = "Ripristino non riuscito. La riproduzione attuale e la copia sono invariate.";
+"autoPlayRestored" = "Riproduzione automatica precedente ripristinata";
+"autoPlayRestoreFailed" = "Impossibile ripristinare la riproduzione automatica";
+"autoPlayUndo" = "Annulla";
 "sound_load_too_large %lld" = "%lld suoni troppo lunghi o grandi non verranno riprodotti";
 "sound_load_unreadable %lld" = "Impossibile leggere i file di %lld suoni";
 "sound_load_undecodable %lld" = "Impossibile riprodurre %lld suoni";

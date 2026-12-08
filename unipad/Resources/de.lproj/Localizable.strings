@@ -6,11 +6,6 @@
 "errOccur" = "Ein Fehler ist aufgetreten.";
 "importing" = "Importieren";
 "loading" = "Laden";
-"loading_phase_info" = "Info wird gelesen…";
-"loading_phase_keysound" = "Sounds werden geladen…";
-"loading_phase_keyled" = "LEDs werden geladen…";
-"loading_phase_autoplay" = "Autoplay wird geladen…";
-"loading_phase_audio" = "Audio wird geladen…";
 "download" = "Herunterladen";
 "downloadWaiting" = "Download wartet";
 "downloading" = "Wird heruntergeladen";
@@ -83,7 +78,6 @@
 "stepPractice" = "Schritt";
 "feedbackLight" = "Feedback-Licht";
 "traceLog" = "Spur aufzeichnen";
-"traceLogClear" = "Spuren aller Ketten gelöscht.";
 "record" = "Aufnahme";
 "hideUI" = "UI ausblenden";
 "watermark" = "Wasserzeichen";
@@ -294,18 +288,16 @@
 "trace_lines" = "Linien und Punkte";
 "trace_clear_all" = "Alle Spuren löschen";
 
-"autoMappingConfirmTitle" = "Autoplay anpassen?";
-"autoMappingConfirmMessage" = "Wartezeiten werden durch Klanglängen ersetzt. Das aktuelle Autoplay wird gesichert. Gleichzeitig gedrückte Pads bleiben gleichzeitig.";
+"autoMappingConfirmTitle" = "Autoplay an Klanglängen anpassen?";
 "autoMappingApply" = "Anpassen";
-"autoMappingSaved" = "Autoplay gespeichert. Die vorherige Version kann im Menü wiederhergestellt werden.";
-"autoMappingFailed" = "Speichern fehlgeschlagen. Das bisherige Autoplay bleibt unverändert.";
+"autoMappingSaved" = "Autoplay angepasst";
+"autoMappingFailed" = "Autoplay konnte nicht angepasst werden";
 "autoPlayRestore" = "Vorheriges Autoplay wiederherstellen";
-"autoPlayNoBackup" = "Keine gespeicherte Sicherung";
-"autoPlayRestoreConfirmTitle" = "Vorherige Sicherung wiederherstellen?";
-"autoPlayRestoreConfirmMessage" = "Sie wird mit dem aktuellen Autoplay getauscht. Der Tausch lässt sich wiederholen.";
+"autoPlayRestoreConfirmTitle" = "Vorheriges Autoplay wiederherstellen?";
 "autoPlayRestoreApply" = "Wiederherstellen";
-"autoPlayRestored" = "Vorheriges Autoplay wiederhergestellt. Im Menü kann erneut getauscht werden.";
-"autoPlayRestoreFailed" = "Wiederherstellung fehlgeschlagen. Autoplay und Sicherung bleiben unverändert.";
+"autoPlayRestored" = "Vorheriges Autoplay wiederhergestellt";
+"autoPlayRestoreFailed" = "Autoplay konnte nicht wiederhergestellt werden";
+"autoPlayUndo" = "Rückgängig";
 "sound_load_too_large %lld" = "%lld zu lange oder zu große Sounds werden nicht abgespielt";
 "sound_load_unreadable %lld" = "Die Dateien von %lld Sounds können nicht gelesen werden";
 "sound_load_undecodable %lld" = "%lld Sounds können nicht abgespielt werden";

@@ -6,11 +6,6 @@
 "errOccur" = "Ralat telah berlaku.";
 "importing" = "Mengimport";
 "loading" = "Memuatkan";
-"loading_phase_info" = "Membaca maklumat…";
-"loading_phase_keysound" = "Memuatkan bunyi…";
-"loading_phase_keyled" = "Memuatkan LED…";
-"loading_phase_autoplay" = "Memuatkan main auto…";
-"loading_phase_audio" = "Memuatkan audio…";
 "download" = "Muat Turun";
 "downloadWaiting" = "Menunggu Muat Turun";
 "downloading" = "Memuat Turun";
@@ -83,7 +78,6 @@
 "stepPractice" = "Langkah";
 "feedbackLight" = "Lampu maklum balas";
 "traceLog" = "Rakam jejak";
-"traceLogClear" = "Jejak semua rantaian telah dipadamkan.";
 "record" = "Rakam";
 "hideUI" = "Sembunyikan UI";
 "watermark" = "Tera Air";
@@ -294,18 +288,16 @@
 "trace_lines" = "Garisan dan titik";
 "trace_clear_all" = "Padam semua jejak";
 
-"autoMappingConfirmTitle" = "Laraskan main automatik?";
-"autoMappingConfirmMessage" = "Masa menunggu akan mengikut panjang bunyi. Main automatik semasa akan disandarkan. Pad yang ditekan serentak kekal serentak.";
+"autoMappingConfirmTitle" = "Laraskan main automatik dengan panjang bunyi?";
 "autoMappingApply" = "Laraskan";
-"autoMappingSaved" = "Main automatik disimpan. Versi sebelumnya boleh dipulihkan melalui menu.";
-"autoMappingFailed" = "Tidak dapat menyimpan. Main automatik sedia ada tidak berubah.";
+"autoMappingSaved" = "Main automatik dilaraskan";
+"autoMappingFailed" = "Tidak dapat melaraskan main automatik";
 "autoPlayRestore" = "Pulihkan main automatik sebelumnya";
-"autoPlayNoBackup" = "Tiada sandaran tersimpan";
-"autoPlayRestoreConfirmTitle" = "Pulihkan sandaran sebelumnya?";
-"autoPlayRestoreConfirmMessage" = "Sandaran akan ditukar dengan main automatik semasa. Kedua-duanya boleh ditukar semula.";
+"autoPlayRestoreConfirmTitle" = "Pulihkan main automatik sebelumnya?";
 "autoPlayRestoreApply" = "Pulihkan";
-"autoPlayRestored" = "Main automatik sebelumnya dipulihkan. Kedua-duanya boleh ditukar semula melalui menu.";
-"autoPlayRestoreFailed" = "Tidak dapat memulihkan. Main automatik semasa dan sandaran tidak berubah.";
+"autoPlayRestored" = "Main automatik sebelumnya dipulihkan";
+"autoPlayRestoreFailed" = "Tidak dapat memulihkan main automatik";
+"autoPlayUndo" = "Buat asal";
 "sound_load_too_large %lld" = "%lld bunyi yang terlalu panjang atau besar tidak akan dimainkan";
 "sound_load_unreadable %lld" = "Tidak dapat membaca fail %lld bunyi";
 "sound_load_undecodable %lld" = "Tidak dapat memainkan %lld bunyi";

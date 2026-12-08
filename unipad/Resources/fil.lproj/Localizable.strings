@@ -6,11 +6,6 @@
 "errOccur" = "May naganap na error.";
 "importing" = "Ini-import";
 "loading" = "Naglo-load";
-"loading_phase_info" = "Binabasa ang info…";
-"loading_phase_keysound" = "Nilo-load ang mga tunog…";
-"loading_phase_keyled" = "Nilo-load ang mga LED…";
-"loading_phase_autoplay" = "Nilo-load ang autoplay…";
-"loading_phase_audio" = "Nilo-load ang audio…";
 "download" = "I-download";
 "downloadWaiting" = "Naghihintay ng Download";
 "downloading" = "Nagda-download";
@@ -83,7 +78,6 @@
 "stepPractice" = "Hakbang";
 "feedbackLight" = "Feedback na ilaw";
 "traceLog" = "Itala ang bakas";
-"traceLogClear" = "Nabura ang mga bakas ng lahat ng chain.";
 "record" = "I-record";
 "hideUI" = "Itago ang UI";
 "watermark" = "Watermark";
@@ -294,18 +288,16 @@
 "trace_lines" = "Mga linya at tuldok";
 "trace_clear_all" = "Burahin ang lahat ng bakas";
 
-"autoMappingConfirmTitle" = "Iangkop ang awtomatikong pagtugtog?";
-"autoMappingConfirmMessage" = "Papalitan ang paghihintay ng haba ng tunog. Iba-backup ang kasalukuyang pagtugtog. Mananatiling sabay ang mga pad na sabay na pinindot.";
+"autoMappingConfirmTitle" = "Iangkop ang awtomatikong pagtugtog sa haba ng tunog?";
 "autoMappingApply" = "Iangkop";
-"autoMappingSaved" = "Na-save ang awtomatikong pagtugtog. Maibabalik ang nauna mula sa menu.";
-"autoMappingFailed" = "Hindi na-save. Hindi nagbago ang dating awtomatikong pagtugtog.";
+"autoMappingSaved" = "Naiangkop ang awtomatikong pagtugtog";
+"autoMappingFailed" = "Hindi maiangkop ang awtomatikong pagtugtog";
 "autoPlayRestore" = "Ibalik ang naunang awtomatikong pagtugtog";
-"autoPlayNoBackup" = "Walang naka-save na backup";
-"autoPlayRestoreConfirmTitle" = "Ibalik ang naunang backup?";
-"autoPlayRestoreConfirmMessage" = "Magpapalit ito ng puwesto sa kasalukuyang pagtugtog. Maaari silang ipagpalit muli.";
+"autoPlayRestoreConfirmTitle" = "Ibalik ang naunang awtomatikong pagtugtog?";
 "autoPlayRestoreApply" = "Ibalik";
-"autoPlayRestored" = "Naibalik ang naunang pagtugtog. Maaari silang ipagpalit muli sa menu.";
-"autoPlayRestoreFailed" = "Hindi naibalik. Hindi nagbago ang kasalukuyang pagtugtog at backup.";
+"autoPlayRestored" = "Naibalik ang naunang awtomatikong pagtugtog";
+"autoPlayRestoreFailed" = "Hindi maibalik ang awtomatikong pagtugtog";
+"autoPlayUndo" = "I-undo";
 "sound_load_too_large %lld" = "Hindi ipe-play ang %lld tunog na masyadong mahaba o malaki";
 "sound_load_unreadable %lld" = "Hindi mabasa ang mga file ng %lld tunog";
 "sound_load_undecodable %lld" = "Hindi ma-play ang %lld tunog";

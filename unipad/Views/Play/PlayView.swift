@@ -59,26 +59,27 @@ struct PlayView: View {
         } message: {
             Text(vm.unipackWarning ?? "")
         }
-        .overlay(alignment: .bottom) {
-            if let toast = vm.toastMessage {
-                Text(toast)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color.black.opacity(0.75))
-                    .clipShape(Capsule())
-                    .padding(.bottom, 40)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    .onAppear {
-                        Task {
-                            try? await Task.sleep(nanoseconds: 2_000_000_000)
-                            withAnimation { vm.toastMessage = nil }
+        .overlay {
+            // In the corner left of the pads, where the preparation status also sits, so a notice
+            // and its undo never cover a pad.
+            GeometryReader { geometry in
+                if let toast = vm.toast {
+                    let layout = playLayout(for: vm.unipack, in: geometry)
+                    toastView(toast)
+                        .frame(maxWidth: layout.preparationWidth, alignment: .leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(PlayLayout.preparationInset)
+                        .transition(.opacity)
+                        // Keyed by the notice, so a new one (an undo's own notice) gets its full time.
+                        .task(id: toast) {
+                            try? await Task.sleep(for: toast.offersUndo ? .seconds(4) : .seconds(2))
+                            guard !Task.isCancelled else { return }
+                            withAnimation { vm.toast = nil }
                         }
-                    }
+                }
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: vm.toastMessage)
+        .animation(.easeInOut(duration: 0.2), value: vm.toast)
         .onChange(of: vm.preparationNotice.progressVisible) { wasVisible, isVisible in
             if wasVisible, !isVisible, vm.preparationNotice.preparation.total > 0,
                vm.preparationNotice.preparation.report.entries.isEmpty {
@@ -450,6 +451,40 @@ struct PlayView: View {
         }
     }
 
+    // MARK: - Toast
+
+    private func toastView(_ toast: PlayToast) -> some View {
+        let message = Text(toast.message)
+            .font(.system(size: 13))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+        let undo = Button {
+            vm.undoAutoPlayChange()
+        } label: {
+            Text(String(localized: "autoPlayUndo"))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppColors.playAccent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("autoPlayUndo")
+        return Group {
+            if toast.offersUndo {
+                // One line when the corner is wide enough, the undo under the message when not.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { message.fixedSize(); undo.fixedSize() }
+                    VStack(alignment: .leading, spacing: 0) { message.padding(.top, 10); undo }
+                }
+            } else {
+                message.padding(.vertical, 8)
+            }
+        }
+        .padding(.horizontal, 14)
+        .background(Color.black.opacity(0.75))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
     // MARK: - Loading / Error Overlays
 
     @ViewBuilder
@@ -457,11 +492,7 @@ struct PlayView: View {
         if vm.unipackLoading {
             ZStack {
                 Color.black.opacity(0.5).ignoresSafeArea()
-                LoadingView(
-                    phase: loadingPhaseLabel,
-                    progress: loadingProgress,
-                    detail: loadingDetail
-                )
+                LoadingView(progress: loadingProgress)
             }
         }
     }
@@ -540,19 +571,6 @@ struct PlayView: View {
 
     // MARK: - Loading Helpers
 
-    private var loadingPhaseLabel: String {
-        if vm.soundLoadingActive {
-            return String(localized: "loading_phase_audio")
-        }
-        switch vm.loadingPhase {
-        case "info": return String(localized: "loading_phase_info")
-        case "keySound": return String(localized: "loading_phase_keysound")
-        case "keyLed": return String(localized: "loading_phase_keyled")
-        case "autoPlay": return String(localized: "loading_phase_autoplay")
-        default: return String(localized: "loading")
-        }
-    }
-
     private var loadingProgress: Double {
         if vm.soundLoadingActive {
             return vm.soundLoadingMax > 0
@@ -562,13 +580,6 @@ struct PlayView: View {
         return vm.loadingPhaseTotal > 0
             ? Double(vm.loadingPhaseIndex) / Double(vm.loadingPhaseTotal)
             : 0
-    }
-
-    private var loadingDetail: String? {
-        if vm.soundLoadingActive {
-            return "\(loadingPhaseLabel) (\(vm.soundLoadingProgress)/\(vm.soundLoadingMax))"
-        }
-        return nil
     }
 }
 

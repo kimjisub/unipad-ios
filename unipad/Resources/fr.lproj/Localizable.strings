@@ -6,11 +6,6 @@
 "errOccur" = "Une erreur s'est produite.";
 "importing" = "Importation";
 "loading" = "Chargement";
-"loading_phase_info" = "Lecture des informations…";
-"loading_phase_keysound" = "Chargement des sons…";
-"loading_phase_keyled" = "Chargement des LEDs…";
-"loading_phase_autoplay" = "Chargement de la lecture auto…";
-"loading_phase_audio" = "Chargement de l'audio…";
 "download" = "Télécharger";
 "downloadWaiting" = "En attente de téléchargement";
 "downloading" = "Téléchargement en cours";
@@ -83,7 +78,6 @@
 "stepPractice" = "Étape";
 "feedbackLight" = "Lumière de retour";
 "traceLog" = "Enregistrement du tracé";
-"traceLogClear" = "Les tracés de toutes les chaînes ont été effacés.";
 "record" = "Enregistrer";
 "hideUI" = "Masquer l'interface";
 "watermark" = "Filigrane";
@@ -294,18 +288,16 @@
 "trace_lines" = "Lignes et points";
 "trace_clear_all" = "Effacer tous les tracés";
 
-"autoMappingConfirmTitle" = "Ajuster la lecture automatique ?";
-"autoMappingConfirmMessage" = "Les attentes suivront la durée des sons. La lecture actuelle sera sauvegardée. Les pads simultanés resteront ensemble.";
+"autoMappingConfirmTitle" = "Ajuster la lecture automatique à la durée des sons ?";
 "autoMappingApply" = "Ajuster";
-"autoMappingSaved" = "Lecture automatique enregistrée. Le menu permet de restaurer la précédente.";
-"autoMappingFailed" = "Enregistrement impossible. La lecture automatique existante reste inchangée.";
+"autoMappingSaved" = "Lecture automatique ajustée";
+"autoMappingFailed" = "Impossible d'ajuster la lecture automatique";
 "autoPlayRestore" = "Restaurer la lecture automatique précédente";
-"autoPlayNoBackup" = "Aucune sauvegarde enregistrée";
-"autoPlayRestoreConfirmTitle" = "Restaurer la sauvegarde précédente ?";
-"autoPlayRestoreConfirmMessage" = "Elle sera échangée avec la lecture actuelle. Vous pourrez les échanger à nouveau.";
+"autoPlayRestoreConfirmTitle" = "Restaurer la lecture automatique précédente ?";
 "autoPlayRestoreApply" = "Restaurer";
-"autoPlayRestored" = "Lecture précédente restaurée. Le menu permet de les échanger à nouveau.";
-"autoPlayRestoreFailed" = "Restauration impossible. La lecture actuelle et sa sauvegarde restent inchangées.";
+"autoPlayRestored" = "Lecture automatique précédente restaurée";
+"autoPlayRestoreFailed" = "Impossible de restaurer la lecture automatique";
+"autoPlayUndo" = "Annuler";
 "sound_load_too_large %lld" = "%lld sons trop longs ou trop volumineux ne seront pas lus";
 "sound_load_unreadable %lld" = "Impossible de lire les fichiers de %lld sons";
 "sound_load_undecodable %lld" = "Impossible de lire %lld sons";

@@ -6,11 +6,6 @@
 "errOccur" = "Ocorreu um erro.";
 "importing" = "Importando";
 "loading" = "Carregando";
-"loading_phase_info" = "Lendo informações…";
-"loading_phase_keysound" = "Carregando sons…";
-"loading_phase_keyled" = "Carregando LEDs…";
-"loading_phase_autoplay" = "Carregando autoplay…";
-"loading_phase_audio" = "Carregando áudio…";
 "download" = "Baixar";
 "downloadWaiting" = "Aguardando Download";
 "downloading" = "Baixando";
@@ -83,7 +78,6 @@
 "stepPractice" = "Passo";
 "feedbackLight" = "Luz de feedback";
 "traceLog" = "Gravar rastros";
-"traceLogClear" = "Rastros de todas as cadeias apagados.";
 "record" = "Gravar";
 "hideUI" = "Ocultar UI";
 "watermark" = "Marca d'água";
@@ -294,18 +288,16 @@
 "trace_lines" = "Linhas e pontos";
 "trace_clear_all" = "Apagar todos os rastros";
 
-"autoMappingConfirmTitle" = "Ajustar a reprodução automática?";
-"autoMappingConfirmMessage" = "As esperas seguirão a duração dos sons. A reprodução atual terá uma cópia salva. Os pads simultâneos continuarão juntos.";
+"autoMappingConfirmTitle" = "Ajustar a reprodução automática à duração dos sons?";
 "autoMappingApply" = "Ajustar";
-"autoMappingSaved" = "Reprodução automática salva. Você pode restaurar a anterior pelo menu.";
-"autoMappingFailed" = "Não foi possível salvar. A reprodução automática existente não mudou.";
+"autoMappingSaved" = "Reprodução automática ajustada";
+"autoMappingFailed" = "Não foi possível ajustar a reprodução automática";
 "autoPlayRestore" = "Restaurar reprodução automática anterior";
-"autoPlayNoBackup" = "Nenhuma cópia salva";
-"autoPlayRestoreConfirmTitle" = "Restaurar a cópia anterior?";
-"autoPlayRestoreConfirmMessage" = "Ela será trocada pela reprodução atual. Você poderá trocá-las novamente.";
+"autoPlayRestoreConfirmTitle" = "Restaurar a reprodução automática anterior?";
 "autoPlayRestoreApply" = "Restaurar";
-"autoPlayRestored" = "Reprodução anterior restaurada. Você pode trocá-las novamente pelo menu.";
-"autoPlayRestoreFailed" = "Não foi possível restaurar. A reprodução atual e a cópia não mudaram.";
+"autoPlayRestored" = "Reprodução automática anterior restaurada";
+"autoPlayRestoreFailed" = "Não foi possível restaurar a reprodução automática";
+"autoPlayUndo" = "Desfazer";
 "sound_load_too_large %lld" = "%lld sons longos ou grandes demais não serão reproduzidos";
 "sound_load_unreadable %lld" = "Não é possível ler os arquivos de %lld sons";
 "sound_load_undecodable %lld" = "Não é possível reproduzir %lld sons";

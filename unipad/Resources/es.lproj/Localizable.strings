@@ -6,11 +6,6 @@
 "errOccur" = "Ha ocurrido un error.";
 "importing" = "Importando";
 "loading" = "Cargando";
-"loading_phase_info" = "Leyendo información…";
-"loading_phase_keysound" = "Cargando sonidos…";
-"loading_phase_keyled" = "Cargando LEDs…";
-"loading_phase_autoplay" = "Cargando autoplay…";
-"loading_phase_audio" = "Cargando audio…";
 "download" = "Descargar";
 "downloadWaiting" = "Esperando Descarga";
 "downloading" = "Descargando";
@@ -83,7 +78,6 @@
 "stepPractice" = "Paso";
 "feedbackLight" = "Luz de retroalimentación";
 "traceLog" = "Grabar trazos";
-"traceLogClear" = "Se borraron los trazos de todas las cadenas.";
 "record" = "Grabar";
 "hideUI" = "Ocultar UI";
 "watermark" = "Marca de agua";
@@ -294,18 +288,16 @@
 "trace_lines" = "Líneas y puntos";
 "trace_clear_all" = "Borrar todos los trazos";
 
-"autoMappingConfirmTitle" = "¿Ajustar la reproducción automática?";
-"autoMappingConfirmMessage" = "Las esperas se sustituirán por la duración de los sonidos. Se guardará una copia de la reproducción actual. Los pads simultáneos seguirán juntos.";
+"autoMappingConfirmTitle" = "¿Ajustar la reproducción automática a la duración de los sonidos?";
 "autoMappingApply" = "Ajustar";
-"autoMappingSaved" = "Reproducción automática guardada. Puedes restaurar la anterior desde el menú.";
-"autoMappingFailed" = "No se pudo guardar. La reproducción automática existente no ha cambiado.";
+"autoMappingSaved" = "Reproducción automática ajustada";
+"autoMappingFailed" = "No se pudo ajustar la reproducción automática";
 "autoPlayRestore" = "Restaurar reproducción automática anterior";
-"autoPlayNoBackup" = "No hay copia guardada";
-"autoPlayRestoreConfirmTitle" = "¿Restaurar la copia anterior?";
-"autoPlayRestoreConfirmMessage" = "Se intercambiará con la reproducción automática actual. Puedes volver a intercambiarlas.";
+"autoPlayRestoreConfirmTitle" = "¿Restaurar la reproducción automática anterior?";
 "autoPlayRestoreApply" = "Restaurar";
-"autoPlayRestored" = "Reproducción anterior restaurada. Puedes volver a intercambiarlas desde el menú.";
-"autoPlayRestoreFailed" = "No se pudo restaurar. La reproducción actual y la copia no han cambiado.";
+"autoPlayRestored" = "Reproducción automática anterior restaurada";
+"autoPlayRestoreFailed" = "No se pudo restaurar la reproducción automática";
+"autoPlayUndo" = "Deshacer";
 "sound_load_too_large %lld" = "No se reproducirán %lld sonidos demasiado largos o grandes";
 "sound_load_unreadable %lld" = "No se pueden leer los archivos de %lld sonidos";
 "sound_load_undecodable %lld" = "No se pueden reproducir %lld sonidos";

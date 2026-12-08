@@ -464,6 +464,7 @@ extension PlayUsageRecordTests {
                 try await s.waitWhile { s.vm.autoMappingActive }
 
                 #expect(s.vm.toastMessage == String(localized: "autoMappingSaved"))
+                #expect(s.vm.toast?.offersUndo == true, "the finished notice carries the undo")
                 #expect(s.vm.canRestoreAutoPlay)
                 #expect(try String(contentsOf: s.packFile("autoPlay"), encoding: .utf8).hasPrefix("d 1000\n"))
             }
@@ -480,6 +481,7 @@ extension PlayUsageRecordTests {
                 try await s.waitWhile { s.vm.autoMappingActive }
 
                 #expect(s.vm.toastMessage == String(localized: "autoMappingFailed"))
+                #expect(s.vm.toast?.offersUndo == false, "nothing changed, so nothing to undo")
                 #expect(!s.vm.canRestoreAutoPlay)
                 #expect(s.vm.autoPlayRunner != nil)
                 #expect(s.vm.autoPlayProgressMax == elements)
@@ -501,6 +503,7 @@ extension PlayUsageRecordTests {
                 #expect(s.vm.playMode == .none)
                 #expect(!s.vm.isAutoPlayPlaying)
                 #expect(s.vm.toastMessage == String(localized: "autoPlayRestored"))
+                #expect(s.vm.toast?.offersUndo == true, "the restore can be undone from its notice too")
                 #expect(s.vm.autoPlayRunner != nil)
                 #expect(s.vm.autoPlayProgressMax != mappedElements, "the runner still has the mapped autoPlay")
                 #expect(s.vm.canRestoreAutoPlay, "the replaced version stays one restore away")
@@ -519,10 +522,39 @@ extension PlayUsageRecordTests {
                 s.vm.restoreAutoPlay()
 
                 #expect(s.vm.toastMessage == String(localized: "autoPlayRestoreFailed"))
+                #expect(s.vm.toast?.offersUndo == false)
                 #expect(s.vm.autoPlayRunner != nil)
                 #expect(s.vm.canRestoreAutoPlay)
                 #expect(try String(contentsOf: s.packFile("autoPlay"), encoding: .utf8) == mapped)
             }
+        }
+
+        /// The finished notice's undo swaps straight back, with no question, and can swap again.
+        @Test func theNoticesUndoSwapsBackAndOffersTheSwapAgain() async throws {
+            try await PlayUsageScenario.run { s in
+                try await s.loadReady()
+                s.vm.autoMapping()
+                try await s.waitWhile { s.vm.autoMappingActive }
+                let mapped = try String(contentsOf: s.packFile("autoPlay"), encoding: .utf8)
+                let fitted = try #require(s.vm.toast)
+
+                s.vm.undoAutoPlayChange()
+
+                #expect(try String(contentsOf: s.packFile("autoPlay"), encoding: .utf8) == PlayUsageScenario.defaultAutoPlay)
+                #expect(s.vm.toastMessage == String(localized: "autoPlayRestored"))
+                #expect(s.vm.toast?.offersUndo == true)
+                #expect(s.vm.toast != fitted, "a new notice, so it gets its own time on screen")
+                #expect(s.vm.canRestoreAutoPlay)
+
+                s.vm.undoAutoPlayChange()
+
+                #expect(try String(contentsOf: s.packFile("autoPlay"), encoding: .utf8) == mapped)
+            }
+        }
+
+        /// A notice repeated word for word is still a new notice.
+        @Test func aRepeatedNoticeIsANewOne() {
+            #expect(PlayToast(message: "x") != PlayToast(message: "x"))
         }
 
         /// The app's next launch finds the backup the last run left.

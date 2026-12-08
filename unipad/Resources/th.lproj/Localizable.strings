@@ -6,11 +6,6 @@
 "errOccur" = "เกิดข้อผิดพลาด";
 "importing" = "กำลังนำเข้า";
 "loading" = "กำลังโหลด";
-"loading_phase_info" = "กำลังอ่านข้อมูล…";
-"loading_phase_keysound" = "กำลังโหลดเสียง…";
-"loading_phase_keyled" = "กำลังโหลด LED…";
-"loading_phase_autoplay" = "กำลังโหลดเล่นอัตโนมัติ…";
-"loading_phase_audio" = "กำลังโหลดเสียง…";
 "download" = "ดาวน์โหลด";
 "downloadWaiting" = "รอดาวน์โหลด";
 "downloading" = "กำลังดาวน์โหลด";
@@ -83,7 +78,6 @@
 "stepPractice" = "ทีละขั้น";
 "feedbackLight" = "ไฟตอบสนอง";
 "traceLog" = "บันทึกร่องรอย";
-"traceLogClear" = "ล้างร่องรอยของทุกเชนแล้ว";
 "record" = "บันทึก";
 "hideUI" = "ซ่อน UI";
 "watermark" = "ลายน้ำ";
@@ -294,18 +288,16 @@
 "trace_lines" = "เส้นและจุด";
 "trace_clear_all" = "ล้างร่องรอยทั้งหมด";
 
-"autoMappingConfirmTitle" = "ปรับการเล่นอัตโนมัติหรือไม่?";
-"autoMappingConfirmMessage" = "เวลารอจะเปลี่ยนเป็นความยาวเสียง จะสำรองการเล่นปัจจุบัน แพดที่กดพร้อมกันจะยังคงเล่นพร้อมกัน";
+"autoMappingConfirmTitle" = "ปรับการเล่นอัตโนมัติตามความยาวเสียงหรือไม่?";
 "autoMappingApply" = "ปรับ";
-"autoMappingSaved" = "บันทึกการเล่นอัตโนมัติแล้ว กู้คืนเวอร์ชันก่อนหน้าได้จากเมนู";
-"autoMappingFailed" = "บันทึกไม่ได้ การเล่นอัตโนมัติเดิมไม่เปลี่ยนแปลง";
+"autoMappingSaved" = "ปรับการเล่นอัตโนมัติแล้ว";
+"autoMappingFailed" = "ปรับการเล่นอัตโนมัติไม่ได้";
 "autoPlayRestore" = "กู้คืนการเล่นอัตโนมัติก่อนหน้า";
-"autoPlayNoBackup" = "ไม่มีข้อมูลสำรองที่บันทึกไว้";
-"autoPlayRestoreConfirmTitle" = "กู้คืนข้อมูลสำรองก่อนหน้าหรือไม่?";
-"autoPlayRestoreConfirmMessage" = "จะสลับกับการเล่นปัจจุบัน หลังจากกู้คืนแล้วยังสลับกลับได้";
+"autoPlayRestoreConfirmTitle" = "กู้คืนการเล่นอัตโนมัติก่อนหน้าหรือไม่?";
 "autoPlayRestoreApply" = "กู้คืน";
-"autoPlayRestored" = "กู้คืนการเล่นก่อนหน้าแล้ว สลับกลับได้จากเมนู";
-"autoPlayRestoreFailed" = "กู้คืนไม่ได้ การเล่นปัจจุบันและข้อมูลสำรองไม่เปลี่ยนแปลง";
+"autoPlayRestored" = "กู้คืนการเล่นอัตโนมัติก่อนหน้าแล้ว";
+"autoPlayRestoreFailed" = "กู้คืนการเล่นอัตโนมัติไม่ได้";
+"autoPlayUndo" = "เลิกทำ";
 "sound_load_too_large %lld" = "เสียงที่ยาวหรือใหญ่เกินไป %lld รายการจะไม่เล่น";
 "sound_load_unreadable %lld" = "อ่านไฟล์ของเสียง %lld รายการไม่ได้";
 "sound_load_undecodable %lld" = "เล่นเสียง %lld รายการไม่ได้";

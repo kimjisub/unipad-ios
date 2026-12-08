@@ -151,7 +151,13 @@ final class PlayViewModel {
     var canRestoreAutoPlay: Bool { autoPlayBackupExists && !autoMappingActive }
 
     // Toast
-    var toastMessage: String?
+    /// The one-line notice at the bottom of the screen. Setting a new one, even with the same
+    /// words, restarts its time on screen.
+    var toast: PlayToast?
+    var toastMessage: String? {
+        get { toast?.message }
+        set { toast = newValue.map { PlayToast(message: $0) } }
+    }
 
     // Recording state
     private var recPrevEventMs: UInt64 = 0
@@ -468,12 +474,17 @@ final class PlayViewModel {
         do {
             try autoPlayReplacer.restore(file)
             pack.reloadAutoPlay()
-            toastMessage = String(localized: "autoPlayRestored")
+            toast = PlayToast(message: String(localized: "autoPlayRestored"), offersUndo: true)
         } catch {
             logger.error("restoreAutoPlay: \(error.localizedDescription)")
             toastMessage = String(localized: "autoPlayRestoreFailed")
         }
         rebuildAutoPlayRunner()
+    }
+
+    /// The notice's undo: swaps straight back, without asking, since it reverses what was just done.
+    func undoAutoPlayChange() {
+        restoreAutoPlay()
     }
 
     fileprivate func finishAutoMapping() {
@@ -520,7 +531,6 @@ final class PlayViewModel {
 
     func clearTraceLog() {
         traceLogInit()
-        toastMessage = String(localized: "traceLogClear")
         refreshWatermark()
     }
 
@@ -1956,6 +1966,18 @@ private final class PlayMidiControllerAdapter: MidiController {
     }
 }
 
+/// A notice on the play screen, with an undo for a change to the pack's autoPlay.
+nonisolated struct PlayToast: Equatable {
+    let message: String
+    var offersUndo = false
+    private let id = UUID()
+
+    init(message: String, offersUndo: Bool = false) {
+        self.message = message
+        self.offersUndo = offersUndo
+    }
+}
+
 private final class AutoMappingListenerAdapter: UniPackAutoMapperListener {
     private weak var viewModel: PlayViewModel?
 
@@ -1976,7 +1998,7 @@ private final class AutoMappingListenerAdapter: UniPackAutoMapperListener {
     }
 
     func onDone() {
-        viewModel?.toastMessage = String(localized: "autoMappingSaved")
+        viewModel?.toast = PlayToast(message: String(localized: "autoMappingSaved"), offersUndo: true)
         viewModel?.finishAutoMapping()
     }
 
