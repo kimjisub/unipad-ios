@@ -298,7 +298,7 @@ final class MainViewModel {
 
         Task { @MainActor in
             let sizeBytes = await workspaceManager.getAvailableWorkspacesSize()
-            unipackCapacity = FileManagerExtensions.byteToMB(sizeBytes)
+            unipackCapacity = FileManagerExtensions.byteToShortMB(sizeBytes)
         }
     }
 

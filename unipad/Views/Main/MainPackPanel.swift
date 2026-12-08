@@ -32,7 +32,28 @@ struct MainPackPanel: View {
     private var fileSizeString: String? {
         let bytes = unipack.getByteSize()
         guard bytes > 0 else { return nil }
-        return String(format: "%.1f MB", Double(bytes) / 1_048_576.0)
+        return FileManagerExtensions.byteToShortMB(bytes) + " MB"
+    }
+
+    /// The facts the panel shows, at most six, in order.
+    enum Fact: Equatable {
+        case padSize, chain, sounds, leds, playCount, lastPlayed, fileSize, downloaded
+    }
+
+    /// A pack that was played shows how often and when; one that never was shows its size and when it arrived
+    /// in those places instead, so no tile reads 0 or a dash. LED events show only for a pack that has LEDs.
+    static func facts(openCount: Int64, lastOpenedAt: Date?, hasLed: Bool,
+                      hasFileSize: Bool, createdAt: Date?) -> [Fact] {
+        var facts: [Fact] = [.padSize, .chain, .sounds]
+        if hasLed { facts.append(.leds) }
+        if openCount > 0 {
+            facts.append(.playCount)
+            if lastOpenedAt != nil { facts.append(.lastPlayed) } else if hasFileSize { facts.append(.fileSize) }
+        } else {
+            if hasFileSize { facts.append(.fileSize) }
+            if createdAt != nil { facts.append(.downloaded) }
+        }
+        return facts
     }
 
     var body: some View {
@@ -155,22 +176,41 @@ struct MainPackPanel: View {
 
     @ViewBuilder
     private var facts: some View {
-        MainPanelTile(icon: "square.grid.3x3", label: String(localized: "MPP_padSize"),
-                      value: "\(unipack.buttonX) × \(unipack.buttonY)")
-        MainPanelTile(icon: "link", label: String(localized: "MPP_chain"), value: "\(unipack.chain)")
-        MainPanelTile(icon: "music.note", label: String(localized: "MPP_soundFiles"),
-                      value: unipack.detailLoaded ? "\(unipack.soundCount)" : String(localized: "measuring"))
-        MainPanelTile(icon: "lightbulb", label: String(localized: "MPP_ledEvents"),
-                      value: unipack.detailLoaded ? "\(unipack.ledTableCount)" : String(localized: "measuring"))
-        MainPanelTile(icon: "play", label: String(localized: "MPP_playCount"),
-                      value: "\(item.openCount)", identifier: "main.pack.playCount")
-        MainPanelTile(icon: "clock.arrow.circlepath", label: String(localized: "MPP_lastPlayed"),
-                      value: formatDate(item.lastOpenedAt), identifier: "main.pack.lastPlayed")
-        if let fileSizeString {
-            MainPanelTile(icon: "internaldrive", label: String(localized: "MPP_fileSize"), value: fileSizeString)
+        let shown = Self.facts(openCount: item.openCount, lastOpenedAt: item.lastOpenedAt,
+                               hasLed: unipack.keyLedExist, hasFileSize: fileSizeString != nil,
+                               createdAt: item.createdAt)
+        ForEach(shown.indices, id: \.self) { index in
+            tile(shown[index])
         }
-        MainPanelTile(icon: "arrow.down.to.line", label: String(localized: "MPP_downloadedDate"),
-                      value: formatDate(item.createdAt))
+    }
+
+    @ViewBuilder
+    private func tile(_ fact: Fact) -> some View {
+        switch fact {
+        case .padSize:
+            MainPanelTile(icon: "square.grid.3x3", label: String(localized: "MPP_padSize"),
+                          value: "\(unipack.buttonX) × \(unipack.buttonY)")
+        case .chain:
+            MainPanelTile(icon: "link", label: String(localized: "MPP_chain"), value: "\(unipack.chain)")
+        case .sounds:
+            MainPanelTile(icon: "music.note", label: String(localized: "MPP_soundFiles"),
+                          value: unipack.detailLoaded ? "\(unipack.soundCount)" : String(localized: "measuring"))
+        case .leds:
+            MainPanelTile(icon: "lightbulb", label: String(localized: "MPP_ledEvents"),
+                          value: unipack.detailLoaded ? "\(unipack.ledTableCount)" : String(localized: "measuring"))
+        case .playCount:
+            MainPanelTile(icon: "play", label: String(localized: "MPP_playCount"),
+                          value: "\(item.openCount)", identifier: "main.pack.playCount")
+        case .lastPlayed:
+            MainPanelTile(icon: "clock.arrow.circlepath", label: String(localized: "MPP_lastPlayed"),
+                          value: formatDate(item.lastOpenedAt), identifier: "main.pack.lastPlayed")
+        case .fileSize:
+            MainPanelTile(icon: "internaldrive", label: String(localized: "MPP_fileSize"),
+                          value: fileSizeString ?? "", identifier: "main.pack.fileSize")
+        case .downloaded:
+            MainPanelTile(icon: "arrow.down.to.line", label: String(localized: "MPP_downloadedDate"),
+                          value: formatDate(item.createdAt), identifier: "main.pack.downloaded")
+        }
     }
 
     // MARK: - Actions
