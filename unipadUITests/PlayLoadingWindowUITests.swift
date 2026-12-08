@@ -25,11 +25,22 @@ final class PlayLoadingWindowUITests: XCTestCase {
         app.launch()
         defer { app.terminate() }
         UITestSupport.dismissSystemAlerts()
-        UITestSupport.openPack(titled: "Faded - Tests", in: app, playButtonTitle: play,
-                               missingMessage: "the slow-loading fixture was not prepared")
+        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30), "never reached home")
+        let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Faded - Tests")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 15), "the slow-loading fixture was not prepared")
+        title.tap()
+        let playButton = app.buttons[play].firstMatch
+        if playButton.waitForExistence(timeout: 5) { playButton.tap() } else { title.tap() }
 
+        // The window shows only until the pads appear, so it is looked for without waiting.
         let bar = app.progressIndicators.firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 20), "the loading window never appeared")
+        let grid = app.otherElements["playPadGrid"]
+        let deadline = Date().addingTimeInterval(60)
+        var seen = false
+        while !seen, !grid.exists, Date() < deadline {
+            seen = bar.exists
+        }
+        XCTAssertTrue(seen, "the loading window never appeared")
         UITestSupport.attachScreenshot("loading-\(language)", to: self)
         // The window is 280 wide around the bar; anything written above or below it is in here.
         let window = bar.frame.insetBy(dx: -24, dy: -60)

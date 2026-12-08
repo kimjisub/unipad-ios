@@ -59,17 +59,24 @@ struct PlayView: View {
         } message: {
             Text(vm.unipackWarning ?? "")
         }
-        .overlay(alignment: .bottom) {
-            if let toast = vm.toast {
-                toastView(toast)
-                    .padding(.bottom, 40)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    // Keyed by the notice, so a new one (an undo's own notice) gets its full time.
-                    .task(id: toast) {
-                        try? await Task.sleep(for: toast.offersUndo ? .seconds(4) : .seconds(2))
-                        guard !Task.isCancelled else { return }
-                        withAnimation { vm.toast = nil }
-                    }
+        .overlay {
+            // In the corner left of the pads, where the preparation status also sits, so a notice
+            // and its undo never cover a pad.
+            GeometryReader { geometry in
+                if let toast = vm.toast {
+                    let layout = playLayout(for: vm.unipack, in: geometry)
+                    toastView(toast)
+                        .frame(maxWidth: layout.preparationWidth, alignment: .leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(PlayLayout.preparationInset)
+                        .transition(.opacity)
+                        // Keyed by the notice, so a new one (an undo's own notice) gets its full time.
+                        .task(id: toast) {
+                            try? await Task.sleep(for: toast.offersUndo ? .seconds(4) : .seconds(2))
+                            guard !Task.isCancelled else { return }
+                            withAnimation { vm.toast = nil }
+                        }
+                }
             }
         }
         .animation(.easeInOut(duration: 0.2), value: vm.toast)
@@ -447,28 +454,35 @@ struct PlayView: View {
     // MARK: - Toast
 
     private func toastView(_ toast: PlayToast) -> some View {
-        HStack(spacing: 12) {
-            Text(toast.message)
-                .font(.system(size: 13))
-                .foregroundStyle(.white)
+        let message = Text(toast.message)
+            .font(.system(size: 13))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+        let undo = Button {
+            vm.undoAutoPlayChange()
+        } label: {
+            Text(String(localized: "autoPlayUndo"))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppColors.playAccent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("autoPlayUndo")
+        return Group {
             if toast.offersUndo {
-                Button {
-                    vm.undoAutoPlayChange()
-                } label: {
-                    Text(String(localized: "autoPlayUndo"))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AppColors.playAccent)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                // One line when the corner is wide enough, the undo under the message when not.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { message.fixedSize(); undo.fixedSize() }
+                    VStack(alignment: .leading, spacing: 0) { message.padding(.top, 10); undo }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("autoPlayUndo")
+            } else {
+                message.padding(.vertical, 8)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, toast.offersUndo ? 0 : 8)
+        .padding(.horizontal, 14)
         .background(Color.black.opacity(0.75))
-        .clipShape(Capsule())
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Loading / Error Overlays
