@@ -2,7 +2,6 @@
 "accept" = "ยอมรับ";
 "cancel" = "ยกเลิก";
 "warning" = "คำเตือน";
-"error" = "ข้อผิดพลาด";
 "errOccur" = "เกิดข้อผิดพลาด";
 "importing" = "กำลังนำเข้า";
 "loading" = "กำลังโหลด";
@@ -12,6 +11,8 @@
 "downloaded" = "ดาวน์โหลดแล้ว";
 "failed" = "ล้มเหลว";
 "delete" = "ลบ";
+"delete_pack_title" = "ลบ “%@”";
+"delete_failed_title" = "ลบไม่ได้";
 "add_bookmark" = "บุ๊กมาร์ก";
 "remove_bookmark" = "ลบบุ๊กมาร์ก";
 "edit" = "แก้ไข";
@@ -94,7 +95,6 @@
 "permissionRequire" = "ต้องการสิทธิ์เข้าถึงพื้นที่จัดเก็บเพื่อบันทึกไฟล์โปรเจกต์";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "คุณต้องการลบโปรเจกต์นี้หรือไม่?";
 "importComplete" = "นำเข้าแพ็คแล้ว!";
 "importFailed" = "นำเข้าล้มเหลว";
 "import_play_now" = "เล่นเลย";
@@ -277,7 +277,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "ตกลง";
 "import_no_file_access" = "ไม่สามารถขอสิทธิ์อ่านไฟล์นั้นได้";
-"temporary_store_notice" = "ขณะนี้ไม่สามารถโหลดหรือบันทึกบุ๊กมาร์กและจำนวนครั้งที่เล่นได้ การเปลี่ยนแปลงที่คุณทำจะหายไปเมื่อปิด UniPad";
+"temporary_store_notice" = "ไม่ได้บันทึกประวัติ";
 "temporary_store_notice_dismiss" = "ปิด";
 
 /* Performance input and trace controls */
@@ -304,9 +304,9 @@
 "sound_load_out_of_memory %lld" = "หน่วยความจำอุปกรณ์ไม่พอสำหรับโหลดเสียง %lld รายการ ปิดแอปอื่นแล้วเปิดแพ็กอีกครั้ง";
 "sound_load_all_failed" = "เปิดเสียงของแพ็กนี้ไม่ได้";
 "sound_load_details" = "ดูรายละเอียด";
-"sound_load_retry" = "ลองอีกครั้ง";
+"retry" = "ลองอีกครั้ง";
 "sound_load_pack_list" = "รายการแพ็ก";
-"sound_load_close" = "ปิด";
+"close" = "ปิด";
 "sound_load_reason_too_large" = "ยาวหรือใหญ่เกินไป";
 "sound_load_reason_unreadable" = "อ่านไฟล์ไม่ได้";
 "sound_load_reason_undecodable" = "เล่นไม่ได้";

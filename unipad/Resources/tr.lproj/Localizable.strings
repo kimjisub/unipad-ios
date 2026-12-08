@@ -2,7 +2,6 @@
 "accept" = "Kabul Et";
 "cancel" = "İptal";
 "warning" = "Uyarı";
-"error" = "Hata";
 "errOccur" = "Bir hata oluştu.";
 "importing" = "İçe aktarılıyor";
 "loading" = "Yükleniyor";
@@ -12,6 +11,8 @@
 "downloaded" = "İndirildi";
 "failed" = "Başarısız";
 "delete" = "Sil";
+"delete_pack_title" = "\"%@\" öğesini sil";
+"delete_failed_title" = "Silinemedi";
 "add_bookmark" = "Yer İmi";
 "remove_bookmark" = "Yer İmi Kaldır";
 "edit" = "Düzenle";
@@ -94,7 +95,6 @@
 "permissionRequire" = "Proje dosyalarını kaydetmek için depolama erişimi gereklidir.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "Bu projeyi silmek istiyor musunuz?";
 "importComplete" = "Paket içe aktarıldı!";
 "importFailed" = "İçe aktarma başarısız";
 "import_play_now" = "Şimdi çal";
@@ -277,7 +277,7 @@
 "settings_unipack_count %lld" = "%lld UniPack";
 "settings_ok" = "Tamam";
 "import_no_file_access" = "Bu dosyayı okuma izni alınamadı.";
-"temporary_store_notice" = "Yer imleri ve oynatma sayıları şu anda yüklenemiyor veya kaydedilemiyor. Yaptığınız değişiklikler UniPad kapandığında kaybolacak.";
+"temporary_store_notice" = "Geçmiş kaydedilmiyor";
 "temporary_store_notice_dismiss" = "Kapat";
 
 /* Performance input and trace controls */
@@ -304,9 +304,9 @@
 "sound_load_out_of_memory %lld" = "%lld sesi yüklemek için cihaz belleği yetersiz. Diğer uygulamaları kapatıp paketi yeniden açın.";
 "sound_load_all_failed" = "Bu paketin sesleri açılamıyor";
 "sound_load_details" = "Ayrıntılar";
-"sound_load_retry" = "Tekrar dene";
+"retry" = "Tekrar dene";
 "sound_load_pack_list" = "Paket listesi";
-"sound_load_close" = "Kapat";
+"close" = "Kapat";
 "sound_load_reason_too_large" = "Çok uzun veya çok büyük";
 "sound_load_reason_unreadable" = "Dosya okunamıyor";
 "sound_load_reason_undecodable" = "Çalınamıyor";

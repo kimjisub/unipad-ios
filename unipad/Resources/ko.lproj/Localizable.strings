@@ -2,7 +2,6 @@
 "accept" = "확인";
 "cancel" = "취소";
 "warning" = "경고";
-"error" = "에러";
 "errOccur" = "문제가 발생하였습니다.";
 "importing" = "불러오는 중";
 "loading" = "로딩중";
@@ -12,6 +11,8 @@
 "downloaded" = "다운로드 됨";
 "failed" = "실패";
 "delete" = "삭제";
+"delete_pack_title" = "‘%@’ 삭제";
+"delete_failed_title" = "삭제하지 못했어요";
 "add_bookmark" = "북마크";
 "remove_bookmark" = "북마크 해제";
 "edit" = "수정";
@@ -94,7 +95,6 @@
 "permissionRequire" = "프로젝트 파일 저장을 위해서 저장소 접근 권한이 필요합니다.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "유니팩을 삭제하시겠습니까?";
 "importComplete" = "불러오기 성공!";
 "importFailed" = "불러오기 실패…";
 "import_play_now" = "지금 연주";
@@ -283,7 +283,7 @@
 "import_no_file_access" = "파일 접근 권한을 얻을 수 없습니다.";
 
 /* 임시 저장소 안내 */
-"temporary_store_notice" = "지금은 북마크와 플레이 횟수를 불러오거나 저장할 수 없습니다. 앱을 닫으면 지금 바꾼 내용은 사라집니다.";
+"temporary_store_notice" = "기록이 저장되지 않아요";
 "temporary_store_notice_dismiss" = "닫기";
 
 // Device connection help
@@ -362,9 +362,9 @@
 "sound_load_out_of_memory %lld" = "기기 메모리가 부족해 소리 %lld개를 불러오지 못했습니다. 다른 앱을 닫고 팩을 다시 열어 보세요";
 "sound_load_all_failed" = "이 팩의 소리를 열 수 없습니다";
 "sound_load_details" = "자세히 보기";
-"sound_load_retry" = "다시 시도";
+"retry" = "다시 시도";
 "sound_load_pack_list" = "팩 목록";
-"sound_load_close" = "닫기";
+"close" = "닫기";
 "sound_load_reason_too_large" = "너무 길거나 큰 소리";
 "sound_load_reason_unreadable" = "파일을 읽을 수 없음";
 "sound_load_reason_undecodable" = "재생할 수 없음";

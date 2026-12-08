@@ -2,7 +2,6 @@
 "accept" = "Akzeptieren";
 "cancel" = "Abbrechen";
 "warning" = "Warnung";
-"error" = "FEHLER";
 "errOccur" = "Ein Fehler ist aufgetreten.";
 "importing" = "Importieren";
 "loading" = "Laden";
@@ -12,6 +11,8 @@
 "downloaded" = "Heruntergeladen";
 "failed" = "Fehlgeschlagen";
 "delete" = "Löschen";
+"delete_pack_title" = "„%@“ löschen";
+"delete_failed_title" = "Löschen fehlgeschlagen";
 "add_bookmark" = "Lesezeichen";
 "remove_bookmark" = "Lesezeichen entfernen";
 "edit" = "Bearbeiten";
@@ -94,7 +95,6 @@
 "permissionRequire" = "Zugriff auf Speicher wird zum Speichern von Projektdateien benötigt.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "Möchten Sie dieses Projekt löschen?";
 "importComplete" = "Pack importiert!";
 "importFailed" = "Import fehlgeschlagen";
 "import_play_now" = "Jetzt spielen";
@@ -277,7 +277,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "OK";
 "import_no_file_access" = "Für diese Datei konnte keine Leseberechtigung erlangt werden.";
-"temporary_store_notice" = "Lesezeichen und Wiedergaben können gerade nicht geladen oder gespeichert werden. Deine Änderungen gehen verloren, wenn UniPad geschlossen wird.";
+"temporary_store_notice" = "Verlauf wird nicht gespeichert";
 "temporary_store_notice_dismiss" = "Schließen";
 
 /* Performance input and trace controls */
@@ -304,9 +304,9 @@
 "sound_load_out_of_memory %lld" = "Nicht genug Gerätespeicher, um %lld Sounds zu laden. Schließe andere Apps und öffne das Pack erneut.";
 "sound_load_all_failed" = "Die Sounds dieses Packs können nicht geöffnet werden";
 "sound_load_details" = "Details";
-"sound_load_retry" = "Erneut versuchen";
+"retry" = "Erneut versuchen";
 "sound_load_pack_list" = "Pack-Liste";
-"sound_load_close" = "Schließen";
+"close" = "Schließen";
 "sound_load_reason_too_large" = "Zu lang oder zu groß";
 "sound_load_reason_unreadable" = "Datei nicht lesbar";
 "sound_load_reason_undecodable" = "Nicht abspielbar";

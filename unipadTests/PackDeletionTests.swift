@@ -140,6 +140,70 @@ struct PackDeletionTests {
         #expect(try repo.find(id: "Pack A") == nil)
     }
 
+    /// "Try again" on the failure alert deletes the pack that failed, not whatever is selected now.
+    @Test func retryDeleteDeletesTheSamePack() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        let other = try installPack("Pack B")
+        try seedHistory("Pack A")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: workspace.path)
+        vm.deleteItem(item)
+        #expect(vm.deleteFailed)
+        #expect(vm.deleteTargetItem?.id == item.id)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: workspace.path)
+        vm.retryDelete()
+
+        #expect(!vm.deleteFailed)
+        #expect(vm.deleteTargetItem == nil)
+        #expect(!FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+        #expect(try repo.find(id: "Pack A") == nil)
+        #expect(FileManager.default.fileExists(atPath: other.unipack.getPathString()))
+    }
+
+    @Test func retryDeleteThatFailsAgainKeepsThePack() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        try seedHistory("Pack A")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: workspace.path)
+        vm.deleteItem(item)
+
+        vm.retryDelete()
+
+        #expect(vm.deleteFailed)
+        #expect(vm.deleteTargetItem?.id == item.id)
+        #expect(FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+        #expect(try repo.find(id: "Pack A") != nil)
+    }
+
+    /// The files went but the row did not: trying again removes the row instead of failing on the
+    /// missing folder.
+    @Test func retryAfterRowFailureRemovesTheRow() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        try seedHistory("Pack A")
+        vm.makeRecordRemover = { _ in FailingRecordRemover() }
+        vm.deleteItem(item)
+        #expect(vm.deleteFailed)
+        #expect(!FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+
+        vm.makeRecordRemover = { UnipackRepository(modelContainer: $0) }
+        vm.retryDelete()
+
+        #expect(!vm.deleteFailed)
+        #expect(try repo.find(id: "Pack A") == nil)
+    }
+
+    @Test func retryWithoutAFailedPackDoesNothing() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+
+        vm.retryDelete()
+
+        #expect(!vm.deleteFailed)
+        #expect(FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+    }
+
     private func seedPlays(_ id: String, count: Int) throws {
         _ = try repo.getOrCreate(id: id)
         for _ in 0..<count {

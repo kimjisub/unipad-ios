@@ -65,7 +65,7 @@ struct SoundLoadMenuView: View {
                         .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                action(String(localized: "sound_load_retry"), id: "soundLoadRetryButton") { confirmingReload = true }
+                action(String(localized: "retry"), id: "soundLoadRetryButton") { confirmingReload = true }
             }
         }
         .font(.body)

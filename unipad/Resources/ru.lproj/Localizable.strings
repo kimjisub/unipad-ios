@@ -2,7 +2,6 @@
 "accept" = "Принять";
 "cancel" = "Отмена";
 "warning" = "Предупреждение";
-"error" = "ОШИБКА";
 "errOccur" = "Произошла ошибка.";
 "importing" = "Импорт";
 "loading" = "Загрузка";
@@ -12,6 +11,8 @@
 "downloaded" = "Загружено";
 "failed" = "Ошибка";
 "delete" = "Удалить";
+"delete_pack_title" = "Удалить «%@»";
+"delete_failed_title" = "Не удалось удалить";
 "add_bookmark" = "Закладка";
 "remove_bookmark" = "Убрать закладку";
 "edit" = "Редактировать";
@@ -94,7 +95,6 @@
 "permissionRequire" = "Для сохранения файлов проекта необходим доступ к хранилищу.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "Вы хотите удалить этот проект?";
 "importComplete" = "Пак импортирован!";
 "importFailed" = "Ошибка импорта";
 "import_play_now" = "Играть сейчас";
@@ -277,7 +277,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "OK";
 "import_no_file_access" = "Не удалось получить разрешение на чтение этого файла.";
-"temporary_store_notice" = "Сейчас не удаётся загрузить или сохранить закладки и количество игр. Ваши изменения пропадут после закрытия UniPad.";
+"temporary_store_notice" = "История не сохраняется";
 "temporary_store_notice_dismiss" = "Закрыть";
 
 /* Performance input and trace controls */
@@ -304,9 +304,9 @@
 "sound_load_out_of_memory %lld" = "Недостаточно памяти устройства, чтобы загрузить звуки: %lld. Закройте другие приложения и откройте пак снова.";
 "sound_load_all_failed" = "Не удаётся открыть звуки этого пака";
 "sound_load_details" = "Подробнее";
-"sound_load_retry" = "Повторить";
+"retry" = "Повторить";
 "sound_load_pack_list" = "Список паков";
-"sound_load_close" = "Закрыть";
+"close" = "Закрыть";
 "sound_load_reason_too_large" = "Слишком длинный или большой";
 "sound_load_reason_unreadable" = "Не удаётся прочитать файл";
 "sound_load_reason_undecodable" = "Не удаётся воспроизвести";

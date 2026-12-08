@@ -2,7 +2,6 @@
 "accept" = "Terima";
 "cancel" = "Batal";
 "warning" = "Peringatan";
-"error" = "Kesalahan";
 "errOccur" = "Terjadi kesalahan.";
 "importing" = "Mengimpor";
 "loading" = "Memuat";
@@ -12,6 +11,8 @@
 "downloaded" = "Terunduh";
 "failed" = "Gagal";
 "delete" = "Hapus";
+"delete_pack_title" = "Hapus \"%@\"";
+"delete_failed_title" = "Tidak dapat menghapus";
 "add_bookmark" = "Bookmark";
 "remove_bookmark" = "Hapus Bookmark";
 "edit" = "Sunting";
@@ -94,7 +95,6 @@
 "permissionRequire" = "Akses penyimpanan diperlukan untuk menyimpan file proyek.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "Apakah Anda ingin menghapus proyek ini?";
 "importComplete" = "Pack berhasil diimpor!";
 "importFailed" = "Gagal mengimpor";
 "import_play_now" = "Putar sekarang";
@@ -277,7 +277,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "OK";
 "import_no_file_access" = "Tidak bisa mendapatkan izin untuk membaca berkas itu.";
-"temporary_store_notice" = "Bookmark dan jumlah main tidak dapat dimuat atau disimpan saat ini. Perubahan yang Anda buat akan hilang saat UniPad ditutup.";
+"temporary_store_notice" = "Riwayat tidak disimpan";
 "temporary_store_notice_dismiss" = "Tutup";
 
 /* Performance input and trace controls */
@@ -304,9 +304,9 @@
 "sound_load_out_of_memory %lld" = "Memori perangkat tidak cukup untuk memuat %lld suara. Tutup aplikasi lain dan buka paket lagi.";
 "sound_load_all_failed" = "Tidak dapat membuka suara paket ini";
 "sound_load_details" = "Lihat detail";
-"sound_load_retry" = "Coba lagi";
+"retry" = "Coba lagi";
 "sound_load_pack_list" = "Daftar paket";
-"sound_load_close" = "Tutup";
+"close" = "Tutup";
 "sound_load_reason_too_large" = "Terlalu panjang atau besar";
 "sound_load_reason_unreadable" = "File tidak dapat dibaca";
 "sound_load_reason_undecodable" = "Tidak dapat diputar";

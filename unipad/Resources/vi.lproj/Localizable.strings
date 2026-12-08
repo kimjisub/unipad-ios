@@ -2,7 +2,6 @@
 "accept" = "Chấp nhận";
 "cancel" = "Hủy";
 "warning" = "Cảnh báo";
-"error" = "LỖI";
 "errOccur" = "Đã xảy ra lỗi.";
 "importing" = "Đang nhập";
 "loading" = "Đang tải";
@@ -12,6 +11,8 @@
 "downloaded" = "Đã tải xuống";
 "failed" = "Thất bại";
 "delete" = "Xóa";
+"delete_pack_title" = "Xóa “%@”";
+"delete_failed_title" = "Không thể xóa";
 "add_bookmark" = "Đánh dấu";
 "remove_bookmark" = "Bỏ đánh dấu";
 "edit" = "Chỉnh sửa";
@@ -94,7 +95,6 @@
 "permissionRequire" = "Cần quyền truy cập bộ nhớ để lưu file dự án.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "Bạn có muốn xóa dự án này không?";
 "importComplete" = "Đã nhập pack!";
 "importFailed" = "Nhập thất bại";
 "import_play_now" = "Chơi ngay";
@@ -277,7 +277,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "OK";
 "import_no_file_access" = "Không thể lấy quyền đọc tệp đó.";
-"temporary_store_notice" = "Hiện không thể tải hoặc lưu đánh dấu và số lần chơi. Những thay đổi bạn thực hiện sẽ mất khi đóng UniPad.";
+"temporary_store_notice" = "Lịch sử không được lưu";
 "temporary_store_notice_dismiss" = "Đóng";
 
 /* Performance input and trace controls */
@@ -304,9 +304,9 @@
 "sound_load_out_of_memory %lld" = "Thiết bị không đủ bộ nhớ để tải %lld âm thanh. Hãy đóng các ứng dụng khác và mở lại gói.";
 "sound_load_all_failed" = "Không mở được âm thanh của gói này";
 "sound_load_details" = "Xem chi tiết";
-"sound_load_retry" = "Thử lại";
+"retry" = "Thử lại";
 "sound_load_pack_list" = "Danh sách gói";
-"sound_load_close" = "Đóng";
+"close" = "Đóng";
 "sound_load_reason_too_large" = "Quá dài hoặc quá lớn";
 "sound_load_reason_unreadable" = "Không đọc được tệp";
 "sound_load_reason_undecodable" = "Không phát được";

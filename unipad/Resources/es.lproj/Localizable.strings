@@ -2,7 +2,6 @@
 "accept" = "Aceptar";
 "cancel" = "Cancelar";
 "warning" = "Advertencia";
-"error" = "ERROR";
 "errOccur" = "Ha ocurrido un error.";
 "importing" = "Importando";
 "loading" = "Cargando";
@@ -12,6 +11,8 @@
 "downloaded" = "Descargado";
 "failed" = "Falló";
 "delete" = "Eliminar";
+"delete_pack_title" = "Eliminar «%@»";
+"delete_failed_title" = "No se pudo eliminar";
 "add_bookmark" = "Marcador";
 "remove_bookmark" = "Quitar Marcador";
 "edit" = "Editar";
@@ -94,7 +95,6 @@
 "permissionRequire" = "Se requiere acceso al almacenamiento para guardar archivos del proyecto.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "¿Deseas eliminar este proyecto?";
 "importComplete" = "¡Pack importado!";
 "importFailed" = "Error al importar";
 "import_play_now" = "Tocar ahora";
@@ -277,7 +277,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "Aceptar";
 "import_no_file_access" = "No se pudo obtener permiso para leer ese archivo.";
-"temporary_store_notice" = "Ahora mismo no se pueden cargar ni guardar los marcadores ni las veces jugadas. Los cambios que hagas se perderán al cerrar UniPad.";
+"temporary_store_notice" = "El historial no se está guardando";
 "temporary_store_notice_dismiss" = "Cerrar";
 
 /* Performance input and trace controls */
@@ -304,9 +304,9 @@
 "sound_load_out_of_memory %lld" = "No hay suficiente memoria para cargar %lld sonidos. Cierra otras apps y vuelve a abrir el pack.";
 "sound_load_all_failed" = "No se pueden abrir los sonidos de este pack";
 "sound_load_details" = "Ver detalles";
-"sound_load_retry" = "Reintentar";
+"retry" = "Reintentar";
 "sound_load_pack_list" = "Lista de packs";
-"sound_load_close" = "Cerrar";
+"close" = "Cerrar";
 "sound_load_reason_too_large" = "Demasiado largo o grande";
 "sound_load_reason_unreadable" = "No se puede leer el archivo";
 "sound_load_reason_undecodable" = "No se puede reproducir";
