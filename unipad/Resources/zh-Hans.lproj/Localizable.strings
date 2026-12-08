@@ -119,6 +119,8 @@
 "main_sort_ascending %@" = "%@，升序";
 "main_sort_descending %@" = "%@，降序";
 "main_more" = "更多";
+"main_preview_stop" = "停止试听";
+"main_preview_play" = "再次试听";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

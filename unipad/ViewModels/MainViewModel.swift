@@ -42,7 +42,9 @@ final class MainViewModel {
     var unipackItems: [UniPackItem] = []
     /// Every pack from the last disk scan, before the search filter and sort.
     private var loadedItems: [UniPackItem] = []
-    var selectedItem: UniPackItem?
+    var selectedItem: UniPackItem? {
+        didSet { if selectedItem == nil { preview.stop() } }
+    }
     var isRefreshing = false
     var searchQuery = ""
 
@@ -101,6 +103,7 @@ final class MainViewModel {
     }
 
     func onPause(currentRoute: Route) {
+        preview.stop()
         guard currentRoute == .main else { return }
         removeMidiController()
     }
@@ -149,6 +152,7 @@ final class MainViewModel {
         guard index >= 0 && index < unipackItems.count else { return }
         lastPlayIndex = index
         selectedItem = unipackItems[index]
+        startPreview(unipackItems[index], delayMs: Self.steppingDelayMs)
         scrollToItemId = unipackItems[index].id
         showSelectLPUI()
     }
@@ -170,6 +174,42 @@ final class MainViewModel {
             return unipackItems[lastPlayIndex]
         }
         return nil
+    }
+
+    // MARK: - Preview
+
+    @ObservationIgnored private(set) var preview = PackPreview()
+    /// Keys and controllers step through the list, so only the pack they rest on is heard.
+    private static let steppingDelayMs: Int64 = 250
+    private static let scrollTolerance: CGFloat = 12
+    @ObservationIgnored private var listOffset: CGFloat?
+    @ObservationIgnored private var listScrollsItselfUntil = Date.distantPast
+
+    private func startPreview(_ item: UniPackItem, delayMs: Int64 = 0) {
+        listOffset = nil
+        preview.selected(item.unipack, delayMs: delayMs) { [weak self] in
+            await self?.loadDetailIfNeeded(item)?.value
+        }
+    }
+
+    func togglePreview(_ item: UniPackItem) {
+        listOffset = nil
+        preview.toggle(item.unipack) { [weak self] in
+            await self?.loadDetailIfNeeded(item)?.value
+        }
+    }
+
+    /// Scrolling the list ends the preview; the list moving to the chosen pack does not.
+    func listMoved(to offset: CGFloat) {
+        guard let from = listOffset, Date() >= listScrollsItselfUntil else {
+            listOffset = offset
+            return
+        }
+        if abs(offset - from) > Self.scrollTolerance { preview.stop() }
+    }
+
+    func listWillScrollItself() {
+        listScrollsItselfUntil = Date().addingTimeInterval(0.7)
     }
 
     // MARK: - Methods
@@ -312,6 +352,7 @@ final class MainViewModel {
         }
         if selectedItem != nil {
             loadDetailIfNeeded(item)
+            startPreview(item)
         }
     }
 
@@ -411,6 +452,7 @@ final class MainViewModel {
     }
 
     func recordOpen(_ unipack: UniPack) {
+        preview.stop()
         guard let container = modelContainer else { return }
         let repo = UnipackRepository(modelContainer: container)
         try? repo.recordOpen(id: unipack.id)

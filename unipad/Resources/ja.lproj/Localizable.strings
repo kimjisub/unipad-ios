@@ -119,6 +119,8 @@
 "main_sort_ascending %@" = "%@、昇順";
 "main_sort_descending %@" = "%@、降順";
 "main_more" = "その他";
+"main_preview_stop" = "試聴を停止";
+"main_preview_play" = "もう一度試聴";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

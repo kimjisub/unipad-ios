@@ -119,6 +119,8 @@
 "main_sort_ascending %@" = "%@, 오름차순";
 "main_sort_descending %@" = "%@, 내림차순";
 "main_more" = "더보기";
+"main_preview_stop" = "미리듣기 멈춤";
+"main_preview_play" = "미리듣기 다시 듣기";
 "main_empty_title" = "첫 유니팩을 연주해 보세요";
 "main_empty_guide_link" = "시작 안내 보기";
 "unipack_play" = "재생";

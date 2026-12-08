@@ -48,8 +48,10 @@ struct MainView: View {
         }
         .onDisappear {
             vm.removeMidiController()
+            vm.preview.stop()
         }
         .onChange(of: isListCovered, initial: true) { _, isCovered in
+            if isCovered { vm.preview.stop() }
             reviewRequests.setBlocked(.list, isCovered)
         }
         .onChange(of: ListChoices(vm, showSearch: showSearch)) {
@@ -58,6 +60,8 @@ struct MainView: View {
         .onChange(of: router.currentRoute) { _, currentRoute in
             if currentRoute == .main {
                 vm.setupMidiController()
+            } else {
+                vm.preview.stop()
             }
         }
         #if canImport(UIKit)
@@ -356,14 +360,17 @@ struct MainView: View {
                                 ? item.unipack.getPathString()
                                 : item.unipack.producerName,
                             hasLed: item.unipack.keyLedExist,
-                            hasAutoPlay: item.unipack.autoPlayExist,
+                            hasAutoPlay: item.unipack.autoPlayExist
+                                && !vm.preview.silentPackIDs.contains(item.id),
                             isBookmarked: item.isBookmarked,
                             isSelected: isSelected,
                             hasError: item.unipack.criticalError,
+                            isListening: vm.preview.listeningPackID == item.id,
                             onTap: {
                                 isSearchFocused = false
                                 vm.toggleSelection(item)
-                            }
+                            },
+                            onPreview: { vm.togglePreview(item) }
                         )
                         .id(item.id)
                         .swipeActions(edge: .trailing) {
@@ -391,8 +398,9 @@ struct MainView: View {
                         .padding(.vertical, 8)
                 }
                 .padding(.vertical, 8)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { _ in
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { offset in
                     reviewRequests.listScrolled()
+                    vm.listMoved(to: offset)
                 }
             }
             .accessibilityIdentifier("main.packList")
@@ -409,6 +417,7 @@ struct MainView: View {
             }
             .onChange(of: vm.scrollToItemId) { _, itemId in
                 guard let itemId else { return }
+                vm.listWillScrollItself()
                 withAnimation {
                     proxy.scrollTo(itemId, anchor: .center)
                 }
