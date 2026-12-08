@@ -39,8 +39,8 @@ final class ReviewRequestUITests: XCTestCase {
         let title = list.staticTexts.matching(NSPredicate(format: "label == %@", Self.packTitle)).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the isolated pack must be prepared")
         XCTAssertTrue(UITestSupport.scrollIntoView(title, in: list, app: app, maxSwipes: 20))
-        // The row of a pack already selected shows its play button; a row shows it after a tap.
-        let play = list.buttons.matching(NSPredicate(format: "label IN %@", ["Play", "플레이", "재생"])).firstMatch
+        // A pack already selected shows its play button; another shows it after a tap on its row.
+        let play = app.buttons["main.pack.play"]
         let grid = app.otherElements["playPadGrid"]
         for _ in 0..<3 where !grid.exists {
             if !play.isHittable { title.tap() }

@@ -298,7 +298,7 @@ final class MainViewModel {
 
         Task { @MainActor in
             let sizeBytes = await workspaceManager.getAvailableWorkspacesSize()
-            unipackCapacity = FileManagerExtensions.byteToMB(sizeBytes)
+            unipackCapacity = FileManagerExtensions.byteToShortMB(sizeBytes)
         }
     }
 
@@ -384,6 +384,15 @@ final class MainViewModel {
         sortAscending = method.defaultAscending
         persistSort()
         refreshList()
+    }
+
+    /// Picking the method in use again turns the order around.
+    func chooseSort(_ method: SortMethod) {
+        if method == sortMethod {
+            toggleSortOrder()
+        } else {
+            updateSortMethod(method)
+        }
     }
 
     func toggleSortOrder() {

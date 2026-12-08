@@ -112,10 +112,14 @@
 "guide_download_new" = "下载新包";
 "guide_import_external" = "导入已下载的包";
 "guide_restore_packs" = "恢复丢失的包";
+"main_search" = "搜索";
+"main_search_close" = "关闭搜索";
+"main_sort" = "排序";
+"main_sort_hint" = "再次选择同一项可颠倒顺序";
+"main_sort_ascending %@" = "%@，升序";
+"main_sort_descending %@" = "%@，降序";
+"main_more" = "更多";
 "main_empty_title" = "Play your first UniPack";
-"main_empty_step_get_pack" = "Get a pack: tap **Download new packs** to use the Store, or **Import downloaded packs** for a .zip you already have.";
-"main_empty_step_play" = "Tap the pack in the list, then tap **Play**.";
-"main_empty_step_no_launchpad" = "No Launchpad? Just tap the pads on screen.";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";
 

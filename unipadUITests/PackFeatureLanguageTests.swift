@@ -21,8 +21,8 @@ final class PackFeatureLanguageTests: XCTestCase {
         let prefix = "\(language)-\(large ? "accessibility-xxxl" : "default")"
 
         let home = app.scrollViews["main.packList"]
-        let indicator = home.staticTexts["\(autoplay) ●"].firstMatch
-        XCTAssertTrue(indicator.waitForExistence(timeout: 5), "home must translate the autoplay indicator")
+        let indicator = home.buttons.matching(NSPredicate(format: "label ENDSWITH %@", autoplay)).firstMatch
+        XCTAssertTrue(indicator.waitForExistence(timeout: 5), "home rows must name the autoplay feature")
         UITestSupport.attachScreenshot("\(prefix)-home", to: self)
 
         let store = UITestSupport.openStore(in: app, testCase: self)

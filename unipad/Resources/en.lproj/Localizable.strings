@@ -112,10 +112,14 @@
 "guide_download_new" = "Download new packs";
 "guide_import_external" = "Import downloaded packs";
 "guide_restore_packs" = "Recover missing packs";
+"main_search" = "Search";
+"main_search_close" = "Close search";
+"main_sort" = "Sort";
+"main_sort_hint" = "Choose the same one again to reverse the order";
+"main_sort_ascending %@" = "%@, ascending";
+"main_sort_descending %@" = "%@, descending";
+"main_more" = "More";
 "main_empty_title" = "Play your first UniPack";
-"main_empty_step_get_pack" = "Get a pack: tap **Download new packs** to use the Store, or **Import downloaded packs** for a .zip you already have.";
-"main_empty_step_play" = "Tap the pack in the list, then tap **Play**.";
-"main_empty_step_no_launchpad" = "No Launchpad? Just tap the pads on screen.";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";
 

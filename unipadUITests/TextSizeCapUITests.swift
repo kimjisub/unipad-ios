@@ -131,20 +131,21 @@ final class TextSizeCapUITests: XCTestCase {
         XCTAssertTrue(UITestSupport.waitUntilHittable(gear, timeout: 5))
 
         // A menu the system draws: the sort menu on the home screen.
-        let sortNames = ["Title", "Producer", "Play Count", "Last Opened Date", "Download Date"]
+        let sortNames = UITestSupport.sortMethodNames
         let names = app.buttons.matching(NSPredicate(format: "label IN %@", sortNames))
-        let menu = names.firstMatch
+        let menu = app.buttons["main.rail.sort"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "\(name): no sort menu")
-        let menuFrame = menu.frame
-        let current = menu.label
+        let current = menu.value as? String ?? ""
+        let method = UITestSupport.sortMethod(in: current)
+        XCTAssertNotNil(method, "\(name): the sort menu does not say its method and direction: \(current)")
         menu.tap()
         XCTAssertTrue(names.element(boundBy: 1).waitForExistence(timeout: 5), "\(name): the sort menu did not open")
-        let other = sortNames.first { $0 != current && !$0.contains(" ") } ?? "Producer"
+        // The item in use reads the same as the button: its method and its direction.
+        XCTAssertTrue(app.buttons[current].exists, "\(name): the current sort item does not say its direction")
+        let other = sortNames.first { $0 != method && !$0.contains(" ") } ?? "Producer"
         heights["menu"] = app.buttons[other].frame.height
         UITestSupport.attachScreenshot("\(name)-menu", to: self)
-        let item = app.buttons.matching(NSPredicate(format: "label == %@", current)).allElementsBoundByIndex
-            .first { $0.frame != menuFrame }
-        try XCTUnwrap(item, "\(name): the sort menu lists no \(current)").tap()
+        app.buttons[current].tap()
         XCTAssertTrue(names.element(boundBy: 1).waitForNonExistence(timeout: 5), "\(name): the sort menu did not close")
 
         UITestSupport.tapOnScreen(gear, in: app)

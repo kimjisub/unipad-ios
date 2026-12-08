@@ -17,14 +17,12 @@ struct MainView: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let layout = MainLayout(width: geometry.size.width)
             HStack(spacing: 0) {
-                // Left panel (40%)
-                leftPanel
-                    .frame(width: geometry.size.width * 0.4)
+                rail(layout)
+                    .ignoresSafeArea(.keyboard)
 
-                // Right panel (60%)
-                rightPanel
-                    .frame(width: geometry.size.width * 0.6)
+                content(layout, size: geometry.size, bottomInset: geometry.safeAreaInsets.bottom)
             }
         }
         .background(AppColors.background1)
@@ -197,162 +195,160 @@ struct MainView: View {
         router.navigate(to: .play(packPath: unipack.getPathString()))
     }
 
-    // MARK: - Left Panel
+    // MARK: - Rail
 
-    @ViewBuilder
-    private var leftPanel: some View {
-        let _ = vm.detailLoadVersion
-        VStack {
-            Group {
-                if let selected = vm.selectedItem {
-                    MainPackPanel(
-                        item: selected,
-                        onBookmarkToggle: { vm.toggleBookmark(selected) },
-                        onDelete: {
-                            vm.deleteTargetItem = selected
-                            showDeleteConfirmation = true
-                        },
-                        onYouTube: {
-                            let query = "UniPad \(selected.unipack.title) \(selected.unipack.producerName)"
-                                .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-                            if let url = URL(string: "https://www.youtube.com/results?search_query=\(query)") {
-                                PlatformHelpers.openURL(url)
-                            }
-                        },
-                        onWebsite: selected.unipack.websiteURL.map { url in { PlatformHelpers.openURL(url) } }
-                    )
-                    .transition(.opacity)
-                } else {
-                    MainTotalPanel(
-                        openCount: vm.totalOpenCount,
-                        unipackCount: vm.unipackCount,
-                        unipackCapacity: vm.unipackCapacity,
-                        themeName: vm.currentThemeName,
-                        updateAvailable: vm.updateAvailable,
-                        recentPacks: MainRecentPacks.select(from: vm.unipackItems),
-                        onRecentPackClick: { item in
-                            vm.toggleSelection(item)
-                            vm.scrollToItemId = item.id
-                        },
-                        onUpdateClick: { PlatformHelpers.openURL(Self.appStoreURL) }
-                    )
-                    .transition(.opacity)
-                }
-            }
-            .animation(.easeInOut(duration: 0.5), value: vm.selectedItem?.id)
-        }
-        .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 0))
+    /// Settings and the two ways to get a pack stay reachable on every home state; sort and search
+    /// only appear once there is a list.
+    private func rail(_ layout: MainLayout) -> some View {
+        MainRail(
+            layout: layout,
+            showsListControls: !isLibraryEmpty,
+            isSearching: showSearch,
+            sortMethod: vm.sortMethod,
+            sortAscending: vm.sortAscending,
+            onSearch: toggleSearch,
+            onSort: { vm.chooseSort($0) },
+            onStore: { router.navigate(to: .store) },
+            onImport: { vm.isImporting = true },
+            onSettings: { router.navigate(to: .settings) }
+        )
     }
 
-    // MARK: - Right Panel
-
-    @ViewBuilder
-    private var rightPanel: some View {
-        let isLibraryEmpty = vm.unipackItems.isEmpty && !vm.isRefreshing && vm.searchQuery.isEmpty
-        VStack(spacing: 0) {
-            topBar(showsListControls: !isLibraryEmpty)
-            if isLibraryEmpty {
-                emptyStateView
-            } else if vm.unipackItems.isEmpty && !vm.searchQuery.isEmpty {
-                searchEmptyView
-            } else {
-                packList
+    private func toggleSearch() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            showSearch.toggle()
+            if !showSearch {
+                vm.updateSearchQuery("")
             }
         }
     }
 
-    // MARK: - Top Bar
+    // MARK: - Content
 
     @State private var showSearch = false
+    @FocusState private var isSearchFocused: Bool
+    @ScaledMetric(relativeTo: .headline) private var narrowPanelHeight: CGFloat = 150
 
-    /// Settings stays reachable on every home state; sort and search only appear once there is a list.
-    private func topBar(showsListControls: Bool) -> some View {
-        VStack(spacing: 4) {
-            HStack {
-                if showsListControls {
-                    sortControls
-                }
+    private var isLibraryEmpty: Bool {
+        vm.unipackItems.isEmpty && !vm.isRefreshing && vm.searchQuery.isEmpty
+    }
 
-                Spacer()
-
-                if showsListControls {
-                    searchToggle
-                }
-
-                SettingsButton {
-                    router.navigate(to: .settings)
-                }
+    @ViewBuilder
+    private func content(_ layout: MainLayout, size: CGSize, bottomInset: CGFloat) -> some View {
+        if isLibraryEmpty {
+            emptyStateView(layout)
+        } else if layout.isNarrow {
+            VStack(spacing: 8) {
+                listColumn(layout, bottomInset: 0)
+                panel(layout)
+                    .frame(height: min(narrowPanelHeight, size.height / 2))
             }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 8)
+        } else {
+            HStack(spacing: 8) {
+                listColumn(layout, bottomInset: bottomInset)
+                panel(layout)
+                    .frame(width: layout.panelWidth)
+                    .padding(.vertical, layout.padding)
+                    // The keyboard covers the panel instead of squeezing it.
+                    .ignoresSafeArea(.keyboard)
+            }
+            .padding(.leading, 8)
+            .padding(.trailing, layout.padding)
+        }
+    }
 
-            if showsListControls && showSearch {
+    private func listColumn(_ layout: MainLayout, bottomInset: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            if showSearch {
                 SearchBar(
                     text: Binding(
                         get: { vm.searchQuery },
                         set: { vm.updateSearchQuery($0) }
-                    )
+                    ),
+                    placeholder: String(localized: "main_search"),
+                    isFocused: $isSearchFocused
                 )
+                .padding(.top, layout.padding)
+                .padding(.bottom, 4)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
+            if vm.unipackItems.isEmpty && !vm.searchQuery.isEmpty {
+                searchEmptyView
+            } else {
+                packList(bottomInset: bottomInset)
+            }
         }
-        .padding(EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 8))
+        .frame(maxWidth: .infinity)
     }
 
-    private var sortControls: some View {
-        HStack(spacing: 0) {
-            Menu {
-                ForEach(MainViewModel.SortMethod.allCases, id: \.rawValue) { method in
-                    Button(method.displayName) {
-                        vm.updateSortMethod(method)
+    // MARK: - Panel
+
+    private func panel(_ layout: MainLayout) -> some View {
+        let _ = vm.detailLoadVersion
+        return Group {
+            if let selected = vm.selectedItem {
+                MainPackPanel(
+                    item: selected,
+                    isNarrow: layout.isNarrow,
+                    onBookmarkToggle: { vm.toggleBookmark(selected) },
+                    onDelete: {
+                        vm.deleteTargetItem = selected
+                        showDeleteConfirmation = true
+                    },
+                    onYouTube: {
+                        let query = "UniPad \(selected.unipack.title) \(selected.unipack.producerName)"
+                            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                        if let url = URL(string: "https://www.youtube.com/results?search_query=\(query)") {
+                            PlatformHelpers.openURL(url)
+                        }
+                    },
+                    onWebsite: selected.unipack.websiteURL.map { url in { PlatformHelpers.openURL(url) } },
+                    onPlay: {
+                        vm.recordOpen(selected)
+                        router.navigate(to: .play(packPath: selected.unipack.getPathString()))
                     }
-                }
-            } label: {
-                Text(vm.sortMethod.displayName)
-                    .font(.system(size: 12))
-                    .foregroundStyle(AppColors.textPrimary)
-                    .padding(.leading, 10)
-                    .padding(.vertical, 4)
-            }
-
-            Button {
-                vm.toggleSortOrder()
-            } label: {
-                Image(systemName: vm.sortAscending ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 18))
-                    .foregroundStyle(AppColors.textPrimary)
-                    .padding(.trailing, 10)
-                    .padding(.vertical, 4)
-                    .contentTransition(.symbolEffect(.replace))
+                )
+                .id(selected.id)
+                .transition(.opacity)
+            } else {
+                MainTotalPanel(
+                    openCount: vm.totalOpenCount,
+                    unipackCount: vm.unipackCount,
+                    unipackCapacity: vm.unipackCapacity,
+                    themeName: vm.currentThemeName,
+                    updateAvailable: vm.updateAvailable,
+                    recentPacks: MainRecentPacks.select(from: vm.unipackItems),
+                    isNarrow: layout.isNarrow,
+                    onRecentPackClick: { item in
+                        vm.toggleSelection(item)
+                        vm.scrollToItemId = item.id
+                    },
+                    onUpdateClick: openAppStore
+                )
+                .transition(.opacity)
             }
         }
-        .background(AppColors.darkSurfaceHigh)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppColors.darkSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .animation(.easeInOut(duration: 0.2), value: vm.selectedItem?.id)
     }
 
-    private var searchToggle: some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                showSearch.toggle()
-                if !showSearch {
-                    vm.updateSearchQuery("")
-                }
-            }
-        } label: {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 20))
-                .foregroundStyle(showSearch ? AppColors.blue : AppColors.textPrimary)
-        }
-        .frame(width: 36, height: 36)
+    private func openAppStore() {
+        PlatformHelpers.openURL(Self.appStoreURL)
     }
 
     // MARK: - Pack List
 
-    private var packList: some View {
+    private func packList(bottomInset: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 8) {
+                LazyVStack(spacing: 2) {
                     ForEach(vm.unipackItems) { item in
                         let isSelected = vm.selectedItem?.id == item.id
-                        UnipackListItemView(
+                        MainPackRow(
                             title: item.unipack.criticalError
                                 ? String(localized: "errOccur")
                                 : item.unipack.displayTitle,
@@ -363,15 +359,10 @@ struct MainView: View {
                             hasAutoPlay: item.unipack.autoPlayExist,
                             isBookmarked: item.isBookmarked,
                             isSelected: isSelected,
-                            flagColor: isSelected
-                                ? AppColors.red
-                                : (item.unipack.criticalError ? AppColors.red : AppColors.skyblue),
+                            hasError: item.unipack.criticalError,
                             onTap: {
+                                isSearchFocused = false
                                 vm.toggleSelection(item)
-                            },
-                            onPlay: {
-                                vm.recordOpen(item)
-                                router.navigate(to: .play(packPath: item.unipack.getPathString()))
                             }
                         )
                         .id(item.id)
@@ -392,20 +383,27 @@ struct MainView: View {
                                     systemImage: item.isBookmarked ? "bookmark.slash" : "bookmark.fill"
                                 )
                             }
-                            .tint(AppColors.green)
+                            .tint(AppColors.logoCyan)
                         }
                     }
 
                     guidingActionsRow
-                        .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 8)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { _ in
                     reviewRequests.listScrolled()
                 }
             }
             .accessibilityIdentifier("main.packList")
+            // Rows scroll under the home indicator; this keeps the indicator readable over them.
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [AppColors.background1.opacity(0), AppColors.background1.opacity(0.9)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: bottomInset)
+                    .offset(y: bottomInset)
+                    .allowsHitTesting(false)
+            }
             .refreshable {
                 vm.refreshList()
             }
@@ -428,18 +426,17 @@ struct MainView: View {
                 .font(.system(size: 40))
                 .foregroundStyle(AppColors.textPrimary.opacity(0.5))
             Text(String(localized: "no_search_results"))
-                .font(.system(size: 14))
+                .font(.subheadline)
                 .foregroundStyle(AppColors.textPrimary)
             guidingActionsRow
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
                 .padding(.top, 12)
             Spacer()
         }
+        .frame(maxWidth: .infinity)
     }
 
     /// Centred when it fits; on short screens the same content scrolls instead of being clipped.
-    private var emptyStateView: some View {
+    private func emptyStateView(_ layout: MainLayout) -> some View {
         ViewThatFits(in: .vertical) {
             VStack {
                 Spacer(minLength: 0)
@@ -450,22 +447,35 @@ struct MainView: View {
                 emptyStateContent
             }
         }
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .bottomTrailing) {
+            Text(MainTotalPanel.versionString)
+                .font(.caption2)
+                .foregroundStyle(AppColors.textPrimary)
+                .padding(.trailing, layout.padding)
+                .padding(.bottom, 4)
+        }
     }
 
     private var emptyStateContent: some View {
         VStack(spacing: 12) {
-            FirstPackGuide()
-            guidingActionsRow
-                .fixedSize(horizontal: false, vertical: true)
+            if vm.updateAvailable {
+                MainUpdateRow(action: openAppStore)
+                    .frame(maxWidth: 280)
+            }
+            FirstPackGuide(
+                onStore: { router.navigate(to: .store) },
+                onImport: { vm.isImporting = true }
+            )
         }
         .padding(16)
     }
 
-    /// The only entry points to the store and to file import on the home screen.
+    /// The end of the list repeats the rail's two ways to get a pack, in words.
     private var guidingActionsRow: some View {
-        HStack(spacing: 6) {
+        GuidingActions {
             GuidingChip(
-                icon: "cart",
+                icon: "basket",
                 text: String(localized: "guide_download_new")
             ) {
                 router.navigate(to: .store)
@@ -500,56 +510,30 @@ private struct ListChoices: Equatable {
     }
 }
 
-// MARK: - Settings Button
+// MARK: - Getting packs
 
-private struct SettingsButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(String(localized: "setting"), systemImage: "gearshape")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(AppColors.textPrimary)
-                .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(AppColors.darkSurfaceHigh)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        // Existing and pending UI tests find the home screen through this identifier.
-        .accessibilityIdentifier("gearshape")
-    }
-}
-
-// MARK: - Guiding Chip
-
-/// Tells someone with an empty library how to get a pack and start playing.
+/// Shows someone with an empty library the ways to get a pack, without a list of steps.
 private struct FirstPackGuide: View {
     static let getStartedURL = URL(string: "https://unipad.io/docs/get-started")!
 
-    private let stepKeys: [String] = [
-        "main_empty_step_get_pack",
-        "main_empty_step_play",
-        "main_empty_step_no_launchpad",
-    ]
+    var onStore: () -> Void
+    var onImport: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 12) {
+            padGrid
+
             Text(String(localized: "main_empty_title"))
-                .font(.system(size: 16, weight: .bold))
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(AppColors.white)
 
-            ForEach(Array(stepKeys.enumerated()), id: \.offset) { index, key in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(index + 1).")
-                    // LocalizedStringKey renders the **bold** button names in the strings.
-                    Text(LocalizedStringKey(key))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(AppColors.textPrimary)
+            GuidingActions(spacing: 10) {
+                capsule("basket", String(localized: "guide_download_new"), prominent: true,
+                        background: AppColors.logoOrange, foreground: AppColors.onLogoOrange, action: onStore)
+                    .accessibilityIdentifier("main.guide.download")
+                capsule("folder", String(localized: "guide_import_external"),
+                        background: AppColors.darkSurfaceHigh, foreground: AppColors.white, action: onImport)
+                    .accessibilityIdentifier("main.guide.import")
             }
 
             Button {
@@ -558,17 +542,71 @@ private struct FirstPackGuide: View {
                 HStack(spacing: 4) {
                     Text(String(localized: "main_empty_guide_link"))
                     Image(systemName: "arrow.up.right")
+                        .accessibilityHidden(true)
                 }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(AppColors.orange)
+                .font(.footnote)
+                .foregroundStyle(AppColors.logoCyan)
+                .frame(minHeight: MainLayout.touchSize)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("main.guide.getStarted")
-            .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(AppColors.darkSurfaceHigh.opacity(0.5))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .multilineTextAlignment(.center)
+    }
+
+    /// The four lit pads of the logo on an otherwise dark grid.
+    private var padGrid: some View {
+        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+            ForEach(0..<4, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<4, id: \.self) { column in
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(padColor(row: row, column: column))
+                            .frame(width: 18, height: 18)
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func padColor(row: Int, column: Int) -> Color {
+        guard (1...2).contains(row), (1...2).contains(column) else { return AppColors.darkSurfaceHigh }
+        return row == column ? AppColors.logoOrange : AppColors.logoCyan
+    }
+
+    /// The prominent one is the main way in; the other sits beside it at the usual size.
+    private func capsule(_ icon: String, _ text: String, prominent: Bool = false, background: Color,
+                         foreground: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .accessibilityHidden(true)
+                Text(text)
+            }
+            .font(prominent ? .headline : .callout.weight(.semibold))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, prominent ? 24 : 18)
+            .padding(.vertical, 8)
+            .frame(minHeight: prominent ? 56 : 48)
+            .background(background, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Two buttons side by side, or one under the other where a language or text size needs more room.
+private struct GuidingActions<Content: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) { content.fixedSize(horizontal: true, vertical: false) }
+            VStack(alignment: .leading, spacing: spacing) { content }
+        }
     }
 }
 
@@ -579,22 +617,20 @@ private struct GuidingChip: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 18))
-                    .foregroundStyle(AppColors.textPrimary)
-
+                    .accessibilityHidden(true)
                 Text(text)
-                    .font(.system(size: 11))
-                    .foregroundStyle(AppColors.textPrimary)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(.leading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(AppColors.darkSurfaceHigh.opacity(0.5))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .font(.footnote)
+            .foregroundStyle(AppColors.white)
+            .padding(.horizontal, 12)
+            .frame(minHeight: MainLayout.touchSize)
+            .background(AppColors.darkSurface, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 

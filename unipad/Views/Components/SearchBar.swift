@@ -3,6 +3,7 @@ import SwiftUI
 struct SearchBar: View {
     @Binding var text: String
     var placeholder: String = "Search"
+    var isFocused: FocusState<Bool>.Binding?
 
     var body: some View {
         HStack(spacing: 8) {
@@ -10,9 +11,11 @@ struct SearchBar: View {
                 .foregroundStyle(AppColors.textSecondary)
                 .font(.system(size: 16))
 
-            TextField(placeholder, text: $text)
-                .foregroundStyle(AppColors.textPrimary)
-                .font(.system(size: 14))
+            if let isFocused {
+                field.focused(isFocused)
+            } else {
+                field
+            }
 
             if !text.isEmpty {
                 Button {
@@ -28,5 +31,11 @@ struct SearchBar: View {
         .padding(.vertical, 8)
         .background(AppColors.darkSurfaceHigh)
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var field: some View {
+        TextField(placeholder, text: $text)
+            .foregroundStyle(AppColors.textPrimary)
+            .font(.subheadline)
     }
 }

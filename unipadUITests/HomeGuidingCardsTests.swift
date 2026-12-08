@@ -2,10 +2,10 @@
 //  HomeGuidingCardsTests.swift
 //  unipadUITests
 //
-//  The home screen reaches the store and file import only through the two
-//  described cards; the top bar keeps search and nothing else. These tests make
-//  sure the cards still lead somewhere, that the bar did not grow the duplicate
-//  icons back, and that search, settings and rotation survive around them.
+//  The home screen reaches the store and file import through the rail's icons and
+//  through the two worded buttons at the end of the list. These tests make sure both
+//  lead somewhere, that the icons have names, and that search, settings and rotation
+//  survive around them.
 //
 
 import XCTest
@@ -31,21 +31,41 @@ final class HomeGuidingCardsTests: XCTestCase {
     private var home: XCUIElement { app.buttons["gearshape"] }
     private var backButton: XCUIElement { UITestSupport.backButton(in: app) }
 
-    /// The top bar with search only exists once there is at least one pack.
-    private func requireTopBar() throws -> XCUIElement {
+    /// The rail shows search only once there is at least one pack.
+    private func requireSearch() throws -> XCUIElement {
         let search = app.buttons["magnifyingglass"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 30), "the fixture must prepare a populated library")
         return search
     }
 
     @MainActor
-    func testTopBarHasNoDuplicateStoreOrImportIcons() throws {
-        _ = try requireTopBar()
+    func testRailIconsAreNamedAndLargeEnough() throws {
+        _ = try requireSearch()
         UITestSupport.attachScreenshot("home", to: self)
-        XCTAssertFalse(app.buttons["cart"].exists, "the top bar still has a cart icon")
-        XCTAssertFalse(app.buttons["folder"].exists, "the top bar still has a folder icon")
+        let names = ["magnifyingglass": "Search", "main.rail.sort": "Sort", "main.rail.store": "Download new packs",
+                     "main.rail.import": "Import downloaded packs", "gearshape": "Settings"]
+        for (identifier, name) in names {
+            let icon = app.buttons[identifier].firstMatch
+            XCTAssertTrue(icon.exists, "no \(identifier) in the rail")
+            XCTAssertEqual(icon.label, name)
+            XCTAssertTrue(icon.isHittable, "\(identifier) is covered")
+            XCTAssertGreaterThanOrEqual(icon.frame.width, 44, "\(identifier) is too narrow")
+            XCTAssertGreaterThanOrEqual(icon.frame.height, 44, "\(identifier) is too short")
+        }
         XCTAssertTrue(UITestSupport.revealHomeCard(.download, in: app).isHittable, "download card is not reachable")
         XCTAssertTrue(UITestSupport.revealHomeCard(.import, in: app).isHittable, "import card is not reachable")
+    }
+
+    @MainActor
+    func testRailOpensStoreAndFilePicker() throws {
+        app.buttons["main.rail.store"].tap()
+        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "the rail did not open the store")
+        UITestSupport.tapBack(in: app)
+        XCTAssertTrue(home.waitForExistence(timeout: 10), "back from the store did not arrive home")
+        app.buttons["main.rail.import"].tap()
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소"])).firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the rail did not open the file picker")
+        cancel.tap()
     }
 
     @MainActor
@@ -71,8 +91,8 @@ final class HomeGuidingCardsTests: XCTestCase {
     }
 
     @MainActor
-    func testSearchStillOpensFromTopBar() throws {
-        let search = try requireTopBar()
+    func testSearchStillOpensFromRail() throws {
+        let search = try requireSearch()
         search.tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "search field did not open")
         UITestSupport.attachScreenshot("search-open", to: self)
@@ -82,7 +102,7 @@ final class HomeGuidingCardsTests: XCTestCase {
 
     @MainActor
     func testCardsStayWhenSearchFindsNothing() throws {
-        try requireTopBar().tap()
+        try requireSearch().tap()
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "search field did not open")
         field.tap()

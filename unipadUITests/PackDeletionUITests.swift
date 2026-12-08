@@ -45,10 +45,13 @@ final class PackDeletionUITests: XCTestCase {
 
     private func openDeleteConfirmation() throws {
         XCTAssertTrue(packRow.waitForExistence(timeout: 30), "the fixture must prepare \(Self.packTitle)")
-        if !deleteButton.exists {
+        let more = app.buttons["main.pack.more"]
+        if !more.exists {
             packRow.tap()
         }
-        XCTAssertTrue(deleteButton.waitForExistence(timeout: 5), "Pack panel did not open")
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "Pack panel did not open")
+        more.tap()
+        XCTAssertTrue(deleteButton.waitForExistence(timeout: 5), "the pack's menu has no delete")
         deleteButton.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete confirmation did not appear")
         attach("delete_confirmation")
@@ -89,7 +92,7 @@ final class PackDeletionUITests: XCTestCase {
 
     private func readTotalPlayCount() -> Int? {
         guard totalPlayCount.waitForExistence(timeout: 10) else { return nil }
-        return Int(totalPlayCount.label)
+        return (totalPlayCount.value as? String).flatMap(Int.init)
     }
 
     /// Playing first creates a nonzero count, without host-prepared database rows.
@@ -105,7 +108,7 @@ final class PackDeletionUITests: XCTestCase {
 
         let removal = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: packRow)
         wait(for: [removal], timeout: 10)
-        let expected = NSPredicate(format: "label == %@", String(before - plays))
+        let expected = NSPredicate(format: "value == %@", String(before - plays))
         wait(for: [expectation(for: expected, evaluatedWith: totalPlayCount)], timeout: 5)
         attach("total_after_delete")
     }

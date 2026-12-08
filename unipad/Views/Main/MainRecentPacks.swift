@@ -22,9 +22,9 @@ struct MainRecentPacksSection: View {
     var onSelect: (UniPackItem) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(String(localized: "MPP_lastPlayed"))
-                .font(.system(size: 11, weight: .medium))
+                .font(.caption)
                 .foregroundStyle(AppColors.textPrimary)
                 .accessibilityAddTraits(.isHeader)
 
@@ -32,30 +32,25 @@ struct MainRecentPacksSection: View {
                 Button {
                     onSelect(item)
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(.system(size: 12))
+                            .font(.footnote)
                             .foregroundStyle(AppColors.textPrimary)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(item.unipack.title)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.white)
-                            Text(item.unipack.producerName)
-                                .font(.system(size: 10))
-                                .foregroundStyle(AppColors.textPrimary)
-                        }
-                        .lineLimit(1)
+                            .accessibilityHidden(true)
+                        Text(item.unipack.displayTitle)
+                            .font(.footnote)
+                            .foregroundStyle(AppColors.white)
+                            .lineLimit(1)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(AppColors.darkSurfaceHigh)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .frame(minHeight: MainLayout.touchSize)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
+                .accessibilityLabel([item.unipack.displayTitle, item.unipack.producerName].filter { !$0.isEmpty }.joined(separator: ", "))
                 .accessibilityIdentifier("main.recentPack")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

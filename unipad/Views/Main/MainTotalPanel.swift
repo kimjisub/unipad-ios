@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The library as a whole, shown while no pack is selected.
 struct MainTotalPanel: View {
     let openCount: Int
     let unipackCount: Int?
@@ -7,99 +8,110 @@ struct MainTotalPanel: View {
     let themeName: String?
     let updateAvailable: Bool
     let recentPacks: [UniPackItem]
+    let isNarrow: Bool
     var onRecentPackClick: (UniPackItem) -> Void
     var onUpdateClick: () -> Void
 
-    private var versionString: String {
+    static var versionString: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
     }
 
-    /// Short screens drop recent packs one at a time rather than clipping the stats.
+    /// Short screens drop recent packs one at a time rather than clipping the stats, and scroll
+    /// everything once even the stats do not fit.
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            ForEach((0...recentPacks.count).reversed(), id: \.self) { shown in
-                content(recentPacks: Array(recentPacks.prefix(shown)))
+        Group {
+            if isNarrow {
+                scrolling
+            } else {
+                ViewThatFits(in: .vertical) {
+                    ForEach((0...recentPacks.count).reversed(), id: \.self) { shown in
+                        content(recentPacks: Array(recentPacks.prefix(shown)))
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    scrolling
+                }
             }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(AppColors.darkSurface)
-        )
+        .frame(maxWidth: .infinity)
+    }
+
+    private var scrolling: some View {
+        ScrollView {
+            content(recentPacks: recentPacks)
+        }
     }
 
     private func content(recentPacks: [UniPackItem]) -> some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
+        VStack(spacing: 8) {
+            heading
 
-            // Logo + version
-            VStack(spacing: 8) {
-                Image("UniPadIconTextIntro")
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(height: 48)
-
-                Text(versionString)
-                    .font(.system(size: 10))
-                    .foregroundStyle(AppColors.textPrimary)
+            if updateAvailable {
+                MainUpdateRow(action: onUpdateClick)
             }
 
-            Spacer().frame(height: 12)
-
-            // Stats
-            VStack(spacing: 8) {
-                StatRow(label: String(localized: "MPT_playCount"), value: "\(openCount)", valueIdentifier: "main.total.playCount")
-                StatRow(label: String(localized: "MTP_count"), value: unipackCount.map(String.init) ?? "-")
-                StatRow(
-                    label: String(localized: "MTP_size"),
-                    value: unipackCapacity.map { "\($0) MB" } ?? "-"
-                )
+            MainPanelTiles {
+                MainPanelTile(icon: "rectangle.stack", label: String(localized: "MTP_count"),
+                              value: unipackCount.map(String.init) ?? "-")
+                MainPanelTile(icon: "internaldrive", label: String(localized: "MTP_size"),
+                              value: unipackCapacity.map { "\($0) MB" } ?? "-")
+                MainPanelTile(icon: "play", label: String(localized: "MPT_playCount"),
+                              value: "\(openCount)", identifier: "main.total.playCount")
                 if let themeName {
-                    StatRow(label: String(localized: "MPT_theme"), value: themeName)
+                    MainPanelTile(icon: "paintpalette", label: String(localized: "MPT_theme"), value: themeName)
                 }
             }
-            .padding(12)
-            .background(AppColors.darkSurfaceHigh)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            Spacer(minLength: 12)
 
             if !recentPacks.isEmpty {
                 MainRecentPacksSection(items: recentPacks, onSelect: onRecentPackClick)
             }
+        }
+        .padding(14)
+    }
 
-            if updateAvailable {
-                HStack {
-                    Text(String(localized: "update_available"))
-                        .accessibilityIdentifier("main.updateAvailable")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(AppColors.blue)
-                        .onTapGesture(perform: onUpdateClick)
-                    Spacer()
-                }
-                .padding(.top, 8)
+    @ViewBuilder
+    private var heading: some View {
+        let logo = Image("UniPadIconTextIntro")
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(height: isNarrow ? 24 : 34)
+            .accessibilityHidden(true)
+        let version = Text(Self.versionString)
+            .font(.caption)
+            .foregroundStyle(AppColors.textPrimary)
+        if isNarrow {
+            HStack(spacing: 12) {
+                logo
+                version
+                Spacer(minLength: 0)
+            }
+        } else {
+            VStack(spacing: 4) {
+                logo
+                version
             }
         }
     }
 }
 
-private struct StatRow: View {
-    let label: String
-    let value: String
-    var valueIdentifier: String?
+struct MainUpdateRow: View {
+    let action: () -> Void
 
     var body: some View {
-        HStack {
-            Text(label)
-                .font(.system(size: 12))
-                .foregroundStyle(AppColors.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Spacer()
-            Text(value)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(.white)
-                .accessibilityIdentifier(valueIdentifier ?? "")
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.up.circle")
+                    .accessibilityHidden(true)
+                Text(String(localized: "update_available"))
+                    .accessibilityIdentifier("main.updateAvailable")
+                Spacer(minLength: 0)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(AppColors.onLogoOrange)
+            .padding(.horizontal, 12)
+            .frame(minHeight: MainLayout.touchSize)
+            .background(AppColors.logoOrange, in: RoundedRectangle(cornerRadius: 8))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }

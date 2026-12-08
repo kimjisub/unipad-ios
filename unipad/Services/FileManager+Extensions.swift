@@ -222,6 +222,13 @@ nonisolated enum FileManagerExtensions {
         String(format: format, Double(bytes) / bytesPerMB)
     }
 
+    /// Megabytes with three significant digits (9.87, 39.7, 397), so a size fits a small tile on one line.
+    static func byteToShortMB(_ bytes: Int64) -> String {
+        let mb = Double(bytes) / bytesPerMB
+        let format = mb < 9.995 ? "%.2f" : (mb < 99.95 ? "%.1f" : "%.0f")
+        return String(format: format, mb)
+    }
+
     static func getFolderSize(at url: URL) async -> Int64 {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {

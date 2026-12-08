@@ -229,6 +229,8 @@ nonisolated enum ReleaseTestSupport {
                 }
             case "deletion":
                 try makePack(at: library.appendingPathComponent("Deletion"), title: "UI Test Pack")
+                // The list, and with it the totals panel, stays after the first pack is deleted.
+                try makePack(at: library.appendingPathComponent("Kept"), title: "Kept Test Pack")
             case "warning-sound", "warning-info", "warning-none":
                 let pack = library.appendingPathComponent("Warning")
                 try makePack(at: pack, title: "Warning Test", producer: "Tester")
