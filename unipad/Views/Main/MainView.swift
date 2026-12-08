@@ -656,7 +656,7 @@ private struct FirstPackGuide: View {
             .padding(.horizontal, prominent ? 24 : 18)
             .padding(.vertical, 8)
             .frame(minHeight: prominent ? 56 : 48)
-            .background(background, in: RoundedRectangle(cornerRadius: prominent ? 28 : 24))
+            .background(background, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

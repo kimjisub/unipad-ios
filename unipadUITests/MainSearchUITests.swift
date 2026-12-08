@@ -50,6 +50,10 @@ final class MainSearchUITests: XCTestCase {
         app.staticTexts["main.pack.lastPlayed"]
     }
 
+    private var panelDownloaded: XCUIElement {
+        app.staticTexts["main.pack.downloaded"]
+    }
+
     private func expectOnly(_ visible: [String], _ step: String) {
         for title in visible {
             XCTAssertTrue(row(title).waitForExistence(timeout: 5), "\(step): '\(title)' is missing")
@@ -96,8 +100,17 @@ final class MainSearchUITests: XCTestCase {
         search("김지섭")
         searchField.typeText("\n")
         row(Self.faded).tap()
-        XCTAssertTrue(panelPlayCount.waitForExistence(timeout: 5), "the selected pack's panel never showed its play count")
-        let countBeforePlay = try XCTUnwrap(Int(panelPlayCount.value as? String ?? ""), "play count '\(panelPlayCount.value ?? "")' is not a number")
+        // A pack never played shows its size and arrival date where the play count and last play go.
+        XCTAssertTrue(panelPlayCount.waitForExistence(timeout: 5) || panelDownloaded.exists,
+                      "the selected pack's panel shows neither its play count nor its arrival date")
+        let countBeforePlay: Int
+        if panelPlayCount.exists {
+            countBeforePlay = try XCTUnwrap(Int(panelPlayCount.value as? String ?? ""), "play count '\(panelPlayCount.value ?? "")' is not a number")
+        } else {
+            countBeforePlay = 0
+            XCTAssertFalse(panelLastPlayed.exists, "a pack never played shows a last play")
+        }
+        UITestSupport.attachScreenshot("08a-selected-before-play", to: self)
         let play = app.buttons["Play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 5), "Play never appeared for the selected pack")
         play.tap()

@@ -8,6 +8,10 @@ struct MainPanelTile: View {
     var identifier: String?
 
     @ScaledMetric(relativeTo: .callout) private var height: CGFloat = 36
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// One line, so tiles of the same kind stay the same height; a second line only at the largest sizes.
+    private var valueLines: Int { dynamicTypeSize >= .xxLarge ? 2 : 1 }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -18,7 +22,7 @@ struct MainPanelTile: View {
             Text(value)
                 .font(.callout)
                 .foregroundStyle(AppColors.white)
-                .lineLimit(2)
+                .lineLimit(valueLines)
                 .minimumScaleFactor(0.6)
                 .accessibilityLabel(label)
                 .accessibilityValue(value)
