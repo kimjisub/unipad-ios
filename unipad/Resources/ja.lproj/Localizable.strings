@@ -118,7 +118,6 @@
 "main_sort_hint" = "同じ項目をもう一度選ぶと順序が逆になります";
 "main_more" = "その他";
 "main_empty_title" = "Play your first UniPack";
-"main_empty_step_no_launchpad" = "No Launchpad? Just tap the pads on screen.";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";
 

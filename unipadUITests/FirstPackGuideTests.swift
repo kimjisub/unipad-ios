@@ -83,7 +83,7 @@ final class FirstPackGuideTests: XCTestCase {
 
     private func assertGuide(_ language: Language) {
         XCTAssertTrue(text(language.title).waitForExistence(timeout: 10), "[\(language.code)] no guide title")
-        XCTAssertTrue(text(language.noLaunchpad).exists, "[\(language.code)] no on-screen pads line")
+        XCTAssertFalse(text(language.noLaunchpad).exists, "[\(language.code)] the buttons are explained in a sentence again")
         XCTAssertTrue(guideLink.exists, "[\(language.code)] no guide link")
         XCTAssertTrue(guideLink.label.contains(language.link), "[\(language.code)] link reads \"\(guideLink.label)\"")
         XCTAssertTrue(app.buttons[UITestSupport.HomeCard.download.rawValue].exists, "[\(language.code)] download card is gone")

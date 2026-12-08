@@ -578,7 +578,7 @@ private struct ListChoices: Equatable {
 
 // MARK: - Getting packs
 
-/// Tells someone with an empty library how to get a pack and start playing.
+/// Shows someone with an empty library the ways to get a pack, without a list of steps.
 private struct FirstPackGuide: View {
     static let getStartedURL = URL(string: "https://unipad.io/docs/get-started")!
 
@@ -593,13 +593,8 @@ private struct FirstPackGuide: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(AppColors.white)
 
-            Text(String(localized: "main_empty_step_no_launchpad"))
-                .font(.footnote)
-                .foregroundStyle(AppColors.textPrimary)
-                .frame(maxWidth: 420)
-
             GuidingActions(spacing: 10) {
-                capsule("basket", String(localized: "guide_download_new"),
+                capsule("basket", String(localized: "guide_download_new"), prominent: true,
                         background: AppColors.logoOrange, foreground: AppColors.onLogoOrange, action: onStore)
                     .accessibilityIdentifier("main.guide.download")
                 capsule("folder", String(localized: "guide_import_external"),
@@ -647,20 +642,21 @@ private struct FirstPackGuide: View {
         return row == column ? AppColors.logoOrange : AppColors.logoCyan
     }
 
-    private func capsule(_ icon: String, _ text: String, background: Color, foreground: Color,
-                         action: @escaping () -> Void) -> some View {
+    /// The prominent one is the main way in; the other sits beside it at the usual size.
+    private func capsule(_ icon: String, _ text: String, prominent: Bool = false, background: Color,
+                         foreground: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
                     .accessibilityHidden(true)
                 Text(text)
             }
-            .font(.callout.weight(.semibold))
+            .font(prominent ? .headline : .callout.weight(.semibold))
             .foregroundStyle(foreground)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, prominent ? 24 : 18)
             .padding(.vertical, 8)
-            .frame(minHeight: 48)
-            .background(background, in: RoundedRectangle(cornerRadius: 24))
+            .frame(minHeight: prominent ? 56 : 48)
+            .background(background, in: RoundedRectangle(cornerRadius: prominent ? 28 : 24))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

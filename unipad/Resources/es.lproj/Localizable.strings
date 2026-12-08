@@ -118,7 +118,6 @@
 "main_sort_hint" = "Elige la misma opción otra vez para invertir el orden";
 "main_more" = "Más";
 "main_empty_title" = "Toca tu primer UniPack";
-"main_empty_step_no_launchpad" = "¿No tienes Launchpad? Toca los pads en la pantalla.";
 "main_empty_guide_link" = "Guía de inicio";
 "unipack_play" = "Reproducir";
 
