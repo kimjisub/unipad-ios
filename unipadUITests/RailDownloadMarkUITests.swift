@@ -61,9 +61,22 @@ final class RailDownloadMarkUITests: XCTestCase {
 
     @MainActor
     func testLastThemeRowComesWholeAboveApply() throws {
+        try assertLastThemeRowClearsApply(largeText: false)
+    }
+
+    @MainActor
+    func testLastThemeRowComesWholeAboveApplyAtTextSizeCap() throws {
+        try assertLastThemeRowClearsApply(largeText: true)
+    }
+
+    @MainActor
+    private func assertLastThemeRowClearsApply(largeText: Bool) throws {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments()
+        if largeText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        }
         app.launch()
         defer { app.terminate() }
         UITestSupport.dismissSystemAlerts()
@@ -85,8 +98,11 @@ final class RailDownloadMarkUITests: XCTestCase {
 
         let add = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Add Theme")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
-        // Scroll to the end of the list, as someone looking for the row would.
-        app.scrollViews["theme.list"].swipeUp()
+        // Keep the drag inside the list, clear of Apply and the screen's system gestures.
+        let list = app.scrollViews["theme.list"]
+        let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        start.press(forDuration: 0.05, thenDragTo: end)
         Thread.sleep(forTimeInterval: 0.8)
         UITestSupport.attachScreenshot("theme-list-end-with-apply", to: self)
         XCTAssertTrue(apply.exists, "scrolling the list pressed Apply")

@@ -104,12 +104,11 @@ struct ThemeView: View {
                 }
             }
             .accessibilityIdentifier("theme.list")
-            // The button sits over the end of the list, which scrolls far enough to bring its
-            // last row whole above it.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if vm.selectedIndex < vm.themes.count && vm.selectedIndex != vm.appliedIndex {
-                    applyButton
-                }
+            .clipped()
+
+            // Reserve space in the layout so the last row never draws beneath Apply.
+            if vm.selectedIndex < vm.themes.count && vm.selectedIndex != vm.appliedIndex {
+                applyButton
             }
         }
         .padding(.vertical, 24)
