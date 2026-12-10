@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@, आरोही";
 "main_sort_descending %@" = "%@, अवरोही";
 "main_more" = "अधिक";
+"main_preview_stop" = "प्रीव्यू रोकें";
+"main_preview_play" = "प्रीव्यू चलाएँ";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@၊ ငယ်စဉ်ကြီးလိုက်";
 "main_sort_descending %@" = "%@၊ ကြီးစဉ်ငယ်လိုက်";
 "main_more" = "နောက်ထပ်";
+"main_preview_stop" = "နမူနာနားထောင်ခြင်း ရပ်ရန်";
+"main_preview_play" = "နမူနာ နားထောင်ရန်";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

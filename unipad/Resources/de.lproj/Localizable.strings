@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@, aufsteigend";
 "main_sort_descending %@" = "%@, absteigend";
 "main_more" = "Mehr";
+"main_preview_stop" = "Vorschau stoppen";
+"main_preview_play" = "Vorschau abspielen";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

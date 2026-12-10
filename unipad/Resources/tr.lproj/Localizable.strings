@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@, artan";
 "main_sort_descending %@" = "%@, azalan";
 "main_more" = "Daha fazla";
+"main_preview_stop" = "Önizlemeyi durdur";
+"main_preview_play" = "Önizlemeyi oynat";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

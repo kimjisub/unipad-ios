@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@, menaik";
 "main_sort_descending %@" = "%@, menurun";
 "main_more" = "Lagi";
+"main_preview_stop" = "Hentikan pratonton";
+"main_preview_play" = "Main pratonton";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";

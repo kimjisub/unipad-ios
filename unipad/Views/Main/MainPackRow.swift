@@ -9,7 +9,11 @@ struct MainPackRow: View {
     let isBookmarked: Bool
     let isSelected: Bool
     let hasError: Bool
+    /// False once the pack's autoplay turned out to have nothing to hear; its lights still play.
+    var canPreview = true
+    var isListening = false
     var onTap: () -> Void
+    var onPreview: () -> Void = {}
 
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 56
 
@@ -42,7 +46,7 @@ struct MainPackRow: View {
 
                 // Each feature keeps its own place, so a missing one leaves a gap rather than a shift.
                 featureIcon("lightbulb", isShown: hasLed)
-                featureIcon("livephoto.play", isShown: hasAutoPlay)
+                featureIcon("livephoto.play", isShown: hasAutoPlay && !showsPreview)
             }
             .padding(.leading, 14)
             .frame(maxWidth: .infinity, minHeight: height)
@@ -59,6 +63,27 @@ struct MainPackRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // Beside the row's button, not inside it, so each can be pressed and read on its own.
+        .overlay(alignment: .trailing) {
+            if showsPreview { previewButton }
+        }
+    }
+
+    /// The chosen pack's autoplay mark is the button for its preview.
+    private var showsPreview: Bool { isSelected && hasAutoPlay && canPreview }
+
+    private var previewButton: some View {
+        Button(action: onPreview) {
+            Image(systemName: isListening ? "waveform" : "livephoto.play")
+                .font(.system(size: 18))
+                // No fill: the row's bar is its one cyan mark and play stays the brightest thing.
+                .foregroundStyle(isListening ? AppColors.white : AppColors.textPrimary)
+                .frame(width: MainLayout.touchSize, height: MainLayout.touchSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: isListening ? "main_preview_stop" : "main_preview_play"))
+        .accessibilityIdentifier("main.pack.preview")
     }
 
     private var accessibilityText: String {
