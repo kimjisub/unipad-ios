@@ -55,8 +55,7 @@ struct StoreDownloadFailureTests {
         var item = vm.storeItems[0]
         #expect(item.downloadFailed)
         #expect(!item.downloaded)
-        #expect(item.listFlagText == String(localized: "failed"))
-        #expect(item.flagColorOverride == AppColors.red)
+        #expect(item.statusText == String(localized: "failed"))
 
         StubURLProtocol.register(host: host, .init(status: 200, chunks: [], contentLength: 1024, stallsAfterChunks: true))
         vm.startDownload(item)
@@ -64,7 +63,7 @@ struct StoreDownloadFailureTests {
         item = vm.storeItems[0]
         #expect(item.downloading)
         #expect(!item.downloadFailed)
-        #expect(item.listFlagText != String(localized: "failed"))
+        #expect(item.statusText != String(localized: "failed"))
 
         try await waitUntil { StubURLProtocol.isStalled(host: host) }
         StubURLProtocol.release(host: host, .fail(URLError(.networkConnectionLost)))
@@ -72,6 +71,29 @@ struct StoreDownloadFailureTests {
 
         item = vm.storeItems[0]
         #expect(item.downloadFailed)
-        #expect(item.listFlagText == String(localized: "failed"))
+        #expect(item.statusText == String(localized: "failed"))
+    }
+
+    /// The store tab can be left while a pack downloads. A failure there marks the rail's store tab
+    /// until the store is shown again; one seen as it happens leaves no mark.
+    @Test func failureOutOfSightMarksTheRailUntilTheStoreShows() async throws {
+        defer { cleanUp() }
+        StubURLProtocol.register(host: host, .init(status: 404, chunks: []))
+        let vm = makeViewModel()
+
+        vm.isInView = true
+        vm.startDownload(vm.storeItems[0])
+        try await waitUntil { !vm.storeItems[0].downloading }
+        #expect(!vm.hasUnseenFailure, "a failure seen in the store marked the rail")
+
+        vm.isInView = false
+        vm.startDownload(vm.storeItems[0])
+        #expect(vm.downloadsProgress == .unknown, "the rail shows no running download")
+        try await waitUntil { !vm.storeItems[0].downloading }
+        #expect(vm.hasUnseenFailure, "a failure on another tab left no mark")
+        #expect(vm.downloadsProgress == nil)
+
+        vm.isInView = true
+        #expect(!vm.hasUnseenFailure, "showing the store did not clear the mark")
     }
 }

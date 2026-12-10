@@ -47,6 +47,89 @@ final class HomePreviewUITests: XCTestCase {
     }
 
     @MainActor
+    func testLeavingLibraryStopsPreviewOnEachTab() {
+        continueAfterFailure = false
+        let orientation = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = orientation }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments()
+        app.launch()
+        defer { app.terminate() }
+        UITestSupport.dismissSystemAlerts()
+        let list = app.scrollViews["main.packList"]
+        XCTAssertTrue(list.waitForExistence(timeout: 30))
+        UITestSupport.searchForPack("Playback Stop Fixture", in: app)
+        let title = list.staticTexts["Playback Stop Fixture"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.tap()
+        let preview = app.buttons["main.pack.preview"]
+        expect(preview, label: "Stop preview", "choosing a pack starts its preview")
+        XCTAssertGreaterThanOrEqual(preview.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(preview.frame.height, 44)
+        XCTAssertLessThanOrEqual(title.frame.maxX, preview.frame.minX,
+                                 "the preview button overlaps the pack title")
+        UITestSupport.attachScreenshot("preview-library-before-tabs", to: self)
+
+        for tab in [UITestSupport.storeTab(in: app), UITestSupport.settingsTab(in: app)] {
+            tab.tap()
+            XCTAssertTrue(UITestSupport.waitUntilSelected(tab, timeout: 5))
+            XCTAssertTrue(UITestSupport.showLibrary(in: app))
+            expect(preview, label: "Play preview", "leaving the library must stop its preview")
+            UITestSupport.attachScreenshot("preview-library-after-tab", to: self)
+            preview.tap()
+            expect(preview, label: "Stop preview", "the preview can be restarted after returning")
+        }
+    }
+
+    @MainActor
+    func testStoreDownloadRowKeepsItsStatusWithoutAPreviewButton() {
+        continueAfterFailure = false
+        let orientation = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = orientation }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments() + [
+            "-UniPadReleaseSlowDownload", "YES", "-UniPadReleaseSlowDownloadMB", "8",
+        ]
+        app.launch()
+        defer { app.terminate() }
+        UITestSupport.dismissSystemAlerts()
+        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
+        let library = app.scrollViews["main.packList"]
+        XCTAssertTrue(library.waitForExistence(timeout: 30))
+        UITestSupport.searchForPack("Playback Stop Fixture", in: app)
+        let title = library.staticTexts["Playback Stop Fixture"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.tap()
+        UITestSupport.attachScreenshot("preview-library-selected-row", to: self)
+        let store = UITestSupport.storeTab(in: app)
+        store.tap()
+        XCTAssertTrue(UITestSupport.waitUntilSelected(store, timeout: 5))
+        let list = app.scrollViews["store.list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 30))
+        let row = UITestSupport.storeRows(in: list)
+            .containing(NSPredicate(format: "label == %@", "Downloaded Fixture")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        UITestSupport.attachScreenshot("preview-store-selected-row", to: self)
+        XCTAssertFalse(list.buttons["main.pack.preview"].exists,
+                       "the store cannot preview packs and must keep its autoplay mark noninteractive")
+        app.buttons["Download"].firstMatch.tap()
+        let decline = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+            .matching(NSPredicate(format: "label IN %@", ["Don't Allow", "허용 안 함"])).firstMatch
+        if decline.waitForExistence(timeout: 3) { decline.tap() }
+        let progress = app.descendants(matching: .any)["store.pack.progress"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 15))
+        let downloading = UITestSupport.storeRows(in: list)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Downloaded Fixture")).firstMatch
+        XCTAssertTrue(downloading.label.contains("%"), "the row lost the download's progress text")
+        XCTAssertFalse(list.buttons["main.pack.preview"].exists,
+                       "a running download must not offer an inactive preview button")
+        UITestSupport.attachScreenshot("preview-store-downloading-row", to: self)
+    }
+
+    @MainActor
     private func expect(_ button: XCUIElement, label: String, _ message: String) {
         let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label == %@", label),
                                                 object: button)

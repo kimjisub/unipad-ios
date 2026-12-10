@@ -129,6 +129,15 @@ struct PackPreviewTests {
         try await until { outputs.all.first?.played.count == 1 }
     }
 
+    @Test(arguments: [true, false])
+    func pausingMainStopsPreviewEvenWhenAnotherTabCoversTheLibrary(listInView: Bool) {
+        let main = MainViewModel()
+        main.preview.selected(Pack("pausing", presses: 2, apartMs: 20_000)) {}
+        #expect(main.preview.listeningPackID == "pausing")
+        main.onPause(listInView: listInView)
+        #expect(main.preview.listeningPackID == nil)
+    }
+
     @Test func theButtonStopsWhatItStarted() {
         let preview = preview(Outputs())
         let pack = Pack("a")

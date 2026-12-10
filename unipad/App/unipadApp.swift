@@ -112,7 +112,7 @@ struct unipadApp: App {
 
     /// The pack list is not the one thing in view.
     private var isListOutOfView: Bool {
-        scenePhase != .active || router.showSplash || router.currentRoute != .main
+        scenePhase != .active || router.showSplash || !router.isHomeListInView
             || midiBanner.isVisible || modelStoreStatus.showsNotice
     }
 
@@ -129,16 +129,6 @@ struct unipadApp: App {
                             switch route {
                             case .play(let path):
                                 PlayView(packPath: path)
-                            case .store:
-                                StoreView()
-                            case .settings:
-                                SettingsView()
-                            case .settingsStorage:
-                                SettingsView(initialCategory: .storage)
-                            case .theme:
-                                ThemeView()
-                            case .openSourceLicenses:
-                                OpenSourceLicensesView()
                             case .midiSelect:
                                 MidiSelectView()
                             case .main:

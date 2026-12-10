@@ -17,20 +17,47 @@ final class StoreViewModel {
         /// The last download failed; stays set until the user starts the next one.
         var downloadFailed: Bool = false
         var isToggle: Bool = false
-        var playText: String = ""
-        var flagColorOverride: Color?
+        /// Bytes received and expected while downloading; the total is 0 until the server says.
+        var receivedBytes: Int64 = 0
+        var totalBytes: Int64 = 0
+        /// The file is in and the pack is being unpacked into the library.
+        var installing = false
+        /// Where the pack is in the library, once there.
+        var installedFolder: URL?
 
-        /// The selected row's flag reads the download's progress or failure while there is one,
-        /// otherwise whether the pack is already in the library.
-        var listFlagText: String? {
-            if downloading || downloadFailed { return playText }
-            guard isToggle else { return nil }
-            return downloaded ? String(localized: "downloaded") : String(localized: "download")
+        /// How far the download is, from 0 to 1, or nil before its size is known.
+        var progress: Double? {
+            guard downloading, !installing, totalBytes > 0 else { return nil }
+            return min(max(Double(receivedBytes) / Double(totalBytes), 0), 1)
+        }
+
+        var percent: Int? { progress.map { Int(($0 * 100).rounded(.down)) } }
+
+        /// A download's state in words, for the row, the panel and VoiceOver.
+        var statusText: String? {
+            if downloading {
+                if installing { return String(localized: "importing") }
+                return percent.map { "\($0)%" } ?? String(localized: "downloading")
+            }
+            if downloadFailed { return String(localized: "failed") }
+            if downloaded { return String(localized: "downloaded") }
+            return nil
         }
     }
 
     var storeItems: [StoreItem] = []
     var isLoading = true
+    /// The list could not be read and there is nothing to show from before.
+    var loadFailed = false
+    /// The store tab is on screen; a download failing elsewhere marks the rail until it is.
+    var isInView = false {
+        didSet { if isInView { hasUnseenFailure = false } }
+    }
+    var hasUnseenFailure = false
+    /// Called with the pack's folder when a download has put it in the library.
+    @ObservationIgnored var onInstalled: ((URL) -> Void)?
+    /// Counts requests to take the list back to the top.
+    var scrollToTopRequests = 0
 
     var selectedItem: StoreItem? {
         storeItems.first { $0.isToggle }
@@ -38,6 +65,23 @@ final class StoreViewModel {
 
     var downloadedCount: Int {
         storeItems.filter(\.downloaded).count
+    }
+
+    /// How far the running downloads are together, as the rail shows it.
+    enum DownloadsProgress: Equatable {
+        /// The share received, from 0 to 1.
+        case known(Double)
+        /// One of them has no size yet, or is going into the library.
+        case unknown
+    }
+
+    /// The running downloads together, for the rail; nil when none runs.
+    var downloadsProgress: DownloadsProgress? {
+        let running = storeItems.filter(\.downloading)
+        guard !running.isEmpty else { return nil }
+        let shares = running.compactMap(\.progress)
+        guard shares.count == running.count else { return .unknown }
+        return .known(shares.reduce(0, +) / Double(running.count))
     }
 
     // MARK: - Actions
@@ -66,10 +110,11 @@ final class StoreViewModel {
             do {
                 let firestoreItems = try await store.fetchStoreItems()
 
-                let downloadedPackIds = await Self.installedPackIds(in: workspaceManager.downloadWorkspace)
+                let installedPacks = await Self.installedPacks(in: workspaceManager.downloadWorkspace)
 
                 let fetched = firestoreItems.map { item in
-                    let isDownloaded = downloadedPackIds.contains(item.id)
+                    let installedFolder = installedPacks[item.id]
+                    let isDownloaded = installedFolder != nil
                     return StoreItem(
                         id: item.id,
                         title: item.title,
@@ -80,22 +125,22 @@ final class StoreViewModel {
                         isLED: item.isLED,
                         isAutoPlay: item.isAutoPlay,
                         downloaded: isDownloaded,
-                        playText: isDownloaded ? String(localized: "downloaded") : "",
-                        flagColorOverride: isDownloaded ? AppColors.green : nil
+                        installedFolder: installedFolder
                     )
                 }
                 storeItems = Self.merging(fetched, into: storeItems)
+                loadFailed = false
             } catch {
                 // A list already on screen stays, with any download still running in it.
+                loadFailed = storeItems.isEmpty
             }
             isLoading = false
         }
     }
 
-    /// The screen reads the list again each time it shows, also when a screen over it closes.
-    /// A fresh row keeps what this screen knows about it: the selection, and a download that is
-    /// running, failed or finished since the list was read. A running download the server no
-    /// longer lists stays at the end so the back button still waits for it.
+    /// The tab reads the list again each time it shows. A fresh row keeps what is known about it:
+    /// the selection, and a download that is running, failed or finished since the list was read.
+    /// A running download the server no longer lists stays at the end, where its progress shows.
     private static func merging(_ fetched: [StoreItem], into current: [StoreItem]) -> [StoreItem] {
         let currentById = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let merged = fetched.map { fresh -> StoreItem in
@@ -106,8 +151,10 @@ final class StoreViewModel {
                 item.downloaded = known.downloaded
                 item.downloading = known.downloading
                 item.downloadFailed = known.downloadFailed
-                item.playText = known.playText
-                item.flagColorOverride = known.flagColorOverride
+                item.receivedBytes = known.receivedBytes
+                item.totalBytes = known.totalBytes
+                item.installing = known.installing
+                item.installedFolder = known.installedFolder
             }
             return item
         }
@@ -116,16 +163,18 @@ final class StoreViewModel {
     }
 
     /// Reads every installed pack off the main actor; with a large library this held up the screen.
-    @concurrent private static func installedPackIds(in workspace: WorkspaceManager.Workspace) async -> Set<String> {
-        Set(WorkspaceManager.unipackFolders(in: workspace).compactMap { folderURL -> String? in
+    @concurrent private static func installedPacks(in workspace: WorkspaceManager.Workspace) async -> [String: URL] {
+        var folders: [String: URL] = [:]
+        for folderURL in WorkspaceManager.unipackFolders(in: workspace) {
             let pack = UniPackFolder(rootFolder: folderURL)
             pack.load()
-            return pack.id
-        })
+            if folders[pack.id] == nil { folders[pack.id] = folderURL }
+        }
+        return folders
     }
 
     func toggleSelection(_ item: StoreItem) {
-        withAnimation(.easeInOut(duration: 0.5)) {
+        withAnimation(.easeInOut(duration: 0.2)) {
             for i in storeItems.indices {
                 if storeItems[i].id == item.id {
                     storeItems[i].isToggle.toggle()
@@ -142,8 +191,9 @@ final class StoreViewModel {
 
         storeItems[index].downloading = true
         storeItems[index].downloadFailed = false
-        storeItems[index].flagColorOverride = AppColors.textPrimary
-        storeItems[index].playText = "0%"
+        storeItems[index].installing = false
+        storeItems[index].receivedBytes = 0
+        storeItems[index].totalBytes = 0
 
         let itemId = item.id
         let title = item.title
@@ -205,26 +255,24 @@ private final class StoreDownloadDelegate: UniPackDownloader.Delegate, @unchecke
         block(&vm.storeItems[index])
     }
 
-    @MainActor func onInstallStart() {
-        updateItem { $0.playText = String(localized: "downloading") }
-    }
+    @MainActor func onInstallStart() {}
 
     @MainActor func onGetFileSize(fileSize: Int64, contentLength: Int64, preKnownFileSize: Int64) {
-        let totalMB = String(format: "%.2f", Double(fileSize) / 1_048_576.0)
-        updateItem { $0.playText = "0%\n0.00 / \(totalMB) MB" }
+        updateItem {
+            $0.receivedBytes = 0
+            $0.totalBytes = fileSize
+        }
     }
 
     @MainActor func onDownloadProgress(percent: Int, downloadedSize: Int64, fileSize: Int64) {
-        let dlMB = String(format: "%.2f", Double(downloadedSize) / 1_048_576.0)
-        let totalMB = String(format: "%.2f", Double(fileSize) / 1_048_576.0)
-        updateItem { $0.playText = "\(percent)%\n\(dlMB) / \(totalMB) MB" }
+        updateItem {
+            $0.receivedBytes = downloadedSize
+            $0.totalBytes = fileSize
+        }
     }
 
     @MainActor func onImportStart() {
-        updateItem {
-            $0.playText = String(localized: "importing")
-            $0.flagColorOverride = AppColors.orange
-        }
+        updateItem { $0.installing = true }
     }
 
     @MainActor func onInstallComplete(folder: URL) {
@@ -237,10 +285,11 @@ private final class StoreDownloadDelegate: UniPackDownloader.Delegate, @unchecke
         UsageAnalytics.shared.packImportSucceeded(source: .store)
         updateItem {
             $0.downloading = false
+            $0.installing = false
             $0.downloaded = true
-            $0.playText = String(localized: "downloaded")
-            $0.flagColorOverride = AppColors.green
+            $0.installedFolder = folder
         }
+        viewModel?.onInstalled?(folder)
     }
 
     @MainActor func onError(_ error: Error) {
@@ -248,9 +297,11 @@ private final class StoreDownloadDelegate: UniPackDownloader.Delegate, @unchecke
         UsageAnalytics.shared.packImportFailed(source: .store, error: error)
         updateItem {
             $0.downloading = false
+            $0.installing = false
             $0.downloadFailed = true
-            $0.playText = String(localized: "failed")
-            $0.flagColorOverride = AppColors.red
+        }
+        if let viewModel, !viewModel.isInView {
+            viewModel.hasUnseenFailure = true
         }
     }
 }

@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ThemeView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.closeScreen) private var closeScreen
     @State private var vm = ThemeViewModel()
     @State private var showDeleteConfirmation = false
     @State private var deleteTarget: ThemeViewModel.ThemeItem?
@@ -27,7 +28,7 @@ struct ThemeView: View {
         .background(AppColors.background1)
         .platformNavigationBarHidden(true)
         .animation(.easeInOut(duration: 0.3), value: isFullscreen)
-        .alert(String(localized: "theme_delete_title"), isPresented: $showDeleteConfirmation) {
+        .alert(deleteTarget?.name ?? String(localized: "theme_delete_title"), isPresented: $showDeleteConfirmation) {
             Button(String(localized: "delete"), role: .destructive) {
                 if let target = deleteTarget {
                     vm.deleteTheme(target)
@@ -36,10 +37,6 @@ struct ThemeView: View {
             }
             Button(String(localized: "cancel"), role: .cancel) {
                 deleteTarget = nil
-            }
-        } message: {
-            if let target = deleteTarget {
-                Text(String(localized: "theme_delete_confirm \(target.name)"))
             }
         }
         .fileImporter(
@@ -56,12 +53,16 @@ struct ThemeView: View {
                 }
             }
         }
-        .alert(String(localized: "theme"), isPresented: $showImportResultAlert) {
-            Button(String(localized: "accept"), role: .cancel) {
+        // A theme that came in shows as the selected row; only a failure needs a word, with the
+        // way on from it.
+        .alert(vm.importResultMessage ?? "", isPresented: $showImportResultAlert) {
+            Button(String(localized: "theme_add_zip")) {
+                vm.importResultMessage = nil
+                showThemeZipPicker = true
+            }
+            Button(String(localized: "cancel"), role: .cancel) {
                 vm.importResultMessage = nil
             }
-        } message: {
-            Text(vm.importResultMessage ?? "")
         }
     }
 
@@ -69,7 +70,7 @@ struct ThemeView: View {
 
     private var themeListPanel: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ScreenHeader(String(localized: "theme"), onBack: { router.pop() }) {
+            ScreenHeader(String(localized: "theme"), onBack: { if let closeScreen { closeScreen() } else { router.pop() } }) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.25)) {
                     vm.selectedIndex = vm.themes.count
@@ -92,7 +93,6 @@ struct ThemeView: View {
                                     vm.selectedIndex = index
                                 }
                             },
-                            onApply: { vm.applyTheme(at: index) },
                             onLongPress: theme.isDeletable ? {
                                 deleteTarget = theme
                                 showDeleteConfirmation = true
@@ -103,10 +103,38 @@ struct ThemeView: View {
                     addThemeGuideItem
                 }
             }
+            .accessibilityIdentifier("theme.list")
+            .clipped()
+
+            // Reserve space in the layout so the last row never draws beneath Apply.
+            if vm.selectedIndex < vm.themes.count && vm.selectedIndex != vm.appliedIndex {
+                applyButton
+            }
         }
         .padding(.vertical, 24)
         .padding(.horizontal, 12)
         .background(AppColors.background1)
+    }
+
+    private var applyButton: some View {
+        Button {
+            vm.applyTheme(at: vm.selectedIndex)
+        } label: {
+            Label(String(localized: "apply"), systemImage: "checkmark")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(AppColors.onLogoOrange)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(AppColors.logoOrange, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 16)
+        .background(alignment: .top) {
+            LinearGradient(colors: [AppColors.background1.opacity(0), AppColors.background1],
+                           startPoint: .top, endPoint: .init(x: 0.5, y: 0.35))
+        }
+        .transition(.opacity)
+        .accessibilityIdentifier("theme.apply")
     }
 
     private var addThemeGuideItem: some View {
@@ -336,36 +364,13 @@ struct ThemeView: View {
                     .font(.system(size: 20))
                     .foregroundStyle(AppColors.textPrimary)
 
-                addThemeOption(
-                    icon: "folder",
-                    title: String(localized: "theme_add_zip"),
-                    subtitle: String(localized: "theme_add_zip_desc")
-                ) {
+                addThemeOption(icon: "folder", title: String(localized: "theme_add_zip")) {
                     showThemeZipPicker = true
                 }
 
-                addThemeOption(
-                    icon: "pencil",
-                    title: String(localized: "theme_add_create"),
-                    subtitle: String(localized: "theme_add_create_desc")
-                ) {
+                addThemeOption(icon: "pencil", title: String(localized: "theme_add_create")) {
                     PlatformHelpers.openURL(ThemeGuideLink.url())
                 }
-
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 18))
-                        .foregroundStyle(AppColors.textPrimary.opacity(0.4))
-
-                    Text(String(localized: "theme_apk_deprecated"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(AppColors.textPrimary.opacity(0.4))
-                        .lineSpacing(4)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.white.opacity(0.04))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
             .frame(maxWidth: 320)
             .padding(24)
@@ -378,7 +383,6 @@ struct ThemeView: View {
     private func addThemeOption(
         icon: String,
         title: String,
-        subtitle: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -388,14 +392,9 @@ struct ThemeView: View {
                     .foregroundStyle(AppColors.orange)
                     .frame(width: 28)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 15))
-                        .foregroundStyle(AppColors.textPrimary)
-                    Text(subtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppColors.textPrimary.opacity(0.5))
-                }
+                Text(title)
+                    .font(.system(size: 15))
+                    .foregroundStyle(AppColors.textPrimary)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -412,7 +411,6 @@ private struct ThemeListItemView: View {
     let isSelected: Bool
     let isApplied: Bool
     var onTap: () -> Void
-    var onApply: () -> Void
     var onLongPress: (() -> Void)?
 
     var body: some View {
@@ -464,33 +462,23 @@ private struct ThemeListItemView: View {
 
                 if isApplied {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 20))
-                        .foregroundStyle(AppColors.orange)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(AppColors.white)
                         .padding(.trailing, 4)
+                        .accessibilityLabel(String(localized: "apply"))
                 }
-            }
-
-            if isSelected && !isApplied {
-                Button(action: onApply) {
-                    Text(String(localized: "apply"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 30)
-                        .background(AppColors.orange)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(PlainButtonStyle())
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(isSelected ? Color.white.opacity(0.12) : .clear)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(isSelected ? AppColors.orange : .clear, lineWidth: 1.5)
-        )
+        .background(isSelected ? AppColors.darkSurfaceHigh : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Capsule()
+                    .fill(AppColors.logoCyan)
+                    .frame(width: 4, height: 30)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             onTap()

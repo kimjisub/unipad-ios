@@ -42,8 +42,8 @@ final class HomeGuidingCardsTests: XCTestCase {
     func testRailIconsAreNamedAndLargeEnough() throws {
         _ = try requireSearch()
         UITestSupport.attachScreenshot("home", to: self)
-        let names = ["magnifyingglass": "Search", "main.rail.sort": "Sort", "main.rail.store": "Download new packs",
-                     "main.rail.import": "Import downloaded packs", "gearshape": "Settings"]
+        let names = ["main.rail.library": "Library", "main.rail.store": "Store", "gearshape": "Settings",
+                     "magnifyingglass": "Search", "main.rail.sort": "Sort", "main.rail.import": "Import downloaded packs"]
         for (identifier, name) in names {
             let icon = app.buttons[identifier].firstMatch
             XCTAssertTrue(icon.exists, "no \(identifier) in the rail")
@@ -58,10 +58,23 @@ final class HomeGuidingCardsTests: XCTestCase {
 
     @MainActor
     func testRailOpensStoreAndFilePicker() throws {
-        app.buttons["main.rail.store"].tap()
-        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "the rail did not open the store")
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "back from the store did not arrive home")
+        let store = UITestSupport.storeTab(in: app)
+        store.tap()
+        XCTAssertTrue(UITestSupport.waitUntilSelected(store, timeout: 10), "the rail did not open the store")
+        XCTAssertFalse(app.buttons["main.rail.import"].exists, "the library's import stays on the store tab")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
+        // As with the hidden library, the store's list may stay readable, but none of its packs may be reachable.
+        let hiddenRows = UITestSupport.storeRows(in: app.scrollViews["store.list"])
+        let rowsLeft = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"),
+                                                                         object: hiddenRows)], timeout: 5) == .completed
+        if !rowsLeft {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "tree-with-store-list"
+            tree.lifetime = .keepAlways
+            add(tree)
+        }
+        XCTAssertTrue(rowsLeft, "the store's packs are still reachable from the library")
+        XCTAssertFalse(app.buttons["store.pack.download"].exists, "the store's panel is still reachable from the library")
         app.buttons["main.rail.import"].tap()
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "취소"])).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the rail did not open the file picker")
@@ -71,11 +84,26 @@ final class HomeGuidingCardsTests: XCTestCase {
     @MainActor
     func testDownloadCardOpensStoreAndReturnsHome() throws {
         UITestSupport.revealHomeCard(.download, in: app).tap()
-        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "download card did not open the store")
-        XCTAssertFalse(home.exists, "still on home after tapping the download card")
+        XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.storeTab(in: app), timeout: 10),
+                      "download card did not open the store")
+        // The hidden library keeps its pull-to-refresh control readable (SwiftUI offers no way to
+        // switch it off without rebuilding the list, which would lose its place), but none of its
+        // packs may be reachable from the store.
+        let hiddenRows = app.scrollViews["main.packList"].descendants(matching: .button)
+        let rowsLeft = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"),
+                                                                         object: hiddenRows)], timeout: 5) == .completed
+        if !rowsLeft {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "tree-with-pack-list"
+            tree.lifetime = .keepAlways
+            add(tree)
+        }
+        XCTAssertTrue(rowsLeft, "the library's packs are still reachable after tapping the download card")
+        XCTAssertFalse(app.buttons["main.guide.download"].exists, "the library's cards are still reachable from the store")
+        XCTAssertFalse(backButton.exists, "the store tab has a back button")
         UITestSupport.attachScreenshot("store-from-card", to: self)
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "back from the store did not arrive home")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
+        XCTAssertTrue(app.scrollViews["main.packList"].waitForExistence(timeout: 10), "the pack list did not come back")
     }
 
     @MainActor
@@ -118,15 +146,16 @@ final class HomeGuidingCardsTests: XCTestCase {
         XCTAssertTrue(card.isHittable, "download card is covered after the keyboard went away")
         UITestSupport.attachScreenshot("search-empty", to: self)
         card.tap()
-        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "download card in empty search did not open the store")
+        XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.storeTab(in: app), timeout: 10),
+                      "download card in empty search did not open the store")
     }
 
     @MainActor
     func testSettingsStillOpensFromHome() throws {
-        home.tap()
-        XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "settings never opened")
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "back from settings did not arrive home")
+        XCTAssertTrue(UITestSupport.openSettings(in: app), "settings never opened")
+        XCTAssertTrue(home.isSelected, "the rail does not mark settings as shown")
+        XCTAssertFalse(backButton.exists, "the settings tab has a back button")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
     }
 
     @MainActor

@@ -28,14 +28,15 @@ final class VirtualLaunchpadRoundTripUITests: XCTestCase {
         let home = app.buttons["gearshape"]
         XCTAssertTrue(home.waitForExistence(timeout: 30), "waiting for home")
         home.tap()
+        let connectedText = order == "matrix" ? "Connected: Mystrix" : "Connected: \(deviceName)"
         let connected = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", order == "matrix" ? "Connected: Mystrix" : "Connected: \(deviceName)")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", connectedText, connectedText)).firstMatch
         XCTAssertTrue(connected.waitForExistence(timeout: 15), "waiting for virtual controller connection")
         let connection = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         connection.name = "virtual-mk2-connected"
         connection.lifetime = .keepAlways
         add(connection)
-        UITestSupport.tapBack(in: app)
+        UITestSupport.showLibrary(in: app)
         let title = app.staticTexts["Virtual MIDI Fixture"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 15), "waiting for isolated fixture")
         title.tap()

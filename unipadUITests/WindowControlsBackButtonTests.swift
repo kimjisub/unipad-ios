@@ -3,8 +3,9 @@
 //  unipadUITests
 //
 //  In a shrunk iPad window the system draws its window controls over the top
-//  left corner, where Settings, Theme and the license screen put their own back
-//  chevron. A touch there has to reach the chevron, not the window controls.
+//  left corner. The rail keeps its tabs below them, and the screens inside the
+//  settings tab (Theme, the licenses) put their back chevron right of the rail,
+//  clear of them: a touch on the chevron has to reach it, not the controls.
 //
 //  These windows are small enough that accessibility reports the chevron in the
 //  window's own coordinates, and they keep the app's landscape layout when the
@@ -153,8 +154,14 @@ final class WindowControlsBackButtonTests: XCTestCase {
         }
     }
 
+    /// The licenses' row in the Information category, where their back chevron leads.
+    private var licensesRow: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open Source License")).firstMatch
+    }
+
     private func openLicenses() {
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open Source License")).firstMatch
+        if !licensesRow.exists { UITestSupport.chooseSettingsCategory("Information", in: app) }
+        let row = licensesRow
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Open Source License row is missing")
         let pane = app.scrollViews.containing(NSPredicate(format: "label BEGINSWITH %@", "Open Source License")).firstMatch
         for _ in 0..<12 where !row.isHittable { pane.swipeUp() }
@@ -175,12 +182,11 @@ final class WindowControlsBackButtonTests: XCTestCase {
         touchBack(upright: upright, arrivingAt: settings, "theme")
 
         openLicenses()
-        touchBack(upright: upright, arrivingAt: settings, "licenses")
-
-        touchBack(upright: upright, arrivingAt: home, "settings")
+        touchBack(upright: upright, arrivingAt: licensesRow, "licenses")
 
         _ = UITestSupport.openStore(in: app, testCase: self)
-        touchBack(upright: upright, arrivingAt: home, "store")
+        XCTAssertFalse(backButton.exists, "the store tab draws a back chevron")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back from the store")
     }
 
     /// Compares snapshot frames, which stay in the app's own coordinates when the iPad is upright.
@@ -215,20 +221,18 @@ final class WindowControlsBackButtonTests: XCTestCase {
         }
         var insets: [String: CGFloat] = [:]
         openSettings()
-        insets["settings"] = try inset("settings")
         openTheme()
         insets["theme"] = try inset("theme")
         back(to: settings)
         openLicenses()
         insets["licenses"] = try inset("licenses")
-        back(to: settings)
-        back(to: home)
+        back(to: licensesRow)
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
         return insets
     }
 
     private func walkTitles(ownRow: Bool, upright: Bool = false) throws {
         openSettings()
-        try assertTitle("Settings", ownRow: ownRow, "settings")
         openTheme()
         try assertTitle("Theme", ownRow: ownRow, "theme")
         screenOrigin.withOffset(screenPoint(of: backButton, offset: 0, upright: upright)).tap()
@@ -237,9 +241,11 @@ final class WindowControlsBackButtonTests: XCTestCase {
         try assertTitle("Open Source License", ownRow: ownRow, "licenses")
     }
 
-    func testTitlesGetTheirOwnRowInNarrowWindow() throws {
+    /// The rail stands between the window controls and the headers, so a title keeps its place
+    /// beside the chevron even in the narrowest window.
+    func testTitlesStayBesideChevronInNarrowWindow() throws {
         shrinkWindow(toWidth: Self.narrowWidth)
-        try walkTitles(ownRow: true)
+        try walkTitles(ownRow: false)
     }
 
     func testTitlesStayBesideChevronInFullWindow() throws {
@@ -257,12 +263,12 @@ final class WindowControlsBackButtonTests: XCTestCase {
     }
 
     /// The height of an upright window is the width of the sideways app.
-    func testTitlesGetTheirOwnRowInShortUprightWindow() throws {
+    func testTitlesStayBesideChevronInShortUprightWindow() throws {
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
         shrinkWindow(toWidth: Self.narrowWidth)
         shrinkWindow(toHeight: Self.narrowWidth)
-        try walkTitles(ownRow: true, upright: true)
+        try walkTitles(ownRow: false, upright: true)
     }
 
     func testTitlesStayBesideChevronInFullUprightWindow() throws {

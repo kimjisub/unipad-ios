@@ -65,10 +65,8 @@ final class HomeSettingsEntryTests: XCTestCase {
         XCTAssertTrue(app.buttons[language.information].waitForExistence(timeout: 10),
                       "[\(language.code)] settings never opened")
         UITestSupport.attachScreenshot("\(language.code)-settings", to: self)
-        let back = UITestSupport.backButton(in: app)
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "[\(language.code)] settings has no back button")
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(settingsButton.waitForExistence(timeout: 10), "[\(language.code)] back from settings never reached home")
+        XCTAssertTrue(settingsButton.isSelected, "[\(language.code)] the rail does not mark settings as shown")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "[\(language.code)] the library tab never came back")
     }
 
     /// The download and import cards stay reachable, and recent packs, when any, sit
