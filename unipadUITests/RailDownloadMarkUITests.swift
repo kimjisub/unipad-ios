@@ -83,7 +83,10 @@ final class RailDownloadMarkUITests: XCTestCase {
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
         XCTAssertTrue(UITestSupport.openSettings(in: app), "settings did not open")
         app.buttons["Theme"].tap()
-        let skin = app.staticTexts["UniPad S Skin"].firstMatch
+        let list = app.scrollViews["theme.list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "the theme list did not open")
+        // The current theme's name also appears in the library's retained info panel.
+        let skin = list.staticTexts["UniPad S Skin"].firstMatch
         XCTAssertTrue(skin.waitForExistence(timeout: 10), "the theme list has no second theme")
         let apply = app.buttons["theme.apply"]
         // Choose a theme that is not the one in use; if another run left the skin applied, choose
@@ -91,19 +94,18 @@ final class RailDownloadMarkUITests: XCTestCase {
         skin.tap()
         var restoresDefault = false
         if !apply.waitForExistence(timeout: 3) {
-            app.staticTexts["Default"].firstMatch.tap()
+            list.staticTexts["Default"].firstMatch.tap()
             restoresDefault = true
         }
         XCTAssertTrue(apply.waitForExistence(timeout: 5), "choosing a theme shows no Apply button")
 
-        let add = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Add Theme")).firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        let add = list.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Add Theme")).firstMatch
         // Keep the drag inside the list, clear of Apply and the screen's system gestures.
-        let list = app.scrollViews["theme.list"]
         let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
         let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
         start.press(forDuration: 0.05, thenDragTo: end)
         Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "scrolling did not reveal the last theme row")
         UITestSupport.attachScreenshot("theme-list-end-with-apply", to: self)
         XCTAssertTrue(apply.exists, "scrolling the list pressed Apply")
         XCTAssertLessThanOrEqual(add.frame.maxY, apply.frame.minY + 1,
