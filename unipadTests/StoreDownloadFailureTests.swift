@@ -88,7 +88,7 @@ struct StoreDownloadFailureTests {
 
         vm.isInView = false
         vm.startDownload(vm.storeItems[0])
-        #expect(vm.downloadsProgress == 0, "the rail shows no running download")
+        #expect(vm.downloadsProgress == .unknown, "the rail shows no running download")
         try await waitUntil { !vm.storeItems[0].downloading }
         #expect(vm.hasUnseenFailure, "a failure on another tab left no mark")
         #expect(vm.downloadsProgress == nil)

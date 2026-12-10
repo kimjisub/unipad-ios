@@ -446,7 +446,7 @@ private struct DownloadRing: View {
                     .rotationEffect(.degrees(-90))
                     .animation(.easeInOut(duration: 0.3), value: progress)
             } else {
-                TurningArc()
+                TurningArc(lineWidth: 5)
             }
             if let percent {
                 Text("\(percent)%")
@@ -457,18 +457,5 @@ private struct DownloadRing: View {
             }
         }
         .padding(4)
-    }
-}
-
-private struct TurningArc: View {
-    @State private var turning = false
-
-    var body: some View {
-        Circle()
-            .trim(from: 0, to: 0.25)
-            .stroke(AppColors.logoCyan, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-            .rotationEffect(.degrees(turning ? 270 : -90))
-            .animation(.linear(duration: 1).repeatForever(autoreverses: false), value: turning)
-            .onAppear { turning = true }
     }
 }

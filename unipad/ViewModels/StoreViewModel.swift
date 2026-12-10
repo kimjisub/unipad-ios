@@ -67,13 +67,21 @@ final class StoreViewModel {
         storeItems.filter(\.downloaded).count
     }
 
-    /// How far the running downloads are together, for the rail; nil when none runs. A download
-    /// whose size is not known yet counts as just started.
-    var downloadsProgress: Double? {
+    /// How far the running downloads are together, as the rail shows it.
+    enum DownloadsProgress: Equatable {
+        /// The share received, from 0 to 1.
+        case known(Double)
+        /// One of them has no size yet, or is going into the library.
+        case unknown
+    }
+
+    /// The running downloads together, for the rail; nil when none runs.
+    var downloadsProgress: DownloadsProgress? {
         let running = storeItems.filter(\.downloading)
         guard !running.isEmpty else { return nil }
-        let done = running.map { $0.installing ? 1 : ($0.progress ?? 0) }
-        return done.reduce(0, +) / Double(running.count)
+        let shares = running.compactMap(\.progress)
+        guard shares.count == running.count else { return .unknown }
+        return .known(shares.reduce(0, +) / Double(running.count))
     }
 
     // MARK: - Actions

@@ -11,7 +11,7 @@ struct MainRail: View {
     let sortMethod: MainViewModel.SortMethod
     let sortAscending: Bool
     /// How far the store's downloads are, or nil when none runs.
-    let downloadsProgress: Double?
+    let downloadsProgress: StoreViewModel.DownloadsProgress?
     /// A download failed while the store was not shown.
     let hasUnseenDownloadFailure: Bool
     var onSelectTab: (HomeTab) -> Void
@@ -144,11 +144,16 @@ struct MainRail: View {
             ZStack {
                 Circle()
                     .stroke(AppColors.darkSurfaceHigh, lineWidth: 2.5)
-                Circle()
-                    .trim(from: 0, to: max(downloadsProgress, 0.04))
-                    .stroke(AppColors.logoCyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeInOut(duration: 0.3), value: downloadsProgress)
+                switch downloadsProgress {
+                case .known(let share):
+                    Circle()
+                        .trim(from: 0, to: max(share, 0.04))
+                        .stroke(AppColors.logoCyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.easeInOut(duration: 0.3), value: share)
+                case .unknown:
+                    TurningArc(lineWidth: 2.5)
+                }
             }
             .frame(width: 34, height: 34)
             .allowsHitTesting(false)
@@ -164,8 +169,13 @@ struct MainRail: View {
     }
 
     private var downloadsValue: String {
-        if let downloadsProgress {
-            return "\(String(localized: "downloading")) \(Int((downloadsProgress * 100).rounded(.down)))%"
+        switch downloadsProgress {
+        case .known(let share):
+            return "\(String(localized: "downloading")) \(Int((share * 100).rounded(.down)))%"
+        case .unknown:
+            return String(localized: "downloading")
+        case nil:
+            break
         }
         return hasUnseenDownloadFailure ? String(localized: "failed") : ""
     }

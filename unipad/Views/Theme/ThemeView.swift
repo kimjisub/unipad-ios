@@ -103,27 +103,38 @@ struct ThemeView: View {
                     addThemeGuideItem
                 }
             }
-
-            if vm.selectedIndex < vm.themes.count && vm.selectedIndex != vm.appliedIndex {
-                Button {
-                    vm.applyTheme(at: vm.selectedIndex)
-                } label: {
-                    Label(String(localized: "apply"), systemImage: "checkmark")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(AppColors.onLogoOrange)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(AppColors.logoOrange, in: Capsule())
-                        .contentShape(Capsule())
+            // The button sits over the end of the list, which scrolls far enough to bring its
+            // last row whole above it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if vm.selectedIndex < vm.themes.count && vm.selectedIndex != vm.appliedIndex {
+                    applyButton
                 }
-                .buttonStyle(.plain)
-                .padding(.top, 8)
-                .transition(.opacity)
-                .accessibilityIdentifier("theme.apply")
             }
         }
         .padding(.vertical, 24)
         .padding(.horizontal, 12)
         .background(AppColors.background1)
+    }
+
+    private var applyButton: some View {
+        Button {
+            vm.applyTheme(at: vm.selectedIndex)
+        } label: {
+            Label(String(localized: "apply"), systemImage: "checkmark")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(AppColors.onLogoOrange)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(AppColors.logoOrange, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 16)
+        .background(alignment: .top) {
+            LinearGradient(colors: [AppColors.background1.opacity(0), AppColors.background1],
+                           startPoint: .top, endPoint: .init(x: 0.5, y: 0.35))
+        }
+        .transition(.opacity)
+        .accessibilityIdentifier("theme.apply")
     }
 
     private var addThemeGuideItem: some View {
