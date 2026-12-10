@@ -102,6 +102,9 @@ final class HomePreviewUITests: XCTestCase {
         let title = library.staticTexts["Playback Stop Fixture"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
+        XCTAssertTrue(app.staticTexts["main.pack.title"].waitForExistence(timeout: 5))
+        // Let the selected panel's 200 ms crossfade finish before capturing a still.
+        Thread.sleep(forTimeInterval: 0.3)
         UITestSupport.attachScreenshot("preview-library-selected-row", to: self)
         let store = UITestSupport.storeTab(in: app)
         store.tap()
@@ -113,8 +116,20 @@ final class HomePreviewUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         UITestSupport.attachScreenshot("preview-store-selected-row", to: self)
-        XCTAssertFalse(list.buttons["main.pack.preview"].exists,
+        print("Selected store accessibility tree: \(list.debugDescription)")
+        let previews = list.buttons.matching(NSPredicate(format: "label IN %@", ["Play preview", "Stop preview"]))
+        XCTAssertFalse(previews.firstMatch.exists,
                        "the store cannot preview packs and must keep its autoplay mark noninteractive")
+        let panelTitle = app.staticTexts["store.pack.title"]
+        XCTAssertTrue(panelTitle.waitForExistence(timeout: 5))
+        // The whole store row selects and deselects, including its decorative autoplay mark.
+        // A preview button with no action must not swallow presses in that place.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let deselected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: panelTitle)
+        XCTAssertEqual(XCTWaiter().wait(for: [deselected], timeout: 5), .completed,
+                       "the store row's autoplay mark swallowed the press instead of deselecting the row")
+        row.tap()
+        XCTAssertTrue(panelTitle.waitForExistence(timeout: 5))
         app.buttons["Download"].firstMatch.tap()
         let decline = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
             .matching(NSPredicate(format: "label IN %@", ["Don't Allow", "허용 안 함"])).firstMatch
@@ -124,7 +139,7 @@ final class HomePreviewUITests: XCTestCase {
         let downloading = UITestSupport.storeRows(in: list)
             .matching(NSPredicate(format: "label CONTAINS %@", "Downloaded Fixture")).firstMatch
         XCTAssertTrue(downloading.label.contains("%"), "the row lost the download's progress text")
-        XCTAssertFalse(list.buttons["main.pack.preview"].exists,
+        XCTAssertFalse(previews.firstMatch.exists,
                        "a running download must not offer an inactive preview button")
         UITestSupport.attachScreenshot("preview-store-downloading-row", to: self)
     }
