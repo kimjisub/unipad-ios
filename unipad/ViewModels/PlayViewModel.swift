@@ -196,7 +196,7 @@ final class PlayViewModel {
     @ObservationIgnored var makeSoundEngine: (UniPack, ChainObserver, SoundEngine.LoadingListener) -> SoundEngine = {
 #if DEBUG || UNIPAD_RELEASE_TESTS
         if let gate = ReleaseTestSupport.preparationGate {
-            return SoundEngine(unipack: $0, chain: $1, loadingListener: $2, observeLoading: gate.observe)
+            return SoundEngine(unipack: $0, chain: $1, loadingListener: $2, observeLoading: gate.holdingFiles())
         }
         if let gate = ReleaseTestSupport.soundLoadGate {
             return SoundEngine(unipack: $0, chain: $1, loadingListener: $2, observeLoading: gate.observe)
@@ -1637,15 +1637,17 @@ final class PlayViewModel {
 
 #if DEBUG || UNIPAD_RELEASE_TESTS
     /// Takes the path a real stop takes: an output that failed to restart, or the first sound
-    /// autoplay started with going missing while it plays.
+    /// autoplay started with going missing while it plays, which, as in checkAutoPlaySound, marks
+    /// that file failed before the song stops.
     private func stopForReleaseTest(_ kind: ReleaseTestSoundStop.Kind) {
         switch kind {
         case .output:
             handleOutputRecovery(false)
         case .autoplay:
-            guard let identity = preparationNotice.successfulAtStart.sorted().first,
-                  preparationNotice.neededSoundLost(identity) else { return }
-            stopAutoPlayAfterSoundLoss()
+            guard let engine = soundEngine,
+                  let identity = preparationNotice.successfulAtStart.sorted().first else { return }
+            engine.invalidatePreparedFile(identity)
+            if preparationNotice.neededSoundLost(identity) { stopAutoPlayAfterSoundLoss() }
         }
     }
 #endif
