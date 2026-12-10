@@ -122,7 +122,6 @@ final class PlayViewModel {
     var soundLoadingMax = 0
     var soundOutputPrepared = false
     var preparationNotice = SoundPreparationNotice()
-    @ObservationIgnored private var preparationMessageTask: Task<Void, Never>?
     /// The sound files that will not play, told once over the play screen; nil once seen.
     var soundLoadNotice: SoundLoadReport?
     /// The pack uses sounds and none can play; pads, chains and lights stay available.
@@ -173,6 +172,10 @@ final class PlayViewModel {
     @ObservationIgnored private var suspendedPlayMode: PlayMode?
     @ObservationIgnored private var isAppAway = false
     @ObservationIgnored private var playbackResumeRequest: UUID?
+#if DEBUG || UNIPAD_RELEASE_TESTS
+    /// A UI test's way into the stopped states; see ReleaseTestSoundStop.
+    @ObservationIgnored private var releaseTestSoundStop: ReleaseTestSoundStop?
+#endif
     @ObservationIgnored private var userPausedTimedPlayback = false
 
     @ObservationIgnored private let usageSession: PlaySessionTracker
@@ -279,6 +282,11 @@ final class PlayViewModel {
         soundEngine = makeSoundEngine(pack, chain, SoundLoadingAdapter(viewModel: self))
         soundEngine?.onInterruption = { [weak self] in self?.handleAudioInterruption($0) }
         soundEngine?.onOutputRecovery = { [weak self] in self?.handleOutputRecovery($0) }
+#if DEBUG || UNIPAD_RELEASE_TESTS
+        releaseTestSoundStop = ReleaseTestSoundStop.configured { [weak self] kind in
+            Task { @MainActor [weak self] in self?.stopForReleaseTest(kind) }
+        }
+#endif
         if let snapshot = soundEngine?.preparationSnapshot { onSoundPreparationUpdate(snapshot) }
 
         if pack.keyLedExist {
@@ -631,8 +639,6 @@ final class PlayViewModel {
     /// Releases every held pad, for when the touches that hold them will never end here.
     private func releaseAllPads() {
         for hold in Array(padHolds.keys) { releaseHold(hold) }
-        preparationNotice.releaseAll()
-        preparationMessageTask?.cancel()
         padInit()
     }
 
@@ -719,15 +725,8 @@ final class PlayViewModel {
                 autoPlayRunner?.stepPadPressed(x: x, y: y)
             }
 
-            preparationNotice.release(owner: owner)
             // The engine chooses readiness and the buffer atomically for this exact press.
-            let soundResult = soundEngine?.soundOn(x: x, y: y, inputID: owner, followWormhole: trigger != .autoplay)
-            if trigger != .autoplay, case .loading(let identity)? = soundResult {
-                preparationNotice.loadingPress(owner: owner, identity: identity,
-                                               now: ProcessInfo.processInfo.systemUptime)
-                if let snapshot = soundEngine?.preparationSnapshot { onSoundPreparationUpdate(snapshot) }
-                schedulePreparationMessageExpiry()
-            }
+            soundEngine?.soundOn(x: x, y: y, inputID: owner, followWormhole: trigger != .autoplay)
 
             if scbRecord.checked {
                 let currTime = Self.currentTimeMs()
@@ -762,7 +761,6 @@ final class PlayViewModel {
         guard let owner = padHolds[hold]?.removeValue(forKey: input) else { return }
         if padHolds[hold]?.isEmpty == true { padHolds.removeValue(forKey: hold) }
         soundEngine?.soundOff(x: x, y: y, inputID: owner)
-        preparationNotice.release(owner: owner)
         if !isHeld(x: x, y: y) { clearPressedLight(x: x, y: y) }
         ledRunner?.eventOff(x: x, y: y, releasedAt: ledTimeMs, owner: owner)
     }
@@ -1456,8 +1454,6 @@ final class PlayViewModel {
         traceLogSequence = []
         scbTraceLog.setCheckedSilently(false)
         padHolds.removeAll()
-        preparationNotice.releaseAll()
-        preparationMessageTask?.cancel()
         startReady = false
         uiLoaded = false
         isAutoPlayPlaying = false
@@ -1486,6 +1482,7 @@ final class PlayViewModel {
 #if DEBUG || UNIPAD_RELEASE_TESTS
         ReleaseTestSupport.soundLoadGate?.cancel()
         ReleaseTestSupport.preparationGate?.cancel()
+        releaseTestSoundStop = nil
 #endif
         chain.clearObservers()
         // Last, so a crash in the teardown on this thread still reports the play window. The
@@ -1586,13 +1583,26 @@ final class PlayViewModel {
             : String(localized: "sound_preparation_failed \(count)")
     }
 
-    var soundPreparationHint: String? { localizedPreparationHint(preparationNotice.hint) }
-    var autoPlayPreparationHint: String? { localizedPreparationHint(preparationNotice.transportHint) }
+    /// What the menu's sound row says and its red mark stands for: why playback stopped, else how
+    /// many sounds failed; nil when nothing went wrong.
+    var soundProblemSummary: String? {
+        if let soundStopReason { return soundStopReason }
+        return preparationNotice.preparation.report.entries.isEmpty ? nil : soundFailureSummary
+    }
+
+    var autoPlayPreparationHint: String? { localizedPreparationHint(preparationNotice.hint) }
+
+    /// Why playback stopped, while it stays stopped; the status shows it as its failure icon and the
+    /// menu spells it out.
+    var soundStopReason: String? {
+        switch preparationNotice.hint {
+        case .autoStopped, .outputStopped: autoPlayPreparationHint
+        default: nil
+        }
+    }
 
     private func localizedPreparationHint(_ hint: SoundPreparationNotice.Hint?) -> String? {
         switch hint {
-        case .loadingPress: String(localized: "sound_preparation_press")
-        case .heldSoundReady: String(localized: "sound_preparation_hold")
         case .autoLoading: String(localized: "sound_preparation_auto_loading")
         case .autoReady: String(localized: "sound_preparation_auto_ready")
         case .autoPartial: String(localized: "sound_preparation_auto_partial")
@@ -1603,17 +1613,6 @@ final class PlayViewModel {
         case .autoStopped: String(localized: "sound_preparation_auto_stopped")
         case .outputStopped: String(localized: "sound_preparation_output_stopped")
         case nil: nil
-        }
-    }
-
-    private func schedulePreparationMessageExpiry() {
-        preparationMessageTask?.cancel()
-        guard let deadline = preparationNotice.pressDeadline else { return }
-        preparationMessageTask = Task { @MainActor [weak self] in
-            let remaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
-            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
-            guard let self, self.enable else { return }
-            self.preparationNotice.expirePress(deadline: deadline)
         }
     }
 
@@ -1635,6 +1634,21 @@ final class PlayViewModel {
         removeAllGuide()
         ledInit()
     }
+
+#if DEBUG || UNIPAD_RELEASE_TESTS
+    /// Takes the path a real stop takes: an output that failed to restart, or the first sound
+    /// autoplay started with going missing while it plays.
+    private func stopForReleaseTest(_ kind: ReleaseTestSoundStop.Kind) {
+        switch kind {
+        case .output:
+            handleOutputRecovery(false)
+        case .autoplay:
+            guard let identity = preparationNotice.successfulAtStart.sorted().first,
+                  preparationNotice.neededSoundLost(identity) else { return }
+            stopAutoPlayAfterSoundLoss()
+        }
+    }
+#endif
 
     private func handleOutputRecovery(_ recovered: Bool) {
         guard enable else { return }

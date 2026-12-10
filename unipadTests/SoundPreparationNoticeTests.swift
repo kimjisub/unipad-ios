@@ -11,48 +11,16 @@ final class SoundPreparationNoticeTests: XCTestCase {
         })
     }
 
-    func testLastFileCompletionKeepsHeldNoticeUntilItsOwnRelease() {
+    func testAutoPlayWaitsForItsOwnFilesWhileOthersStillLoad() {
         var notice = SoundPreparationNotice(), state = pending()
-        let first = UUID(), second = UUID()
         notice.update(state)
-        notice.loadingPress(owner: first, identity: "/sounds/0.wav", now: 0)
-        notice.loadingPress(owner: second, identity: "/sounds/0.wav", now: 1)
-        for file in state.files { state.set(.ready, for: file.identity) }
-        notice.update(state)
-        XCTAssertFalse(notice.progressVisible)
-        XCTAssertEqual(notice.hint, .heldSoundReady)
-        notice.release(owner: first)
-        XCTAssertEqual(notice.hint, .heldSoundReady)
-        notice.release(owner: second)
-        XCTAssertNil(notice.hint)
-    }
-
-    func testReleaseBeforeCompletionCannotResurrectAHeldNotice() {
-        var notice = SoundPreparationNotice(), state = pending()
-        let input = UUID()
-        notice.update(state)
-        notice.loadingPress(owner: input, identity: "/sounds/0.wav", now: 0)
-        notice.release(owner: input)
-        notice.expirePress(deadline: 3)
-        state.set(.ready, for: "/sounds/0.wav")
-        notice.update(state)
-        XCTAssertNil(notice.hint)
-        XCTAssertTrue(notice.progressVisible)
-    }
-
-    func testOldExpiryDoesNotHideANewerPressAndAutoPlayHintReturns() {
-        var notice = SoundPreparationNotice()
-        notice.update(pending())
         notice.require(["/sounds/2.wav"])
         notice.openAutoPlay()
         XCTAssertEqual(notice.hint, .autoLoading)
-        notice.loadingPress(owner: UUID(), identity: "/sounds/0.wav", now: 0)
-        notice.loadingPress(owner: UUID(), identity: "/sounds/1.wav", now: 2)
-        notice.expirePress(deadline: 3)
-        XCTAssertEqual(notice.hint, .loadingPress)
-        XCTAssertEqual(notice.transportHint, .autoLoading, "Play describes its readiness even during a pad hint")
-        notice.expirePress(deadline: 5)
-        XCTAssertEqual(notice.hint, .autoLoading)
+        state.set(.ready, for: "/sounds/2.wav")
+        notice.update(state)
+        XCTAssertTrue(notice.progressVisible, "other files are still loading")
+        XCTAssertEqual(notice.hint, .autoNeeded)
     }
 
     func testAPressWhileRequiredFilesArePendingNeverQueuesAStart() {
@@ -111,11 +79,9 @@ final class SoundPreparationNoticeTests: XCTestCase {
     func testOutputFailureOutlivesAutoPlayCloseUntilOutputRecovers() {
         var notice = SoundPreparationNotice()
         notice.update(pending())
-        notice.loadingPress(owner: UUID(), identity: "/sounds/0.wav", now: 0)
         notice.outputFailed()
         notice.closeAutoPlay()
         XCTAssertEqual(notice.hint, .outputStopped)
-        XCTAssertNil(notice.pressDeadline)
         notice.outputRecovered()
         XCTAssertNil(notice.hint)
     }

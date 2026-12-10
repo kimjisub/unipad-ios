@@ -11,8 +11,6 @@ struct PlayView: View {
     /// How many screens the navigation stack held with this one on top. Fewer means it was closed;
     /// as many or more, another screen covers it.
     @State private var stackDepth = 0
-    /// How far a resized window's controls push the preparation status down.
-    @State private var preparationClearance: CGFloat = 0
     @AppStorage(PreferenceManager.Keys.traceLogClassic) private var traceLogClassic = true
     @AppStorage(PreferenceManager.Keys.slideEnabled) private var slideEnabled = false
 
@@ -179,16 +177,14 @@ struct PlayView: View {
                 playContentGrid(unipack: unipack, layout: layout, centerX: layout.padCenterX, centerY: layout.padCenterY, padLeft: padLeft, showAllSides: showAllSides)
                 playContentRightColumn(layout: layout, viewWidth: geometry.size.width, viewHeight: geometry.size.height, centerY: geometry.size.height / 2)
                 let showsPreparation = vm.preparationNotice.progressVisible
-                    || !vm.preparationNotice.preparation.report.entries.isEmpty || vm.soundPreparationHint != nil
+                    || !vm.preparationNotice.preparation.report.entries.isEmpty || vm.soundStopReason != nil
                 Group {
                     if showsPreparation {
-                        SoundPreparationStatusView(notice: vm.preparationNotice, hint: vm.soundPreparationHint,
-                                                   availableWidth: layout.preparationWidth,
-                                                   availableHeight: max(0, geometry.size.height - PlayLayout.preparationInset * 2
-                                                                           - preparationClearance))
+                        SoundPreparationStatusView(notice: vm.preparationNotice, stopReason: vm.soundStopReason,
+                                                   availableWidth: layout.preparationWidth)
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             // A resized iPad window has its controls in this corner.
-                            .belowWindowControls(clearance: $preparationClearance)
+                            .belowWindowControls()
                             .offset(x: PlayLayout.preparationInset, y: PlayLayout.preparationInset)
                             .transition(.opacity)
                     }
@@ -351,7 +347,7 @@ struct PlayView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
                     .overlay(alignment: .topTrailing) {
-                        if !vm.preparationNotice.preparation.report.entries.isEmpty {
+                        if vm.soundProblemSummary != nil {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.system(size: 12))
                                 .foregroundStyle(AppColors.red)
@@ -359,8 +355,8 @@ struct PlayView: View {
                         }
                     }
             }
-            .accessibilityLabel(Text(vm.preparationNotice.preparation.report.entries.isEmpty
-                ? String(localized: "menu") : String(localized: "menu") + ", " + vm.soundFailureSummary))
+            .accessibilityLabel(Text(vm.soundProblemSummary.map { String(localized: "menu") + ", " + $0 }
+                ?? String(localized: "menu")))
             .accessibilityIdentifier("line.3.horizontal")
 
             if showTransport {

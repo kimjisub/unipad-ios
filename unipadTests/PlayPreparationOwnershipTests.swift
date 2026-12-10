@@ -7,7 +7,7 @@ import Testing
 extension PlayUsageRecordTests {
     @MainActor
     struct PlayPreparationOwnershipTests {
-        @Test func theLastDecodeDoesNotReplayHoldsOrLetAnotherFingerDismissTheirHint() async throws {
+        @Test func theLastDecodeDoesNotReplayHoldsAndOnlyAFreshPressSounds() async throws {
             try await PlayUsageScenario.run { s in
                 let gate = DispatchSemaphore(value: 0)
                 let trace = SoundLoadingTrace()
@@ -25,18 +25,14 @@ extension PlayUsageRecordTests {
                 let first = UUID(), second = UUID(), unrelated = UUID()
                 s.vm.screenPadTouch(0, 0, true, first)
                 s.vm.screenPadTouch(0, 0, true, second)
-                #expect(s.vm.preparationNotice.hint == .loadingPress)
                 #expect(s.vm.soundEngine?.playsStarted == 0)
                 gate.signal()
                 try await s.ready()
-                #expect(s.vm.preparationNotice.hint == .heldSoundReady)
                 #expect(!s.vm.preparationNotice.progressVisible)
                 #expect(s.vm.soundEngine?.playsStarted == 0)
                 s.vm.screenPadTouch(0, 1, true, unrelated)
                 s.vm.screenPadTouch(0, 1, false, unrelated)
-                #expect(s.vm.preparationNotice.hint == .heldSoundReady)
                 s.vm.screenPadTouch(0, 0, false, first)
-                #expect(s.vm.preparationNotice.hint == .heldSoundReady)
                 s.vm.screenPadTouch(0, 0, false, second)
                 #expect(s.vm.preparationNotice.hint == nil)
                 #expect(s.vm.soundEngine?.playsStarted == 1, "only the fresh prepared press can sound")
@@ -161,6 +157,8 @@ extension PlayUsageRecordTests {
                 #expect(!s.vm.isAutoPlayPlaying)
                 #expect(s.vm.autoPlayRunner?.active == false)
                 #expect(s.vm.preparationNotice.hint == .autoStopped)
+                #expect(s.vm.soundProblemSummary == String(localized: "sound_preparation_auto_stopped"),
+                        "the menu says why autoplay stopped, not only that a file failed")
                 #expect(engine.activePlayIDs == handVoices)
                 #expect(s.vm.preparationNotice.preparation.report.entries.count == 1)
                 s.release(0, 0)
@@ -185,11 +183,15 @@ extension PlayUsageRecordTests {
                 #expect(s.vm.autoPlayRunner?.active == false)
                 #expect(s.vm.inputResetVersion > reset)
                 #expect(s.vm.preparationNotice.hint == .outputStopped)
+                // No file failed, yet the menu's row and red mark still say why nothing plays.
+                #expect(s.vm.preparationNotice.preparation.report.entries.isEmpty)
+                #expect(s.vm.soundProblemSummary == String(localized: "sound_preparation_output_stopped"))
                 let plays = engine.playsStarted
                 engine.onOutputRecovery?(true)
                 #expect(!s.vm.isAutoPlayPlaying)
                 #expect(engine.playsStarted == plays)
                 #expect(s.vm.preparationNotice.hint != .outputStopped)
+                #expect(s.vm.soundProblemSummary == nil, "recovered output leaves nothing in the menu")
                 s.release(0, 0)
                 #expect(engine.activeVoiceCount == 0)
             }

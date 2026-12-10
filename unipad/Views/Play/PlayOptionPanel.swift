@@ -26,18 +26,20 @@ struct PlayOptionPanel: View {
 
     var body: some View {
         ScrollView {
-            if soundDetailsVisible {
-                SoundLoadMenuView(report: vm.preparationNotice.preparation.report,
+            // Output that recovers takes its row away; the page goes with it.
+            if soundDetailsVisible, let problem = vm.soundProblemSummary {
+                SoundLoadMenuView(report: vm.preparationNotice.preparation.report, summary: problem,
                                   onBack: { soundDetailsVisible = false }, onReload: onReload)
                     .padding(.vertical, 24)
             } else {
             VStack(alignment: .leading, spacing: 0) {
                 header
-                if !vm.preparationNotice.preparation.report.entries.isEmpty {
+                if let problem = vm.soundProblemSummary {
                     Button { soundDetailsVisible = true } label: {
-                        Label(vm.soundFailureSummary, systemImage: "exclamationmark.circle.fill")
+                        Label(problem, systemImage: "exclamationmark.circle.fill")
                             .font(.body)
                             .foregroundStyle(.white)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .padding(.horizontal, 24)
                     }
@@ -81,6 +83,9 @@ struct PlayOptionPanel: View {
             }
         }
         .frame(width: 280)
+        .onChange(of: vm.soundProblemSummary == nil) { _, solved in
+            if solved { soundDetailsVisible = false }
+        }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(theme.optionWindowColor.opacity(0.94))
