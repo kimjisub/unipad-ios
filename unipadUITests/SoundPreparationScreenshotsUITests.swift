@@ -39,8 +39,9 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
     }
 
     /// A stopped performance is a red mark on the menu button and the status's icon; the menu's
-    /// first row names the stop in a few words, and pressing it goes straight to loading again,
-    /// since no failed file is there to list.
+    /// first row names the stop in a few words. A stopped output has no failed file, so the row goes
+    /// straight to loading again; autoplay stops because a file was lost, so the row lists that file
+    /// first, as a real stop does.
     @MainActor
     func testStoppedPlaybackShowsInTheMenu() throws {
         continueAfterFailure = false
@@ -71,10 +72,13 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         stop(.output, token: token)
         try expectStop(variant.outputStopped, menu: menu, in: app, picture: "\(variant.name)-05-output-stopped")
 
-        // Loading again opens the pack on a fresh model whose output works.
+        // Loading again opens the pack on a fresh model whose output works. The gate holds the pack
+        // opened again too, so autoplay below is chosen only once every sound is ready.
         app.buttons["soundLoadConfirmReload"].tap()
+        XCTAssertTrue(progress.waitForExistence(timeout: 30), "the pack opened again prepares its sounds")
         for _ in 0..<3 { release(token) }
-        XCTAssertTrue(element("soundPreparationFailure", in: app).waitForNonExistence(timeout: 20))
+        XCTAssertTrue(progress.waitForNonExistence(timeout: 20), "every sound is ready")
+        XCTAssertFalse(element("soundPreparationFailure", in: app).exists)
         XCTAssertTrue(menu.waitForExistence(timeout: 20))
         XCTAssertEqual(menu.label, plainMenu, "a pack opened again has no red mark")
 
@@ -86,16 +90,20 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         let transport = app.buttons["play.fill"]
         stop(.autoplay, token: token)
         XCTAssertTrue(transport.waitForExistence(timeout: 5), "the song stops")
-        try expectStop(variant.autoPlayStopped, menu: menu, in: app, picture: "\(variant.name)-08-autoplay-stopped")
+        // Chain 2's first pad, the one autoplay starts with, plays c.wav.
+        try expectStop(variant.autoPlayStopped, lostFile: "c.wav", menu: menu, in: app,
+                       picture: "\(variant.name)-08-autoplay-stopped")
         app.buttons["soundLoadCancelReload"].tap()
-        XCTAssertTrue(app.buttons["soundLoadDetailsButton"].waitForExistence(timeout: 5),
-                      "cancelling leaves the empty file list out and returns to the menu")
+        XCTAssertTrue(app.buttons["soundLoadRetryButton"].waitForExistence(timeout: 5),
+                      "cancelling returns to the list of the lost file")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "c.wav")).firstMatch.exists)
     }
 
-    /// The play screen shows the stop only as icons, the menu row in its few words, and the row
-    /// leads straight to the reload confirmation titled the same.
+    /// The play screen shows the stop only as icons and the menu row in its few words. The row
+    /// lists the lost file, if any, under the same title, then leads to the reload confirmation.
     @MainActor
-    private func expectStop(_ summary: String, menu: XCUIElement, in app: XCUIApplication, picture: String) throws {
+    private func expectStop(_ summary: String, lostFile: String? = nil, menu: XCUIElement, in app: XCUIApplication,
+                            picture: String) throws {
         let failure = element("soundPreparationFailure", in: app)
         XCTAssertTrue(failure.waitForExistence(timeout: 10), "the status shows its failure icon")
         expectOnlyThePercentage(in: element("soundPreparationStatus", in: app))
@@ -107,12 +115,23 @@ final class SoundPreparationScreenshotsUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertEqual(row.label, summary)
         tapOnceSettled(row, screenshot: picture + "-menu")
+        let page = app.descendants(matching: .any).matching(identifier: "soundLoadMenuPage").firstMatch
+        let retry = app.buttons["soundLoadRetryButton"]
         let confirm = app.buttons["soundLoadConfirmReload"]
+        if let lostFile {
+            XCTAssertTrue(retry.waitForExistence(timeout: 5), "the lost file is listed first")
+            XCTAssertFalse(confirm.exists, "the list comes before the confirmation")
+            let words = page.staticTexts.allElementsBoundByIndex.map(\.label)
+            XCTAssertEqual(words.first, summary, "the list is titled with the row's words")
+            // The file's row reads its name and then why it cannot play.
+            XCTAssertTrue(words.dropFirst().first?.hasPrefix(lostFile) == true, "the list names the lost file: \(words)")
+            UITestSupport.attachScreenshot(picture + "-files", to: self)
+            retry.tap()
+        }
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["soundLoadRetryButton"].exists, "no empty file list in between")
+        XCTAssertFalse(retry.exists, lostFile == nil ? "no empty file list in between" : "the list gave way")
         XCTAssertTrue(app.staticTexts[summary].exists, "the page is titled with the row's words")
-        let words = app.descendants(matching: .any).matching(identifier: "soundLoadMenuPage").firstMatch
-            .staticTexts.allElementsBoundByIndex.map(\.label)
+        let words = page.staticTexts.allElementsBoundByIndex.map(\.label)
         XCTAssertEqual(words, [summary], "the page holds no sentence besides its title and buttons")
         UITestSupport.attachScreenshot(picture + "-reload", to: self)
     }
