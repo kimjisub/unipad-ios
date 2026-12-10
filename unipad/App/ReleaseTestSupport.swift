@@ -517,9 +517,14 @@ private final class ReleaseURLProtocol: URLProtocol, @unchecked Sendable {
     private func deliverSlowly(_ body: Data, url: URL) {
         let offset = request.value(forHTTPHeaderField: "Range")
             .flatMap { Int($0.dropFirst("bytes=".count).dropLast()) } ?? 0
-        let headers = ["Content-Type": "application/zip", "Accept-Ranges": "bytes", "ETag": "\"fixture\"",
+        var headers = ["Content-Type": "application/zip", "Accept-Ranges": "bytes", "ETag": "\"fixture\"",
                        "Content-Length": String(body.count - offset),
                        "Content-Range": "bytes \(offset)-\(body.count - 1)/\(body.count)"]
+        if offset == 0, UserDefaults.standard.bool(forKey: "UniPadReleaseUnknownSize") {
+            // A server that does not say how big the file is.
+            headers["Content-Length"] = nil
+            headers["Content-Range"] = nil
+        }
         let response = HTTPURLResponse(url: url, statusCode: offset > 0 ? 206 : 200,
                                        httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
