@@ -9,8 +9,8 @@ struct MainPackRow: View {
     let isBookmarked: Bool
     let isSelected: Bool
     let hasError: Bool
-    /// False once the pack's autoplay turned out to have nothing to hear; its lights still play.
-    var canPreview = true
+    /// Only library rows opt in; store rows have no local pack to preview.
+    var canPreview = false
     var isListening = false
     /// A store download's state, read before the subtitle.
     var status: Status?
