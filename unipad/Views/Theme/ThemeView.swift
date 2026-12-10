@@ -103,6 +103,7 @@ struct ThemeView: View {
                     addThemeGuideItem
                 }
             }
+            .accessibilityIdentifier("theme.list")
             // The button sits over the end of the list, which scrolls far enough to bring its
             // last row whole above it.
             .safeAreaInset(edge: .bottom, spacing: 0) {

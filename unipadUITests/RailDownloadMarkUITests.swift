@@ -72,20 +72,28 @@ final class RailDownloadMarkUITests: XCTestCase {
         app.buttons["Theme"].tap()
         let skin = app.staticTexts["UniPad S Skin"].firstMatch
         XCTAssertTrue(skin.waitForExistence(timeout: 10), "the theme list has no second theme")
-        skin.tap()
         let apply = app.buttons["theme.apply"]
+        // Choose a theme that is not the one in use; if another run left the skin applied, choose
+        // Default and apply it at the end, which puts the simulator back as it was.
+        skin.tap()
+        var restoresDefault = false
+        if !apply.waitForExistence(timeout: 3) {
+            app.staticTexts["Default"].firstMatch.tap()
+            restoresDefault = true
+        }
         XCTAssertTrue(apply.waitForExistence(timeout: 5), "choosing a theme shows no Apply button")
 
-        let addLabel = NSPredicate(format: "label CONTAINS %@", "Add Theme")
-        let add = app.buttons.matching(addLabel).firstMatch
+        let add = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Add Theme")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         // Scroll to the end of the list, as someone looking for the row would.
-        add.swipeUp()
-        Thread.sleep(forTimeInterval: 0.5)
+        app.scrollViews["theme.list"].swipeUp()
+        Thread.sleep(forTimeInterval: 0.8)
         UITestSupport.attachScreenshot("theme-list-end-with-apply", to: self)
+        XCTAssertTrue(apply.exists, "scrolling the list pressed Apply")
         XCTAssertLessThanOrEqual(add.frame.maxY, apply.frame.minY + 1,
                                  "the last theme row \(add.frame) is under Apply \(apply.frame)")
         XCTAssertTrue(add.isHittable, "the last theme row cannot be tapped")
+        if restoresDefault { apply.tap() }
 
         UITestSupport.backButton(in: app).tap()
         XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "back did not return to settings")
