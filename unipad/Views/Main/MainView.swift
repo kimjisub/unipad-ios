@@ -13,9 +13,14 @@ struct MainView: View {
     @State private var deleteFailureSlot = 0
     private let reviewRequests = ReviewRequestCoordinator.shared
 
-    /// Names the pack, so the title says what goes and the button says what it does.
-    private var deleteConfirmationTitle: String {
-        String(format: String(localized: "delete_pack_title"), vm.deleteTargetItem?.unipack.displayTitle ?? "")
+    /// Names the pack, so the title says what goes and the button says what it does. Kept apart
+    /// from `deleteTargetItem`, which empties while the alert is still closing.
+    @State private var deleteConfirmationTitle = ""
+
+    private func confirmDelete(_ item: UniPackItem) {
+        vm.deleteTargetItem = item
+        deleteConfirmationTitle = String(format: String(localized: "delete_pack_title"), item.unipack.displayTitle)
+        showDeleteConfirmation = true
     }
 
     private func deleteFailureShown(slot: Int) -> Binding<Bool> {
@@ -320,10 +325,7 @@ struct MainView: View {
                     item: selected,
                     isNarrow: layout.isNarrow,
                     onBookmarkToggle: { vm.toggleBookmark(selected) },
-                    onDelete: {
-                        vm.deleteTargetItem = selected
-                        showDeleteConfirmation = true
-                    },
+                    onDelete: { confirmDelete(selected) },
                     onYouTube: {
                         let query = "UniPad \(selected.unipack.title) \(selected.unipack.producerName)"
                             .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
@@ -395,8 +397,7 @@ struct MainView: View {
                         .id(item.id)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
-                                vm.deleteTargetItem = item
-                                showDeleteConfirmation = true
+                                confirmDelete(item)
                             } label: {
                                 Label(String(localized: "delete"), systemImage: "trash")
                             }

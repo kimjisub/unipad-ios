@@ -152,6 +152,9 @@ final class PackDeletionUITests: XCTestCase {
                 // The tapped alert is gone well within this; one up after it reports the second failure.
                 _ = XCTWaiter.wait(for: [XCTestExpectation(description: "the tapped alert closes")], timeout: 2)
                 XCTAssertTrue(failure.waitForExistence(timeout: 5), "Try again did not report the second failure")
+                // A closing alert is gone well before this; the one still up is the new one.
+                _ = XCTWaiter.wait(for: [XCTestExpectation(description: "the alert stays")], timeout: 2)
+                XCTAssertTrue(failure.exists, "the failure alert after Try again did not stay up")
                 attach("delete_failure_after_retry")
             }
 

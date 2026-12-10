@@ -152,6 +152,7 @@ struct PackDeletionTests {
         #expect(vm.deleteTargetItem?.id == item.id)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: workspace.path)
+        vm.selectedItem = other
         vm.retryDelete()
 
         #expect(!vm.deleteFailed)
@@ -166,10 +167,14 @@ struct PackDeletionTests {
         let item = try installPack("Pack A")
         try seedHistory("Pack A")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: workspace.path)
+        var attempts = 0
+        vm.makeRecordRemover = { attempts += 1; return UnipackRepository(modelContainer: $0) }
         vm.deleteItem(item)
+        #expect(attempts == 1)
 
         vm.retryDelete()
 
+        #expect(attempts == 2, "Try again must delete again, not only keep the failure")
         #expect(vm.deleteFailed)
         #expect(vm.deleteTargetItem?.id == item.id)
         #expect(FileManager.default.fileExists(atPath: item.unipack.getPathString()))
@@ -191,6 +196,23 @@ struct PackDeletionTests {
         vm.retryDelete()
 
         #expect(!vm.deleteFailed)
+        #expect(try repo.find(id: "Pack A") == nil)
+    }
+
+    /// A pack folder that is a link to something gone is removed with its row, not left behind.
+    @Test func deleteRemovesALinkWhoseTargetIsGone() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        try seedHistory("Pack A")
+        let path = item.unipack.getPathString()
+        try FileManager.default.removeItem(atPath: path)
+        try FileManager.default.createSymbolicLink(
+            atPath: path, withDestinationPath: workspace.appending(path: "gone").path)
+
+        vm.deleteItem(item)
+
+        #expect(!vm.deleteFailed)
+        #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: path)) == nil)
         #expect(try repo.find(id: "Pack A") == nil)
     }
 

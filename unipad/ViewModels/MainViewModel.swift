@@ -501,8 +501,9 @@ final class MainViewModel {
             return
         }
         do {
-            // Files already gone (a try whose row removal failed) leave only the row to remove.
-            if FileManager.default.fileExists(atPath: item.unipack.getPathString()) {
+            // Files already gone (a try whose row removal failed) leave only the row to remove. A
+            // link whose target is gone still counts as there, so it is deleted rather than skipped.
+            if (try? FileManager.default.attributesOfItem(atPath: item.unipack.getPathString())) != nil {
                 try item.unipack.delete()
             }
             // The row goes now; a read that started before the delete would bring it back.
