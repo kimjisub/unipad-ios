@@ -124,6 +124,42 @@ struct StoreReloadTests {
         try await endDownload(vm)
     }
 
+    @Test func showingTheStoreAgainDropsAPackDeletedFromTheLibrary() async throws {
+        defer { cleanUp() }
+        let vm = makeViewModel([.success(listing)])
+        try await load(vm)
+        vm.toggleSelection(try row(vm))
+        let index = try #require(vm.storeItems.firstIndex { $0.id == packId })
+        // The previous store visit completed this pack's download. Its folder has since gone.
+        vm.storeItems[index].downloaded = true
+        vm.storeItems[index].installedFolder = stagingRoot.appending(path: packId)
+
+        try await load(vm)
+
+        let after = try row(vm)
+        #expect(!after.downloaded, "a pack deleted in the library still looks installed")
+        #expect(after.installedFolder == nil, "Play would open the deleted folder")
+        #expect(after.statusText == nil)
+        #expect(vm.downloadedCount == 0)
+        #expect(vm.selectedItem?.id == packId, "updating installation state lost the selection")
+        try await startStalledDownload(vm)
+        #expect(try row(vm).downloading, "the deleted pack cannot be downloaded again")
+        try await endDownload(vm)
+    }
+
+    @Test func aDownloadFinishingDuringTheLibraryReadKeepsItsPublishedFolder() {
+        defer { cleanUp() }
+        let fresh = StoreViewModel.StoreItem(id: packId, title: packId, producerName: "Tests",
+                                             downloadCount: 0, isLED: false, isAutoPlay: false,
+                                             downloaded: false)
+        var finished = fresh
+        finished.downloaded = true
+        finished.installedFolder = stagingRoot.appending(path: packId)
+        let result = StoreViewModel.merging([fresh], into: [finished], downloadsInFlight: [packId])
+        #expect(result[0].downloaded, "a completion published during the scan was forgotten")
+        #expect(result[0].installedFolder == finished.installedFolder)
+    }
+
     @Test func showingTheStoreAgainKeepsTheFailedMark() async throws {
         defer { cleanUp() }
         StubURLProtocol.register(host: host, .init(status: 404, chunks: []))

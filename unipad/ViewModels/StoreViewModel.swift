@@ -110,6 +110,8 @@ final class StoreViewModel {
             do {
                 let firestoreItems = try await store.fetchStoreItems()
 
+                // A download may finish while the library is being scanned off the main actor.
+                let downloadsInFlight = Set(storeItems.filter(\.downloading).map(\.id))
                 let installedPacks = await Self.installedPacks(in: workspaceManager.downloadWorkspace)
 
                 let fetched = firestoreItems.map { item in
@@ -128,7 +130,7 @@ final class StoreViewModel {
                         installedFolder: installedFolder
                     )
                 }
-                storeItems = Self.merging(fetched, into: storeItems)
+                storeItems = Self.merging(fetched, into: storeItems, downloadsInFlight: downloadsInFlight)
                 loadFailed = false
             } catch {
                 // A list already on screen stays, with any download still running in it.
@@ -138,16 +140,18 @@ final class StoreViewModel {
         }
     }
 
-    /// The tab reads the list again each time it shows. A fresh row keeps what is known about it:
-    /// the selection, and a download that is running, failed or finished since the list was read.
+    /// The tab reads the list again each time it shows. Keep selection, running and failed downloads,
+    /// and completions published during the library scan. Otherwise the library decides installation.
     /// A running download the server no longer lists stays at the end, where its progress shows.
-    private static func merging(_ fetched: [StoreItem], into current: [StoreItem]) -> [StoreItem] {
+    static func merging(_ fetched: [StoreItem], into current: [StoreItem],
+                        downloadsInFlight: Set<String> = []) -> [StoreItem] {
         let currentById = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let merged = fetched.map { fresh -> StoreItem in
             guard let known = currentById[fresh.id] else { return fresh }
             var item = fresh
             item.isToggle = known.isToggle
-            if known.downloading || (!fresh.downloaded && (known.downloadFailed || known.downloaded)) {
+            if known.downloading || (!fresh.downloaded && (known.downloadFailed ||
+                (known.downloaded && downloadsInFlight.contains(known.id)))) {
                 item.downloaded = known.downloaded
                 item.downloading = known.downloading
                 item.downloadFailed = known.downloadFailed
