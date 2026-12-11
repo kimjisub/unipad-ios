@@ -138,10 +138,12 @@ final class ThemeViewModel {
             _ = try FolderThemeResources(themeDir: destDir, fullLoad: false)
 
             loadThemes()
-            importResultMessage = String(localized: "theme_import_success")
+            if let index = themes.firstIndex(where: { $0.id == destDir.lastPathComponent }) {
+                selectedIndex = index
+            }
         } catch {
             try? FileManager.default.removeItem(at: destDir)
-            importResultMessage = "\(String(localized: "theme_import_failed"))\n\(error.localizedDescription)"
+            importResultMessage = String(localized: "theme_import_failed")
         }
     }
 

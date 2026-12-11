@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@, crescente";
 "main_sort_descending %@" = "%@, decrescente";
 "main_more" = "Altro";
+"main_preview_stop" = "Ferma anteprima";
+"main_preview_play" = "Riproduci anteprima";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";
@@ -266,7 +268,7 @@
 "mb" = "MB";
 "autoMapping" = "Mappatura Automatica";
 "settings_midi_report" = "Assistenza";
-"settings_midi_report_title" = "Registro connessione MIDI";
+"settings_midi_report_title" = "Segnala un problema di connessione";
 "settings_midi_report_desc" = "Apri questa sezione se un Launchpad non viene riconosciuto, poi copia il registro nella tua segnalazione.";
 "settings_midi_rescan" = "Cerca di nuovo";
 "settings_midi_copy_log" = "Copia registro";
@@ -332,3 +334,6 @@
 "sound_preparation_play" = "Play";
 "sound_preparation_pause" = "Pause";
 "sound_preparation_all_failed" = "Can't open\nthis pack's\nsounds";
+"main_tab_library" = "Libreria";
+"retry" = "Riprova";
+"store_show_in_library" = "Mostra nella libreria";

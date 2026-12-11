@@ -44,8 +44,15 @@ enum UniPackDownloader {
         var downloadFailed = false
         var playText = ""
         var flagColorOverride: String?
+        var receivedBytes: Int64 = 0
+        var totalBytes: Int64 = 0
+        var installing = false
+        var installedFolder: URL?
     }
     var storeItems = [StoreItem(id: "pack")]
+    var isInView = false
+    var hasUnseenFailure = false
+    var onInstalled: ((URL) -> Void)?
 }
 enum AppColors { static let orange = "orange", green = "green", red = "red" }
 @MainActor final class UsageAnalytics {

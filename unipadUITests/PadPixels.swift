@@ -39,11 +39,11 @@ struct PadPixels {
 
     /// The element's pads once two consecutive shots agree, so a fading press is not compared.
     @MainActor
-    static func settled(_ element: XCUIElement) throws -> PadPixels {
-        var last = try PadPixels(element.screenshot())
+    static func settled(_ element: XCUIElement, insetFraction: Double = 0.25) throws -> PadPixels {
+        var last = try PadPixels(element.screenshot(), insetFraction: insetFraction)
         for _ in 0..<10 {
             Thread.sleep(forTimeInterval: 0.3)
-            let next = try PadPixels(element.screenshot())
+            let next = try PadPixels(element.screenshot(), insetFraction: insetFraction)
             if next.changedPads(comparedWith: last).isEmpty { return next }
             last = next
         }

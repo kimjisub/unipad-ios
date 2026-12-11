@@ -6,6 +6,9 @@ struct MainView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.modelContext) private var modelContext
     @State private var vm = MainViewModel()
+    /// The store lives with the home screen, not its tab, so a download keeps going on any tab.
+    @State private var store = StoreViewModel()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showDeleteConfirmation = false
     @State private var showImportResult = false
     /// Which of the two failure alerts shows. A failure from "Try again" moves to the other one:
@@ -55,13 +58,29 @@ struct MainView: View {
                 rail(layout)
                     .ignoresSafeArea(.keyboard)
 
-                content(layout, size: geometry.size, bottomInset: geometry.safeAreaInsets.bottom)
+                // Every tab stays built, so each keeps its scroll position and selection.
+                ZStack {
+                    content(layout, size: geometry.size, bottomInset: geometry.safeAreaInsets.bottom)
+                        .homeTabLayer(.library, router: router, reduceMotion: reduceMotion)
+                    StoreTabView(
+                        vm: store,
+                        layout: layout,
+                        bottomInset: geometry.safeAreaInsets.bottom,
+                        scrollToTop: router.homeTabReselections[.store, default: 0],
+                        onPlay: playStorePack,
+                        onShowInLibrary: showInLibrary,
+                        onImport: { vm.isImporting = true }
+                    )
+                    .homeTabLayer(.store, router: router, reduceMotion: reduceMotion)
+                    SettingsView(layout: layout)
+                        .homeTabLayer(.settings, router: router, reduceMotion: reduceMotion)
+                }
             }
         }
         .background(AppColors.background1)
         .platformNavigationBarHidden(true)
         .onKeyPress(.escape) {
-            if vm.selectedItem != nil {
+            if router.homeTab == .library, vm.selectedItem != nil {
                 vm.toggleSelection(vm.selectedItem!)
                 return .handled
             }
@@ -77,28 +96,52 @@ struct MainView: View {
                 router.navigate(to: .play(packPath: item.unipack.getPathString()))
             }
             vm.onControllerPress = { reviewRequests.interacted() }
-            vm.setupMidiController()
+            if router.isHomeListInView {
+                vm.setupMidiController()
+            }
+            store.onInstalled = { _ in
+                vm.refreshList()
+                vm.updateStats()
+            }
         }
         .onDisappear {
             vm.removeMidiController()
+            vm.preview.stop()
+        }
+        .onChange(of: router.homeTab, initial: true) { _, tab in
+            store.isInView = tab == .store
+            if tab == .store {
+                store.loadStore()
+            } else {
+                // The keyboard belongs to the tab that was left.
+                isSearchFocused = false
+            }
+        }
+        .onChange(of: router.homeTabReselections[.library, default: 0]) {
+            if let first = vm.unipackItems.first { vm.scrollToItemId = first.id }
         }
         .onChange(of: isListCovered, initial: true) { _, isCovered in
+            if isCovered { vm.preview.stop() }
             reviewRequests.setBlocked(.list, isCovered)
         }
         .onChange(of: ListChoices(vm, showSearch: showSearch)) {
             reviewRequests.interacted()
         }
-        .onChange(of: router.currentRoute) { _, currentRoute in
-            if currentRoute == .main {
+        // The controller moves the list's selection, so it has the controller only while it shows.
+        .onChange(of: router.isHomeListInView) { _, listInView in
+            if listInView {
                 vm.setupMidiController()
+            } else {
+                vm.preview.stop()
+                vm.removeMidiController()
             }
         }
         #if canImport(UIKit)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            vm.onPause(currentRoute: router.currentRoute)
+            vm.onPause(listInView: router.isHomeListInView)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            vm.onResume(currentRoute: router.currentRoute)
+            vm.onResume(listInView: router.isHomeListInView)
         }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("UniPadExternalFileImported"))) { notification in
@@ -227,22 +270,48 @@ struct MainView: View {
         router.navigate(to: .play(packPath: unipack.getPathString()))
     }
 
+    /// The library's entry for a pack the store put there, once the list has read it.
+    private func libraryItem(for storeItem: StoreViewModel.StoreItem) -> UniPackItem? {
+        vm.unipackItems.first { $0.unipack.id == storeItem.id }
+    }
+
+    private func playStorePack(_ storeItem: StoreViewModel.StoreItem) {
+        guard let folder = storeItem.installedFolder else { return }
+        if let item = libraryItem(for: storeItem) {
+            vm.recordOpen(item)
+            router.navigate(to: .play(packPath: item.unipack.getPathString()))
+        } else {
+            router.navigate(to: .play(packPath: folder.path))
+        }
+    }
+
+    private func showInLibrary(_ storeItem: StoreViewModel.StoreItem) {
+        router.selectHomeTab(.library)
+        // Clears a search that would hide the pack.
+        if showSearch { toggleSearch() }
+        guard let item = libraryItem(for: storeItem) else { return }
+        if vm.selectedItem?.id != item.id { vm.toggleSelection(item) }
+        vm.scrollToItemId = item.id
+    }
+
     // MARK: - Rail
 
-    /// Settings and the two ways to get a pack stay reachable on every home state; sort and search
-    /// only appear once there is a list.
+    /// The three tabs stay reachable on every home state; sort and search only appear once there
+    /// is a list.
     private func rail(_ layout: MainLayout) -> some View {
         MainRail(
             layout: layout,
+            selectedTab: router.homeTab,
             showsListControls: !isLibraryEmpty,
             isSearching: showSearch,
             sortMethod: vm.sortMethod,
             sortAscending: vm.sortAscending,
+            downloadsProgress: store.downloadsProgress,
+            hasUnseenDownloadFailure: store.hasUnseenFailure,
+            onSelectTab: { router.selectHomeTab($0) },
             onSearch: toggleSearch,
             onSort: { vm.chooseSort($0) },
-            onStore: { router.navigate(to: .store) },
-            onImport: { vm.isImporting = true },
-            onSettings: { router.navigate(to: .settings) }
+            onImport: { vm.isImporting = true }
         )
     }
 
@@ -389,10 +458,13 @@ struct MainView: View {
                             isBookmarked: item.isBookmarked,
                             isSelected: isSelected,
                             hasError: item.unipack.criticalError,
+                            canPreview: !vm.preview.silentPackIDs.contains(item.id),
+                            isListening: vm.preview.listeningPackID == item.id,
                             onTap: {
                                 isSearchFocused = false
                                 vm.toggleSelection(item)
-                            }
+                            },
+                            onPreview: { vm.togglePreview(item) }
                         )
                         .id(item.id)
                         .swipeActions(edge: .trailing) {
@@ -419,8 +491,9 @@ struct MainView: View {
                         .padding(.vertical, 8)
                 }
                 .padding(.vertical, 8)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { _ in
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { offset in
                     reviewRequests.listScrolled()
+                    vm.listMoved(to: offset)
                 }
             }
             .accessibilityIdentifier("main.packList")
@@ -437,6 +510,7 @@ struct MainView: View {
             }
             .onChange(of: vm.scrollToItemId) { _, itemId in
                 guard let itemId else { return }
+                vm.listWillScrollItself()
                 withAnimation {
                     proxy.scrollTo(itemId, anchor: .center)
                 }
@@ -492,7 +566,7 @@ struct MainView: View {
                     .frame(maxWidth: 280)
             }
             FirstPackGuide(
-                onStore: { router.navigate(to: .store) },
+                onStore: { router.selectHomeTab(.store) },
                 onImport: { vm.isImporting = true }
             )
         }
@@ -506,7 +580,7 @@ struct MainView: View {
                 icon: "basket",
                 text: String(localized: "guide_download_new")
             ) {
-                router.navigate(to: .store)
+                router.selectHomeTab(.store)
             }
             .accessibilityIdentifier("main.guide.download")
 
@@ -683,4 +757,45 @@ final class MainViewImportDelegate: UniPackImporter.Delegate, @unchecked Sendabl
 
 extension MainView {
     static let appStoreURL = URL(string: "https://apps.apple.com/app/id6760479102")!
+}
+
+// MARK: - Tab layers
+
+private extension View {
+    /// One tab's content in the area beside the rail. The tab being left fades out; the one coming
+    /// in fades in a moment later, settling a few points from the side of the rail it sits on.
+    func homeTabLayer(_ tab: HomeTab, router: AppRouter, reduceMotion: Bool) -> some View {
+        modifier(HomeTabLayer(tab: tab, selected: router.homeTab, reduceMotion: reduceMotion))
+    }
+}
+
+private struct HomeTabLayer: ViewModifier {
+    let tab: HomeTab
+    let selected: HomeTab
+    let reduceMotion: Bool
+
+    private var isShown: Bool { tab == selected }
+
+    /// A hidden tab waits on the side of the shown one where it sits on the rail: below it if it is
+    /// lower down, above it if higher up.
+    private var offset: CGFloat {
+        guard !isShown, !reduceMotion else { return 0 }
+        return tab.rawValue > selected.rawValue ? HomeTabMotion.tabDistance : -HomeTabMotion.tabDistance
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .animation(isShown ? HomeTabMotion.fadeIn : HomeTabMotion.fadeOut) {
+                $0.opacity(isShown ? 1 : 0)
+            }
+            // The tab being left moves only once it has faded out.
+            .animation(isShown ? HomeTabMotion.fadeIn : .linear(duration: 0).delay(0.1)) {
+                $0.offset(y: offset)
+            }
+            .allowsHitTesting(isShown)
+            // Hiding alone leaves a hidden tab's scroll views and labelled values in the tree.
+            .accessibilityElement(children: isShown ? .contain : .ignore)
+            .accessibilityHidden(!isShown)
+            .zIndex(isShown ? 1 : 0)
+    }
 }

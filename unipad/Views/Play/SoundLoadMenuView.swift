@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// File details and retry confirmation stay inside the existing menu. Merely opening either
-/// page does not stop playback; only the explicit Load again action replaces the play model.
+/// File details and retry confirmation stay inside the existing menu: the file list's Try again
+/// leads to the confirmation, which opens first when no file is listed. Merely opening either page
+/// does not stop playback; only the confirmation's Stop and load again replaces the play model.
 /// Both pages say what is wrong in the menu row's words and let the buttons name what they do.
 struct SoundLoadMenuView: View {
     let report: SoundLoadReport

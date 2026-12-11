@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@, 오름차순";
 "main_sort_descending %@" = "%@, 내림차순";
 "main_more" = "더보기";
+"main_preview_stop" = "미리듣기 멈춤";
+"main_preview_play" = "미리듣기";
 "main_empty_title" = "첫 유니팩을 연주해 보세요";
 "main_empty_guide_link" = "시작 안내 보기";
 "unipack_play" = "재생";
@@ -268,7 +270,7 @@
 
 /* MIDI 문제 신고 */
 "settings_midi_report" = "문제 신고";
-"settings_midi_report_title" = "MIDI 연결 기록";
+"settings_midi_report_title" = "연결 문제 신고";
 "settings_midi_report_desc" = "런치패드가 인식되지 않을 때 열어서, 기록을 복사해 신고에 붙여 주세요.";
 "settings_midi_rescan" = "다시 검색";
 "settings_midi_copy_log" = "기록 복사";
@@ -339,7 +341,7 @@
 "midi_help_q7_1" = "장치 연결을 풀고 앱 버전, 휴대폰이나 태블릿 모델, 운영체제, 종료된 단계를 기록해 주세요. 같은 종료를 반복할 필요는 없어요.";
 
 /* Performance input and trace controls */
-"slide_title" = "미끄러뜨리기";
+"slide_title" = "끌어서 연주";
 "slide_desc" = "끄면 처음 누른 패드를 손을 뗄 때까지 유지합니다. 켜면 손가락이 지나가는 패드를 연주합니다.";
 "trace_display" = "흔적 표시 방식";
 "trace_numbers" = "숫자";
@@ -390,3 +392,6 @@
 "sound_preparation_play" = "재생";
 "sound_preparation_pause" = "일시 중지";
 "sound_preparation_all_failed" = "이 팩의 소리를\n열 수 없습니다";
+"main_tab_library" = "보관함";
+"retry" = "다시 시도";
+"store_show_in_library" = "보관함에서 보기";

@@ -240,10 +240,10 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 30))
         settings.tap()
         let connected = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Connected: \(driver)")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Connected: \(driver)", "Connected: \(driver)")).firstMatch
         XCTAssertTrue(connected.waitForExistence(timeout: 15), "the app did not connect \(name) as \(driver)")
         UITestSupport.attachScreenshot("\(picture)-0-connected", to: self)
-        UITestSupport.tapBack(in: app)
+        UITestSupport.showLibrary(in: app)
         UITestSupport.searchForPack(packTitle, in: app)
         let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", packTitle)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the \(packTitle) pack was not prepared")

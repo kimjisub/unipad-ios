@@ -42,7 +42,7 @@ final class NotificationRoundTripUITests: XCTestCase {
         XCTAssertTrue(alert.waitForNonExistence(timeout: 15), "permission alert remained after Allow")
         XCTAssertTrue(row.staticTexts["Downloaded"].waitForExistence(timeout: 30))
         UITestSupport.attachScreenshot("notification-permission-dismissed", to: self)
-        UITestSupport.tapBack(in: app)
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
         waitForHome(in: app, after: "download", withPacks: true)
 
         for mode in ["background", "cold"] {

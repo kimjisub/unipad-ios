@@ -13,7 +13,7 @@ struct AppRouterDeepLinkTests {
     ])
     func retiredShareLinksLeaveNavigationUnchanged(link: String) throws {
         let router = AppRouter()
-        router.navigate(to: .settings)
+        router.navigate(to: .midiSelect)
         let routes = router.routeStack
         let pathCount = router.path.count
         let splash = router.showSplash
@@ -22,7 +22,7 @@ struct AppRouterDeepLinkTests {
 
         #expect(router.routeStack == routes)
         #expect(router.path.count == pathCount)
-        #expect(router.currentRoute == .settings)
+        #expect(router.currentRoute == .midiSelect)
         #expect(router.showSplash == splash)
     }
 

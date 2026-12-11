@@ -2,12 +2,14 @@
 import Foundation
 
 /// A UUID-scoped fixture gate makes each real decode wait for the UI test. It changes no
-/// counters or results and is absent from store builds. Closing the pack always releases it.
+/// counters or results and is absent from store builds. Closing the pack always releases it; a
+/// pack opened again, as by loading its sounds again, is held from its first file once more.
 nonisolated final class ReleaseTestPreparationGate: @unchecked Sendable {
     private let condition = NSCondition()
+    /// Which opened pack the gate holds; a closed pack's loading passes freely.
+    private var pack = 0
     private var startedFiles = 0
     private var releasedFiles = 0
-    private var cancelled = false
     private let notification: String
 
     static func configured(defaults: UserDefaults) -> ReleaseTestPreparationGate? {
@@ -30,13 +32,25 @@ nonisolated final class ReleaseTestPreparationGate: @unchecked Sendable {
             Unmanaged.passUnretained(self).toOpaque(), CFNotificationName(rawValue: notification as CFString), nil)
     }
 
-    func observe(_ event: SoundEngine.LoadingEvent) {
+    /// The loading observer for a pack being opened. Releases sent before it count for no pack.
+    func holdingFiles() -> @Sendable (SoundEngine.LoadingEvent) -> Void {
+        condition.lock()
+        defer { condition.unlock() }
+        pack += 1
+        startedFiles = 0
+        releasedFiles = 0
+        let held = pack
+        return { [self] event in observe(event, pack: held) }
+    }
+
+    private func observe(_ event: SoundEngine.LoadingEvent, pack held: Int) {
         guard event == .soundStarted else { return }
         condition.lock()
         defer { condition.unlock() }
+        guard held == pack else { return }
         startedFiles += 1
         let file = startedFiles
-        while !cancelled && releasedFiles < file { condition.wait() }
+        while held == pack && releasedFiles < file { condition.wait() }
     }
 
     private func releaseOne() {
@@ -49,7 +63,7 @@ nonisolated final class ReleaseTestPreparationGate: @unchecked Sendable {
     func cancel() {
         condition.lock()
         defer { condition.unlock() }
-        cancelled = true
+        pack += 1
         condition.broadcast()
     }
 }

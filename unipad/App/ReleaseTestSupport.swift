@@ -489,6 +489,11 @@ private final class ReleaseURLProtocol: URLProtocol, @unchecked Sendable {
                 deliverSlowly(body, url: url)
                 return
             }
+            if status == 404, UserDefaults.standard.bool(forKey: "UniPadReleaseLateFailure") {
+                // Fails after the user has had time to leave the store.
+                deliverLate(status: status, url: url)
+                return
+            }
             let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
                                            headerFields: ["Content-Type": contentType, "Content-Length": String(body.count)])!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -498,12 +503,32 @@ private final class ReleaseURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: error)
         }
     }
+    private func deliverLate(status: Int, url: URL) {
+        deliveryLock.withLock {
+            delivery = Task { [self] in
+                do {
+                    try await Task.sleep(for: .seconds(3))
+                    try Task.checkCancellation()
+                    let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
+                                                   headerFields: ["Content-Type": "text/html", "Content-Length": "0"])!
+                    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                    client?.urlProtocolDidFinishLoading(self)
+                } catch { /* Cancellation must stop the answer. */ }
+            }
+        }
+    }
+
     private func deliverSlowly(_ body: Data, url: URL) {
         let offset = request.value(forHTTPHeaderField: "Range")
             .flatMap { Int($0.dropFirst("bytes=".count).dropLast()) } ?? 0
-        let headers = ["Content-Type": "application/zip", "Accept-Ranges": "bytes", "ETag": "\"fixture\"",
+        var headers = ["Content-Type": "application/zip", "Accept-Ranges": "bytes", "ETag": "\"fixture\"",
                        "Content-Length": String(body.count - offset),
                        "Content-Range": "bytes \(offset)-\(body.count - 1)/\(body.count)"]
+        if offset == 0, UserDefaults.standard.bool(forKey: "UniPadReleaseUnknownSize") {
+            // A server that does not say how big the file is.
+            headers["Content-Length"] = nil
+            headers["Content-Range"] = nil
+        }
         let response = HTTPURLResponse(url: url, statusCode: offset > 0 ? 206 : 200,
                                        httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

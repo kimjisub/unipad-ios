@@ -176,10 +176,7 @@ final class PlayThemeLayoutTests: XCTestCase {
         let apply = app.buttons["Apply"].firstMatch
         if apply.waitForExistence(timeout: 5) { apply.tap() }
         UITestSupport.attachScreenshot("walk-1-theme-applied", to: self)
-        for _ in 0..<2 where !app.buttons["gearshape"].exists {
-            UITestSupport.tapBack(in: app)
-            _ = app.buttons["gearshape"].waitForExistence(timeout: 5)
-        }
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
 
         try openFirstPack(in: app)
         let grid = app.otherElements["playPadGrid"]

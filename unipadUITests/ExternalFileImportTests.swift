@@ -175,7 +175,7 @@ final class ExternalFileImportTests: XCTestCase {
         safari.open(url)
     }
 
-    /// The address in Safari's selected tab and that tab's identifier, both read from its address editor.
+    /// The selected tab's full address and the identifier of the control that opened its editor.
     private func currentSafariAddress(
         in safari: XCUIApplication, deadline: Date = Date().addingTimeInterval(10)
     ) throws -> (address: String, tab: String) {
@@ -184,18 +184,37 @@ final class ExternalFileImportTests: XCTestCase {
         let collapsed = safari.buttons.matching(activeAddress).element
         XCTAssertTrue(collapsed.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow)))
         XCTAssertTrue(collapsed.isSelected, "Only the selected tab's address may be edited")
+        let tab = try XCTUnwrap(collapsed.identifier.split(separator: "&").first { $0.hasPrefix("UUID=") }
+            .map { String($0.dropFirst("UUID=".count)) }, "No tab in \(collapsed.identifier)")
+        XCTAssertFalse(tab.isEmpty, "No tab in \(collapsed.identifier)")
         collapsed.tap()
-        let editor = safari.textFields.matching(activeAddress).element
-        XCTAssertTrue(editor.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow)))
+        let legacyField = safari.textFields.matching(activeAddress).element
+        // Newer Safari uses the same identifier for tab titles and the address editor.
+        // Only the editor contains a text view with the complete URL.
+        let modernField = safari.textFields.matching(identifier: "TabBarItemTitleContainer")
+            .containing(.textView, identifier: nil).element
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            legacyField.exists || modernField.exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [appeared], timeout: max(0, deadline.timeIntervalSinceNow)), .completed)
+        let field = legacyField.exists ? legacyField : modernField
+        let editor: XCUIElement
+        if field.identifier == "TabBarItemTitleContainer" {
+            // The container hides the scheme; its nested editor retains the complete URL.
+            editor = field.textViews.element
+            XCTAssertTrue(editor.waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow)))
+        } else {
+            XCTAssertTrue(field.identifier.contains("&UUID=\(tab)&"), "The editor must belong to the selected tab")
+            editor = field
+        }
         let address = try XCTUnwrap(editor.value as? String)
-        let tab = try XCTUnwrap(editor.identifier.split(separator: "&").first { $0.hasPrefix("UUID=") }
-            .map { String($0.dropFirst("UUID=".count)) }, "No tab in \(editor.identifier)")
-        XCTAssertFalse(tab.isEmpty, "No tab in \(editor.identifier)")
         let tabs = safari.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "TabBarTab?"))
             .allElementsBoundByIndex.map(\.identifier)
         let diagnostic = XCTAttachment(string: """
             Current address: \(address)
-            Editor: \(editor.identifier)
+            Selected tab: \(tab)
+            Address field: \(field.identifier)
+            Editor type: \(editor.elementType.rawValue)
             Tab strip: \(tabs.isEmpty ? "none" : tabs.joined(separator: "\n  "))
             """)
         diagnostic.name = "current-safari-address"

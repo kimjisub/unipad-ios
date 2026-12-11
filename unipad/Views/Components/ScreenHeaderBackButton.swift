@@ -19,6 +19,8 @@ struct ScreenHeaderBackButton: View {
         }
         .padding(-Self.hitOutset)
         .padding(.trailing, 4)
+        // The glyph's name, kept on the button wherever the screen is shown from.
+        .accessibilityIdentifier("chevron.left")
     }
 }
 

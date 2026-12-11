@@ -113,6 +113,8 @@
 "main_sort_ascending %@" = "%@、昇順";
 "main_sort_descending %@" = "%@、降順";
 "main_more" = "その他";
+"main_preview_stop" = "試聴を停止";
+"main_preview_play" = "試聴する";
 "main_empty_title" = "Play your first UniPack";
 "main_empty_guide_link" = "Getting started guide";
 "unipack_play" = "Play";
@@ -266,7 +268,7 @@
 "mb" = "MB";
 "autoMapping" = "自動マッピング";
 "settings_midi_report" = "サポート";
-"settings_midi_report_title" = "MIDI 接続ログ";
+"settings_midi_report_title" = "接続の問題を報告";
 "settings_midi_report_desc" = "Launchpad が認識されないときはここを開き、ログをコピーして報告に貼り付けてください。";
 "settings_midi_rescan" = "再検索";
 "settings_midi_copy_log" = "ログをコピー";
@@ -332,3 +334,6 @@
 "sound_preparation_play" = "Play";
 "sound_preparation_pause" = "Pause";
 "sound_preparation_all_failed" = "Can't open\nthis pack's\nsounds";
+"main_tab_library" = "ライブラリ";
+"retry" = "再試行";
+"store_show_in_library" = "ライブラリで表示";

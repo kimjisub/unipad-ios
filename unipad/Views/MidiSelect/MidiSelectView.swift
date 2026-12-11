@@ -7,6 +7,7 @@ enum DeviceIcon {
 
 struct MidiSelectView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.closeScreen) private var closeScreen
     @ObservedObject private var midiManager = MidiManager.shared
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.midiBannerBottom) private var midiBannerBottom
@@ -155,7 +156,7 @@ struct MidiSelectView: View {
                 Button {
                     cancelAutorun()
                     applySelection()
-                    router.pop()
+                    close()
                 } label: {
                     HStack {
                         Text(String(localized: "settings_ok"))
@@ -318,6 +319,11 @@ struct MidiSelectView: View {
 
     // MARK: - Actions & Autorun Timer
 
+    /// Inside the settings tab it goes back to the device items; over play it leaves the stack.
+    private func close() {
+        if let closeScreen { closeScreen() } else { router.pop() }
+    }
+
     private func applySelection() {
         PreferenceManager.shared.launchpadConnectMethod = selectedIndex
         if let device = midiDevices.first(where: { $0.id == selectedIndex }) {
@@ -332,7 +338,7 @@ struct MidiSelectView: View {
                 try? await Task.sleep(for: .seconds(1))
                 if selection.tickAutorun() {
                     applySelection()
-                    router.pop()
+                    close()
                 }
             }
         }
