@@ -10,16 +10,22 @@ final class StepPracticeRealPackUITests: XCTestCase {
               let script = ProcessInfo.processInfo.environment["UNIPAD_PRACTICE_SCRIPT"] else {
             throw XCTSkip("Set UNIPAD_PRACTICE_ARCHIVE and UNIPAD_PRACTICE_SCRIPT to the unchanged Spectre files")
         }
+        var sourceChain = 1
         let inputs = try String(contentsOfFile: script, encoding: .utf8)
             .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            .enumerated().compactMap { index, line -> (line: Int, row: Int, column: Int)? in
+            .enumerated().compactMap { index, line -> (line: Int, chain: Int, row: Int, column: Int)? in
                 let fields = line.split(separator: " ")
+                if fields.count >= 2, ["c", "chain"].contains(fields[0]), let chain = Int(fields[1]) {
+                    sourceChain = chain
+                    return nil
+                }
                 guard fields.count >= 3, ["o", "on"].contains(fields[0]),
                       let row = Int(fields[1]), let column = Int(fields[2]) else { return nil }
-                return (index + 1, row, column)
+                return (index + 1, sourceChain, row, column)
             }
         let nearby = try XCTUnwrap(inputs.firstIndex { $0.line == 121 })
         XCTAssertEqual(inputs[nearby + 1].line, 123)
+        XCTAssertEqual(inputs[nearby].chain, 2)
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
@@ -77,7 +83,14 @@ final class StepPracticeRealPackUITests: XCTestCase {
         shot("spectre-06-correct-2-1-guides-3-3")
         XCTAssertEqual(try PadPixels(grid.screenshot(), insetFraction: 0.02).changedPads(comparedWith: idle), ["3,3"])
 
-        for input in inputs[1..<nearby] { press(input.row, input.column) }
+        for input in inputs[1..<nearby] {
+            let chain = app.descendants(matching: .any)["playChain.\(input.chain)"]
+            if !chain.isSelected {
+                chain.tap()
+                XCTAssertTrue(chain.isSelected, "Follow the source chain before pressing its pad")
+            }
+            press(input.row, input.column)
+        }
         Thread.sleep(forTimeInterval: 2)
         shot("spectre-07-nearby-first-guide-1-1")
         XCTAssertEqual(try PadPixels(grid.screenshot(), insetFraction: 0.02).changedPads(comparedWith: idle), ["1,1"])
