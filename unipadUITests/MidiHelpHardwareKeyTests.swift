@@ -143,7 +143,7 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
     }
 
     /// Opens the Launchpad selection screen with Launchpad S saved, then the help.
-    private func openHelp(language: String) -> Labels {
+    private func openHelp(language: String, presentHelp: Bool = true, beforeReconnect: (() throws -> Void)? = nil) rethrows -> Labels {
         let labels = Labels(language: language)
         app = XCUIApplication()
         app.launchArguments = UITestSupport.launchArguments(
@@ -161,7 +161,12 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
         activate(app.buttons["gearshape"], identifier: "gearshape", label: labels.settings)
         XCTAssertTrue(app.buttons[labels.reconnect].waitForExistence(timeout: 10))
+        try beforeReconnect?()
         activate(app.buttons[labels.reconnect], identifier: "", label: labels.reconnect)
+        if !presentHelp {
+            XCTAssertTrue(app.buttons["midi.help.open"].waitForExistence(timeout: 5))
+            return labels
+        }
         activate(app.buttons["midi.help.open"], identifier: "midi.help.open", label: labels.title)
         XCTAssertTrue(app.buttons["midi.help.close"].waitForExistence(timeout: 5))
         return labels
@@ -204,6 +209,40 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
         #endif
         button.tap()
     }
+
+    #if compiler(>=6.4)
+    @MainActor
+    func testVoiceOverEntryFromFocusedSettingsButton() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
+        let voiceOver = XCUIDevice.shared.voiceOverService
+        let labels = Labels(language: "en")
+        var setup: [String] = []
+        _ = try openHelp(language: "en", presentHelp: false) {
+            try voiceOver.enable()
+            var speech = try voiceOver.currentSpeech().utterance
+            setup.append("initial: " + speech)
+            for index in 1...12 where !speech.contains(labels.reconnect) {
+                speech = try voiceOver.moveForward().utterance
+                setup.append("forward \(index): " + speech)
+            }
+            let attachment = XCTAttachment(string: setup.joined(separator: "\n"))
+            attachment.name = "settings-reconnect-focus"
+            attachment.lifetime = .keepAlways
+            self.add(attachment)
+            XCTAssertTrue(speech.contains(labels.reconnect), "Focus must be on Reconnect before its public action")
+        }
+        var transcript = ["current: " + (try voiceOver.currentSpeech().utterance)]
+        UITestSupport.attachScreenshot("entry-from-focused-reconnect-initial", to: self)
+        for index in 1...8 {
+            transcript.append("forward \(index): " + (try voiceOver.moveForward().utterance))
+        }
+        let attachment = XCTAttachment(string: transcript.joined(separator: "\n"))
+        attachment.name = "entry-from-focused-reconnect"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print("entry-from-focused-reconnect\n" + transcript.joined(separator: "\n"))
+    }
+    #endif
 
     private static let ignoredEscape = "Escape reached the app but the help did not close"
 

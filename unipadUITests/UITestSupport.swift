@@ -607,7 +607,8 @@ enum UITestSupport {
     /// and the next swipe throws it back past the same edge.
     private static func nearbyShift(of frame: CGRect, into viewport: CGRect,
                                     shortDragsOnly: Bool = false) -> CGFloat? {
-        let margin: CGFloat = 16
+        // Center a nearly full-height row instead of alternating between its edges.
+        let margin: CGFloat = shortDragsOnly ? min(16, max(0, (viewport.height - frame.height) / 2)) : 16
         let shift: CGFloat
         if frame.maxY > viewport.maxY {
             shift = frame.maxY - viewport.maxY + margin

@@ -35,6 +35,30 @@ guard Support.nearbyShift(of: CGRect(x: 216, y: 800, width: 608, height: 44),
     print("FAIL: other scroll helpers changed without opting in")
     exit(1)
 }
+
+// A nearly full-height question leaves little room for a fixed edge margin.
+// Allow four points of gesture settling, without increasing the eight-drag budget.
+let shortBody = CGRect(x: 117, y: 161, width: 640, height: 213)
+for initialY in [140.0, 350.0] {
+    var row = CGRect(x: 133, y: initialY, width: 608, height: 195.3333333333)
+    var visible = false
+    for _ in 0..<8 {
+        if row.minY >= shortBody.minY && row.maxY <= shortBody.maxY {
+            visible = true
+            break
+        }
+        guard let shift = Support.nearbyShift(of: row, into: shortBody, shortDragsOnly: true) else {
+            print("FAIL: tall question has no bounded correction")
+            exit(1)
+        }
+        row.origin.y -= shift + (shift > 0 ? 4 : -4)
+    }
+    guard visible else {
+        print("FAIL: tall question oscillates between the body edges")
+        exit(1)
+    }
+}
+
 print("PASS: distant and nearby questions use bounded drags; visible rows stay still")
 '''
         scratch = os.environ.get("UNIPAD_TEST_TMPDIR") or os.environ.get("RUNNER_TEMP")
