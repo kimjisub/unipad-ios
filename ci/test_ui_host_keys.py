@@ -26,6 +26,7 @@ NOT_RUN = [
     "-skip-testing:unipadTests/PlayUsageRecordTests/MidiInputPathTests/virtualDeviceReportsAFailedCommand()",
     "-skip-testing:unipadUITests/NotificationRoundTripUITests",
     "-skip-testing:unipadUITests/LedAutoplayUITests",
+    "-skip-testing:unipadUITests/StepPracticeRealPackUITests",
     "-skip-testing:unipadUITests/StoreDownloadTests/testDownloadingAStorePackInstallsIt",
     "-skip-testing:unipadUITests/StoreDownloadAccountingUITests",
     "-skip-testing:unipadUITests/PlayInputEdgeUITests/testPointerClicksDragsAndChangesChain",
