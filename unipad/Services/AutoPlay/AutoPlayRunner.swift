@@ -234,7 +234,11 @@ final class AutoPlayRunner {
         self.unipack = unipack
         self.listener = listener
         self.chain = chain
+        #if DEBUG || UNIPAD_RELEASE_TESTS
+        self.loopDelay = ReleaseTestSupport.practiceTickDelay ?? loopDelay
+        #else
         self.loopDelay = loopDelay
+        #endif
         self.clock = clock
         self.sleep = sleep
     }

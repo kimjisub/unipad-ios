@@ -12,6 +12,11 @@ nonisolated enum ReleaseTestSupport {
         return WorkspaceManager.documentsDirectory.appendingPathComponent("ReleaseTests/\(token)")
     }
     static var storeURL: URL? { root?.appendingPathComponent("history.sqlite") }
+    /// Keep real screen gestures in one runner interval, without delaying the main actor.
+    static var practiceTickDelay: TimeInterval? {
+        guard root != nil, UserDefaults.standard.string(forKey: "UniPadUITestLibrary") == "step-chain" else { return nil }
+        return 20
+    }
     /// A guide lookahead longer than UI-test input and capture delays, so a check can act inside a
     /// chain hint's remaining delay and still tell it apart from no delay.
     static var guideLookaheadMs: Int64? {
@@ -82,6 +87,19 @@ nonisolated enum ReleaseTestSupport {
                     try contents.write(to: pack.appendingPathComponent(name), atomically: true, encoding: .utf8)
                 }
                 try fm.removeItem(at: pack.appendingPathComponent("keyLed/1 1 1 1"))
+            case "step-chain":
+                let pack = library.appendingPathComponent("StepChain")
+                try makePack(at: pack, title: "Step Chain Fixture", chains: 2)
+                try "1 1 1 silence.wav\n1 1 2 silence.wav\n2 1 1 silence.wav\n"
+                    .write(to: pack.appendingPathComponent("keySound"), atomically: true, encoding: .utf8)
+                try fm.removeItem(at: pack.appendingPathComponent("keyLed"))
+                try "o 1 1\nd 1000\no 1 2\nd 1000\n"
+                    .write(to: pack.appendingPathComponent("autoPlay"), atomically: true, encoding: .utf8)
+            case "practice-real-pack":
+                guard let path = UserDefaults.standard.string(forKey: "UniPadReleasePracticePackPath") else {
+                    throw CocoaError(.fileReadNoSuchFile)
+                }
+                try fm.unzipItem(at: URL(fileURLWithPath: path), to: library.appendingPathComponent("PracticePack"))
             case "step-resume":
                 let pack = library.appendingPathComponent("StepResume")
                 try makePack(at: pack, title: "Step Resume Fixture", chains: 1)
