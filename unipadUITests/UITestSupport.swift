@@ -365,6 +365,42 @@ enum UITestSupport {
         }
     }
 
+    /// The rail's tabs. The settings tab keeps the identifier tests find home by.
+    static func libraryTab(in app: XCUIApplication) -> XCUIElement { app.buttons["main.rail.library"] }
+    static func storeTab(in app: XCUIApplication) -> XCUIElement { app.buttons["main.rail.store"] }
+    static func settingsTab(in app: XCUIApplication) -> XCUIElement { app.buttons["gearshape"] }
+
+    /// Waits until the rail marks `tab` as the one shown.
+    static func waitUntilSelected(_ tab: XCUIElement, timeout: TimeInterval) -> Bool {
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: tab)
+        return XCTWaiter().wait(for: [selected], timeout: timeout) == .completed
+    }
+
+    /// Goes back to the pack list from another tab, and waits until it shows.
+    @discardableResult
+    static func showLibrary(in app: XCUIApplication) -> Bool {
+        let tab = libraryTab(in: app)
+        guard tab.waitForExistence(timeout: 10) else { return false }
+        tab.tap()
+        return waitUntilSelected(tab, timeout: 10)
+    }
+
+    /// Opens the settings tab and waits for its categories.
+    @discardableResult
+    static func openSettings(in app: XCUIApplication, information: String = "Information") -> Bool {
+        settingsTab(in: app).tap()
+        return app.buttons[information].waitForExistence(timeout: 10)
+    }
+
+    /// Opens a settings category by its name. In a window under 600pt wide the categories lead to
+    /// their items instead of marking a choice.
+    static func chooseSettingsCategory(_ name: String, in app: XCUIApplication) {
+        let category = app.buttons[name].firstMatch
+        XCTAssertTrue(category.waitForExistence(timeout: 10), "settings has no \"\(name)\" category")
+        category.tap()
+        _ = waitUntilSelected(category, timeout: 2)
+    }
+
     /// The back chevron every pushed screen draws for itself (the navigation bar is hidden).
     static func backButton(in app: XCUIApplication) -> XCUIElement {
         app.buttons["chevron.left"].firstMatch
@@ -627,17 +663,17 @@ enum UITestSupport {
         return element
     }
 
-    /// Opens the store from the home card and waits until its list has rows.
+    /// Opens the store tab from the home card and waits until its list has rows.
     static func openStore(in app: XCUIApplication, testCase: XCTestCase) -> XCUIElement {
-        let back = backButton(in: app)
-        for _ in 0..<3 where !back.exists {
+        let tab = storeTab(in: app)
+        for _ in 0..<3 where !tab.isSelected {
             revealHomeCard(.download, in: app).tap()
-            _ = back.waitForExistence(timeout: 5)
+            _ = waitUntilSelected(tab, timeout: 5)
         }
         let list = app.scrollViews["store.list"]
         if !list.waitForExistence(timeout: 30) {
             attachScreenshot("store-not-loaded", to: testCase)
-            XCTFail(back.exists ? "store list never loaded (no network on the simulator?)" : "download card did not open the store")
+            XCTFail(tab.isSelected ? "store list never loaded" : "download card did not open the store")
         }
         XCTAssertTrue(storeRows(in: list).firstMatch.waitForExistence(timeout: 15), "store list has no rows")
         return list

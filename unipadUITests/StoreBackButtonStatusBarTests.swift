@@ -3,9 +3,10 @@
 //  unipadUITests
 //
 //  With an iPad held upright, the full-size window's top safe area is shorter than
-//  the status bar, and the status bar takes every touch inside its band. The store's
-//  back chevron has to stay below that band whichever way the iPad is turned, and so
-//  do the home screen's top controls.
+//  the status bar, and the status bar takes every touch inside its band. The rail's
+//  tabs, which take the store back to the library, have to stay below that band
+//  whichever way the iPad is turned, and so do the home screen's top controls and the
+//  back chevron of a screen inside the settings tab.
 //
 //  The touch goes to a screen point, because only a touch placed on the screen is
 //  taken by the status bar; a tap on the element can miss the problem.
@@ -82,10 +83,10 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         XCTAssertEqual(window.frame.size, screenSize, "the upright window does not fill the screen")
     }
 
-    /// How far below the window's top the chevron sits. An upright iPad keeps the app's landscape
-    /// layout, turning its top toward the screen's right edge.
-    private var backButtonDropInUprightWindow: CGFloat {
-        window.frame.maxX - UITestSupport.backButton(in: app).frame.maxX
+    /// How far below the window's top the library tab sits. An upright iPad keeps the app's
+    /// landscape layout, turning its top toward the screen's right edge.
+    private var libraryTabDropInUprightWindow: CGFloat {
+        window.frame.maxX - UITestSupport.libraryTab(in: app).frame.maxX
     }
 
     private func turn(_ orientation: UIDeviceOrientation) {
@@ -93,75 +94,76 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         sleep(2)
     }
 
-    private func touchBackButton(_ name: String) {
-        let backButton = UITestSupport.backButton(in: app)
+    /// Leaves the store through the rail's library tab, touched where a finger would.
+    private func touchLibraryTab(_ name: String) {
+        let tab = UITestSupport.libraryTab(in: app)
         UITestSupport.attachScreenshot("\(name)-before", to: self)
-        XCTContext.runActivity(named: "touch back chevron at \(backButton.frame)") { _ in
-            UITestSupport.tapOnScreen(backButton, in: app)
+        XCTContext.runActivity(named: "touch the library tab at \(tab.frame)") { _ in
+            UITestSupport.tapOnScreen(tab, in: app)
         }
-        let closed = home.waitForExistence(timeout: 5)
+        let shown = UITestSupport.waitUntilSelected(tab, timeout: 5)
         UITestSupport.attachScreenshot("\(name)-after", to: self)
-        XCTAssertTrue(closed, "the store's back chevron did not respond to a touch")
+        XCTAssertTrue(shown, "the library tab did not respond to a touch")
     }
 
-    func testBackButtonRespondsWhenStoreOpensUpright() {
+    func testLibraryTabRespondsWhenStoreOpensUpright() {
         standUp()
         _ = UITestSupport.openStore(in: app, testCase: self)
-        touchBackButton("opened-upright")
+        touchLibraryTab("opened-upright")
     }
 
-    func testBackButtonRespondsWhenStoreOpensUprightFromLandscapeRight() {
+    func testLibraryTabRespondsWhenStoreOpensUprightFromLandscapeRight() {
         turn(.landscapeRight)
         standUp()
         _ = UITestSupport.openStore(in: app, testCase: self)
-        touchBackButton("opened-upright-from-right")
+        touchLibraryTab("opened-upright-from-right")
     }
 
-    func testBackButtonRespondsWhenStoreOpensUpsideDown() {
+    func testLibraryTabRespondsWhenStoreOpensUpsideDown() {
         standUp(.portraitUpsideDown)
         _ = UITestSupport.openStore(in: app, testCase: self)
-        touchBackButton("opened-upside-down")
+        touchLibraryTab("opened-upside-down")
     }
 
-    func testBackButtonRespondsWhenStoreOpensUpsideDownFromLandscapeRight() {
+    func testLibraryTabRespondsWhenStoreOpensUpsideDownFromLandscapeRight() {
         turn(.landscapeRight)
         standUp(.portraitUpsideDown)
         _ = UITestSupport.openStore(in: app, testCase: self)
-        touchBackButton("opened-upside-down-from-right")
+        touchLibraryTab("opened-upside-down-from-right")
     }
 
     func testShorterUprightWindowDoesNotMakeRoomForTheStatusBar() {
         standUp()
         _ = UITestSupport.openStore(in: app, testCase: self)
-        let fullWindowDrop = backButtonDropInUprightWindow
+        let fullWindowDrop = libraryTabDropInUprightWindow
 
         for height: CGFloat in [600, 375] {
             let frame = window.frame
             dragWindowCorner(to: CGVector(dx: frame.midX + height / 2, dy: frame.maxY - Self.dragHandleInset))
             UITestSupport.attachScreenshot("upright-window-\(height)", to: self)
             XCTAssertLessThan(window.frame.width, frame.width, "the window did not shrink")
-            XCTAssertLessThan(backButtonDropInUprightWindow, fullWindowDrop,
+            XCTAssertLessThan(libraryTabDropInUprightWindow, fullWindowDrop,
                               "the status bar does not reach a \(window.frame) window")
         }
     }
 
-    func testBackButtonRespondsAfterTurningUprightInStore() {
+    func testLibraryTabRespondsAfterTurningUprightInStore() {
         _ = UITestSupport.openStore(in: app, testCase: self)
         standUp()
-        touchBackButton("turned-upright")
+        touchLibraryTab("turned-upright")
     }
 
-    func testBackButtonReturnsToItsPlaceAfterTurningBackToLandscape() {
+    func testLibraryTabReturnsToItsPlaceAfterTurningBackToLandscape() {
         _ = UITestSupport.openStore(in: app, testCase: self)
-        let landscapeFrame = UITestSupport.backButton(in: app).frame
-        touchBackButton("opened-landscape")
+        let landscapeFrame = UITestSupport.libraryTab(in: app).frame
+        touchLibraryTab("opened-landscape")
 
         standUp()
         _ = UITestSupport.openStore(in: app, testCase: self)
         turn(.landscapeLeft)
-        XCTAssertEqual(UITestSupport.backButton(in: app).frame, landscapeFrame,
-                       "the store kept the upright window's clearance after turning back")
-        touchBackButton("turned-landscape")
+        XCTAssertEqual(UITestSupport.libraryTab(in: app).frame, landscapeFrame,
+                       "the rail kept the upright window's clearance after turning back")
+        touchLibraryTab("turned-landscape")
     }
 
     // MARK: - Home screen
@@ -201,15 +203,18 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         alert.buttons["Cancel"].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the delete question did not close")
 
-        let title = app.staticTexts["Settings"].firstMatch
-        touch(home, "\(name)-settings", responds: { title.waitForExistence(timeout: 5) })
+        let information = app.buttons["Information"]
+        touch(home, "\(name)-settings", responds: { information.waitForExistence(timeout: 5) })
+        let themeTitle = app.staticTexts["Theme"].firstMatch
+        touch(app.buttons["Theme"], "\(name)-theme", responds: { themeTitle.waitForExistence(timeout: 5) })
         let backButton = UITestSupport.backButton(in: app)
-        XCTAssertTrue(backButton.waitForExistence(timeout: 5), "Settings has no back chevron")
-        let back = try UITestSupport.screenFrame(of: backButton, besides: title, in: app)
-        XCTContext.runActivity(named: "touch Settings' back chevron at \(back), reported at \(backButton.frame)") { _ in
+        XCTAssertTrue(backButton.waitForExistence(timeout: 5), "the theme screen has no back chevron")
+        let back = try UITestSupport.screenFrame(of: backButton, besides: themeTitle, in: app)
+        XCTContext.runActivity(named: "touch the theme's back chevron at \(back), reported at \(backButton.frame)") { _ in
             UITestSupport.tapOnScreen(frame: back, in: app)
         }
-        XCTAssertTrue(home.waitForExistence(timeout: 5), "Settings' back chevron did not return home")
+        XCTAssertTrue(information.waitForExistence(timeout: 5), "the theme's back chevron did not return to settings")
+        touchLibraryTab("\(name)-library")
     }
 
     /// Opens the sort menu and picks the method already in use, twice: each pick turns the order

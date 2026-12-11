@@ -37,9 +37,7 @@ final class AppLanguageTests: XCTestCase {
     }
 
     private func back(_ language: Language, from screen: String) {
-        XCTAssertTrue(backButton.waitForExistence(timeout: 5), "[\(language.code)] no back on \(screen)")
-        UITestSupport.tapBack(in: app)
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "[\(language.code)] back from \(screen) never reached home")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "[\(language.code)] the library tab never came back from \(screen)")
     }
 
     private func walk(in language: Language) throws {

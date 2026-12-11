@@ -9,11 +9,37 @@ struct MainPackRow: View {
     let isBookmarked: Bool
     let isSelected: Bool
     let hasError: Bool
-    /// False once the pack's autoplay turned out to have nothing to hear; its lights still play.
-    var canPreview = true
+    /// Only library rows opt in; store rows have no local pack to preview.
+    var canPreview = false
     var isListening = false
+    /// A store download's state, read before the subtitle.
+    var status: Status?
+    /// A running download, from 0 to 1, drawn as a line under the row.
+    var progress: Double?
     var onTap: () -> Void
     var onPreview: () -> Void = {}
+
+    enum Status: Equatable {
+        case downloaded
+        case progress(String)
+        case failed
+
+        var text: String {
+            switch self {
+            case .downloaded: String(localized: "downloaded")
+            case .progress(let text): text
+            case .failed: String(localized: "failed")
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .downloaded: "checkmark.circle"
+            case .progress: "arrow.down"
+            case .failed: "exclamationmark.circle"
+            }
+        }
+    }
 
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 56
 
@@ -36,9 +62,21 @@ struct MainPackRow: View {
                             .font(.subheadline)
                             .foregroundStyle(hasError ? AppColors.red : AppColors.white)
                     }
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(AppColors.textPrimary)
+                    HStack(spacing: 4) {
+                        if let status {
+                            Image(systemName: status.icon)
+                                .accessibilityHidden(true)
+                            Text(status.text)
+                                .monospacedDigit()
+                                .layoutPriority(1)
+                            Text(verbatim: "·")
+                                .accessibilityHidden(true)
+                        }
+                        Text(subtitle)
+                            .foregroundStyle(AppColors.textPrimary)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(statusColor)
                 }
                 .lineLimit(1)
 
@@ -56,6 +94,19 @@ struct MainPackRow: View {
                     Capsule()
                         .fill(AppColors.logoCyan)
                         .frame(width: 4, height: 30)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let progress {
+                    GeometryReader { proxy in
+                        Capsule()
+                            .fill(AppColors.logoCyan)
+                            .frame(width: max(proxy.size.width * progress, 4), height: 2)
+                            .animation(.easeInOut(duration: 0.3), value: progress)
+                    }
+                    .frame(height: 2)
+                    .padding(.horizontal, 14)
+                    .accessibilityHidden(true)
                 }
             }
             .contentShape(Rectangle())
@@ -86,8 +137,17 @@ struct MainPackRow: View {
         .accessibilityIdentifier("main.pack.preview")
     }
 
+    private var statusColor: Color {
+        switch status {
+        case .failed: AppColors.red
+        case .downloaded: AppColors.white
+        case .progress: AppColors.logoCyan
+        case nil: AppColors.textPrimary
+        }
+    }
+
     private var accessibilityText: String {
-        var parts = [title, subtitle]
+        var parts = [title, status?.text ?? "", subtitle]
         if isBookmarked { parts.append(String(localized: "add_bookmark")) }
         if hasLed { parts.append(String(localized: "led")) }
         if hasAutoPlay { parts.append(String(localized: "autoPlay")) }

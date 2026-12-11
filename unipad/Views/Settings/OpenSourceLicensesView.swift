@@ -5,6 +5,7 @@ import SwiftUI
 /// left, the text on the right.
 struct OpenSourceLicensesView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.closeScreen) private var closeScreen
     @State private var selected: OpenSourceLicense?
 
     private let licenses = OpenSourceLicense.bundled()
@@ -29,7 +30,7 @@ struct OpenSourceLicensesView: View {
 
     private var componentList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ScreenHeader(String(localized: "openSourceLicense"), titleLineLimit: 2) { router.pop() }
+            ScreenHeader(String(localized: "openSourceLicense"), titleLineLimit: 2) { if let closeScreen { closeScreen() } else { router.pop() } }
 
             ScrollView {
                 LazyVStack(spacing: 3) {

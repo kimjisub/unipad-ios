@@ -102,14 +102,15 @@ final class MainViewModel {
         midiControllerAdapter = nil
     }
 
-    func onPause(currentRoute: Route) {
+    /// `listInView`: the pack list is the home screen's tab and nothing is pushed over it.
+    func onPause(listInView: Bool) {
         preview.stop()
-        guard currentRoute == .main else { return }
+        guard listInView else { return }
         removeMidiController()
     }
 
-    func onResume(currentRoute: Route) {
-        if currentRoute == .main {
+    func onResume(listInView: Bool) {
+        if listInView {
             setupMidiController()
         }
         refreshList()

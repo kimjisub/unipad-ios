@@ -42,6 +42,41 @@ final class StoreDownloadFailureUITests: XCTestCase {
         // Nothing else happens until the user acts, so the mark must still be there a while later.
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: failed)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 3), .timedOut, "the failure mark disappeared on its own")
-        XCTAssertTrue(download.isHittable, "the pack can no longer be downloaded again")
+        XCTAssertTrue(app.buttons["store.pack.download"].isHittable, "the pack can no longer be downloaded again")
+        XCTAssertEqual(UITestSupport.storeTab(in: app).value as? String ?? "", "",
+                       "a failure seen in the store marked the store tab")
+    }
+
+    /// A download that fails while another tab is shown marks the store tab until it is opened.
+    @MainActor
+    func testFailureOnAnotherTabMarksTheStoreTab() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app = XCUIApplication()
+        // The 404 arrives 3 s late, after the test has left the store.
+        app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments() + ["-UniPadReleaseLateFailure", "YES"]
+        app.launch()
+        UITestSupport.dismissSystemAlerts()
+        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30), "home never appeared")
+
+        let list = UITestSupport.openStore(in: app, testCase: self)
+        let row = UITestSupport.storeRows(in: list).containing(NSPredicate(format: "label == %@", "Missing Fixture")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the missing-file fixture is not in the store")
+        row.tap()
+        let download = app.buttons["Download"].firstMatch
+        XCTAssertTrue(download.waitForExistence(timeout: 5), "selecting the pack did not offer a download")
+        download.tap()
+        UITestSupport.showLibrary(in: app)
+        UITestSupport.dismissSystemAlerts()
+
+        let store = UITestSupport.storeTab(in: app)
+        let marked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Failed"), object: store)
+        let shown = XCTWaiter().wait(for: [marked], timeout: 15) == .completed
+        UITestSupport.attachScreenshot(shown ? "store-tab-failure-mark" : "store-tab-no-failure-mark", to: self)
+        XCTAssertTrue(shown, "the store tab does not say a download failed: \(store.value as? String ?? "")")
+
+        store.tap()
+        XCTAssertTrue(row.staticTexts["Failed"].waitForExistence(timeout: 5), "the store does not show the failed pack")
+        let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", ""), object: store)
+        XCTAssertEqual(XCTWaiter().wait(for: [cleared], timeout: 5), .completed, "opening the store did not clear the mark")
     }
 }

@@ -39,7 +39,7 @@ final class StoreDownloadTests: XCTestCase {
         UITestSupport.attachScreenshot("store-download-selected", to: self)
         downloadButton.tap()
 
-        let progress = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '%' AND label CONTAINS 'MB'")).firstMatch
+        let progress = app.descendants(matching: .any)["store.pack.progress"]
         if progress.waitForExistence(timeout: 30) {
             UITestSupport.attachScreenshot("store-download-progress", to: self)
         }
@@ -73,12 +73,14 @@ final class StoreDownloadTests: XCTestCase {
                 return
             }
             row.tap()
-            // The selected row's flag reads whether the pack is in the library. The side panel is
-            // not read: it fades from the previous row's details for half a second.
-            let downloaded = row.staticTexts["Downloaded"]
-            let notDownloaded = row.staticTexts["Download"]
+            // The panel's round button downloads a pack not in the library yet and plays one that
+            // is; the panel is read once it shows this row's title.
+            let panelTitle = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                                                                  "store.pack.title", title)).firstMatch
+            let downloaded = app.buttons["store.pack.play"]
+            let notDownloaded = app.buttons["store.pack.download"]
             let answered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                downloaded.exists || notDownloaded.exists
+                panelTitle.exists && (downloaded.exists || notDownloaded.exists)
             }, object: nil)
             guard XCTWaiter().wait(for: [answered], timeout: 5) == .completed else {
                 XCTFail("store row \"\(title)\" did not show whether it is downloaded")
@@ -90,9 +92,8 @@ final class StoreDownloadTests: XCTestCase {
         XCTFail("the first \(Self.maxDownloadedRows) store packs are all downloaded")
     }
 
-    /// Titles of the store rows the list has built, top first. A row shows its flag text (only
-    /// while selected), then its title above its producer, then the LED and localized autoplay indicators; the
-    /// title is the top text of the column right of the flag.
+    /// Titles of the store rows the list has built, top first. A row's title is its top line, above
+    /// the download state and the producer.
     private func storeRowTitles(in list: XCUIElement) throws -> [String] {
         func rows(in snapshot: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
             snapshot.identifier == "store.row" ? [snapshot] : snapshot.children.flatMap(rows(in:))
@@ -103,9 +104,8 @@ final class StoreDownloadTests: XCTestCase {
         return try rows(in: list.snapshot())
             .sorted { $0.frame.minY < $1.frame.minY }
             .compactMap { row in
-                let names = texts(in: row).filter { !$0.label.contains("●") && !$0.label.isEmpty }
-                guard let column = names.map(\.frame.minX).max() else { return nil }
-                return names.filter { $0.frame.minX == column }.min { $0.frame.minY < $1.frame.minY }?.label
+                texts(in: row).filter { !$0.label.isEmpty }
+                    .min { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }?.label
             }
     }
 
@@ -120,8 +120,7 @@ final class StoreDownloadTests: XCTestCase {
     }
 
     /// Screens opened over the store while it downloads (a play link, then the device screen from
-    /// the connection banner) close onto the same download: its progress stays and leaving the
-    /// store is still refused until it ends.
+    /// the connection banner) close onto the same download, and its progress stays.
     @MainActor
     func testDownloadStaysShownAfterScreensOverTheStoreClose() throws {
         // About 80 seconds of download, so it is still running when the screens are closed.
@@ -144,19 +143,36 @@ final class StoreDownloadTests: XCTestCase {
         XCTAssertTrue(quit.waitForExistence(timeout: 15), "the play link did not open the play screen")
         quit.tap()
 
-        XCTAssertTrue(UITestSupport.backButton(in: app).waitForExistence(timeout: 10), "the store did not come back")
+        XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.storeTab(in: app), timeout: 10),
+                      "the store tab did not come back")
         let shown = progress.waitForExistence(timeout: 10)
         UITestSupport.attachScreenshot("store-return-after-return", to: self)
         XCTAssertTrue(shown, "the running download is no longer shown")
-        XCTAssertFalse(app.buttons["Download"].firstMatch.exists, "the running pack can be downloaded again")
-        UITestSupport.backButton(in: app).tap()
-        let guardAlert = app.alerts.firstMatch
-        XCTAssertTrue(guardAlert.waitForExistence(timeout: 5), "leaving the store during the download was not refused")
-        guardAlert.buttons.firstMatch.tap()
+        XCTAssertFalse(app.buttons["store.pack.download"].exists, "the running pack can be downloaded again")
 
         let done = row.staticTexts["Downloaded"].waitForExistence(timeout: 180)
         UITestSupport.attachScreenshot(done ? "store-return-installed" : "store-return-not-installed", to: self)
         XCTAssertTrue(done, "the download did not finish after the return")
+    }
+
+    /// The store tab can be left while a pack downloads: the rail's store tab shows the download,
+    /// the pack reaches the library, and the store shows it downloaded when it comes back.
+    @MainActor
+    func testDownloadContinuesOnTheLibraryTab() throws {
+        let (app, row, _) = startSlowDownload(extraArguments: [])
+        defer { app.terminate() }
+        let store = UITestSupport.storeTab(in: app)
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
+        let value = store.value as? String ?? ""
+        UITestSupport.attachScreenshot("library-while-downloading", to: self)
+        XCTAssertTrue(value.hasPrefix("Downloading"), "the store tab does not show the download: \(value)")
+        let inLibrary = app.scrollViews["main.packList"].staticTexts["Downloaded Fixture"].firstMatch
+        XCTAssertTrue(inLibrary.waitForExistence(timeout: 60), "the pack never reached the library while it was shown")
+        store.tap()
+        XCTAssertTrue(UITestSupport.waitUntilSelected(store, timeout: 5), "the store tab did not come back")
+        XCTAssertTrue(row.staticTexts["Downloaded"].waitForExistence(timeout: 10), "the store does not show the pack downloaded")
+        XCTAssertTrue(app.buttons["store.pack.play"].waitForExistence(timeout: 5), "the panel cannot play the downloaded pack")
+        UITestSupport.attachScreenshot("store-after-library", to: self)
     }
 
     @MainActor
@@ -198,7 +214,7 @@ final class StoreDownloadTests: XCTestCase {
         let decline = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
             .matching(NSPredicate(format: "label IN %@", ["Don't Allow", "허용 안 함"])).firstMatch
         if decline.waitForExistence(timeout: 3) { decline.tap() }
-        let progress = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '%' AND label CONTAINS 'MB'")).firstMatch
+        let progress = app.descendants(matching: .any)["store.pack.progress"]
         XCTAssertTrue(progress.waitForExistence(timeout: 15))
         UITestSupport.attachScreenshot("slow-download-in-progress", to: self)
         return (app, row, progress)

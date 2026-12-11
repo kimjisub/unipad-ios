@@ -52,32 +52,57 @@ final class SettingsBackNavigationTests: XCTestCase {
         XCTAssertTrue(marker.waitForExistence(timeout: 10), "back from \(screen) did not arrive")
     }
 
+    /// Settings is a tab: the rail takes you away from it, so it draws no back chevron of its own.
     @MainActor
-    func testSettingsBackIsLargeEnoughToTap() throws {
+    func testSettingsTabHasNoBackAndItsControlsAreLargeEnoughToTap() throws {
         openSettings()
         UITestSupport.attachScreenshot("settings", to: self)
-        XCTAssertTrue(backButton.waitForExistence(timeout: 5), "settings has no back button")
-        assertComfortablyTappable(backButton, "settings")
+        XCTAssertFalse(backButton.exists, "the settings tab draws a back button")
+        for tab in [UITestSupport.libraryTab(in: app), UITestSupport.storeTab(in: app), home] {
+            XCTAssertTrue(tab.isHittable, "\(tab.label) tab is not hittable")
+            assertComfortablyTappable(tab, "\(tab.label) tab")
+        }
+        for category in ["Device", "Play", "Storage", "Theme", "Community", "Information"] {
+            let button = app.buttons[category].firstMatch
+            XCTAssertTrue(button.exists, "settings has no \(category) category")
+            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTouchSize, "\(category) is \(button.frame.height)pt tall")
+        }
     }
 
     @MainActor
-    func testSettingsBackReturnsHomeRepeatedly() throws {
+    func testLibraryTabReturnsFromSettingsRepeatedly() throws {
         for round in 1...3 {
             XCTContext.runActivity(named: "round \(round)") { _ in
                 openSettings()
-                tapBack(from: "settings", expecting: home)
-                XCTAssertFalse(settings.exists, "settings still on screen after back")
+                XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
+                XCTAssertFalse(settings.exists, "settings still on screen after the library tab")
             }
         }
     }
 
     @MainActor
-    func testBackThroughThemeReturnsHome() throws {
+    func testBackThroughThemeReturnsToSettings() throws {
         openSettings()
         app.buttons["Theme"].tap()
         XCTAssertTrue(app.staticTexts["Theme"].firstMatch.waitForExistence(timeout: 10), "theme never opened")
+        XCTAssertTrue(home.isSelected, "the rail does not mark settings while the theme is open")
+        assertComfortablyTappable(backButton, "theme")
         tapBack(from: "theme", expecting: settings)
-        tapBack(from: "settings", expecting: home)
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
         UITestSupport.attachScreenshot("home-after-theme", to: self)
+    }
+
+    /// The tab remembers the screen open in it; pressing the shown tab again closes it.
+    @MainActor
+    func testThemeStaysOpenAcrossTabsUntilSettingsIsPressedAgain() throws {
+        openSettings()
+        app.buttons["Theme"].tap()
+        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "theme never opened")
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
+        home.tap()
+        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "coming back to settings closed the theme")
+        home.tap()
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "pressing settings again did not close the theme")
+        XCTAssertFalse(backButton.exists, "the theme is still open")
     }
 }

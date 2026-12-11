@@ -28,7 +28,7 @@ final class ReleaseFeatureUITests: XCTestCase {
         UITestSupport.dismissSystemAlerts()
         XCTAssertTrue(row.staticTexts["Downloaded"].waitForExistence(timeout: 30), "the store pack was not installed")
         UITestSupport.attachScreenshot("store-pack-downloaded", to: self)
-        UITestSupport.tapBack(in: app)
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
         UITestSupport.openPack(titled: "Downloaded Fixture", in: app,
                                missingMessage: "the downloaded pack is not in the library")
     }

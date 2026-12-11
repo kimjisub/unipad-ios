@@ -1,131 +1,130 @@
 import SwiftUI
 
-struct StoreView: View {
-    @Environment(AppRouter.self) private var router
-    @State private var vm = StoreViewModel()
-    @State private var showDownloadingGuardAlert = false
+/// The store tab: the packs on the server beside a panel for the chosen one, laid out like the
+/// library. One round button in the panel's corner downloads the pack, shows the download, then
+/// plays it.
+struct StoreTabView: View {
+    let vm: StoreViewModel
+    let layout: MainLayout
+    let bottomInset: CGFloat
+    /// Changes when the store's tab is pressed again, which takes the list back to the top.
+    let scrollToTop: Int
+    var onPlay: (StoreViewModel.StoreItem) -> Void
+    var onShowInLibrary: (StoreViewModel.StoreItem) -> Void
+    var onImport: () -> Void
+
+    @ScaledMetric(relativeTo: .headline) private var narrowPanelHeight: CGFloat = 150
 
     var body: some View {
         GeometryReader { geometry in
-            HStack(spacing: 0) {
-                // Left panel (40%)
-                leftPanel
-                    .frame(width: geometry.size.width * 0.4)
-
-                // Right panel (60%)
-                rightPanel
-                    .frame(width: geometry.size.width * 0.6)
-            }
-        }
-        .clearingStatusBar()
-        .background(AppColors.background1)
-        .platformNavigationBarHidden(true)
-        .onAppear {
-            vm.loadStore()
-        }
-        .alert(String(localized: "warning"), isPresented: $showDownloadingGuardAlert) {
-            Button(String(localized: "accept"), role: .cancel) {}
-        } message: {
-            Text(String(localized: "canNotQuitWhileDownloading"))
-        }
-    }
-
-    // MARK: - Left Panel
-
-    @ViewBuilder
-    private var leftPanel: some View {
-        VStack {
-            Group {
-                if let selected = vm.selectedItem {
-                    StorePackPanel(
-                        item: selected,
-                        onDownload: { startDownload(selected) },
-                        onYouTube: { vm.openYouTubeSearch(for: selected) }
-                    )
-                    .transition(.opacity)
-                } else {
-                    StoreTotalPanel(
-                        storeCount: vm.storeItems.count,
-                        downloadedCount: vm.downloadedCount
-                    )
-                    .transition(.opacity)
+            if vm.storeItems.isEmpty && !vm.isLoading && vm.loadFailed {
+                loadFailedView
+            } else if layout.isNarrow {
+                VStack(spacing: 8) {
+                    list(bottomInset: 0)
+                    panel
+                        .frame(height: min(narrowPanelHeight, geometry.size.height / 2))
                 }
-            }
-            .animation(.easeInOut(duration: 0.5), value: vm.selectedItem?.id)
-        }
-        .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 0))
-    }
-
-    // MARK: - Right Panel
-
-    private var rightPanel: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack {
-                Button {
-                    if vm.storeItems.contains(where: { $0.downloading }) {
-                        showDownloadingGuardAlert = true
-                    } else {
-                        router.pop()
-                    }
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .foregroundStyle(.white)
-                        .font(.system(size: 18))
-                }
-                .padding(.leading, 4)
-
-                Image(systemName: "cart")
-                    .foregroundStyle(AppColors.skyblue)
-                    .font(.system(size: 20))
-
-                Text(String(localized: "store"))
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-
-                Text("\(vm.storeItems.count)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(AppColors.textPrimary)
-
-                Spacer()
-            }
-            .padding(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 16))
-
-            if vm.storeItems.isEmpty {
-                Spacer()
-                if vm.isLoading {
-                    ProgressView()
-                        .tint(.white)
-                } else {
-                    VStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 80))
-                            .foregroundStyle(AppColors.textPrimary)
-                        Text(String(localized: "UnableToAccessServer"))
-                            .font(.system(size: 13))
-                            .foregroundStyle(AppColors.textPrimary)
-                    }
-                }
-                Spacer()
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    list(bottomInset: bottomInset)
+                    panel
+                        .frame(width: layout.panelWidth)
+                        .padding(.vertical, layout.padding)
+                }
+                .padding(.leading, 8)
+                .padding(.trailing, layout.padding)
+            }
+        }
+        .background(AppColors.background1)
+    }
+
+    // MARK: - List
+
+    private func list(bottomInset: CGFloat) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    Color.clear.frame(height: 0).id(ScrollTop.id)
+                    if vm.storeItems.isEmpty {
+                        ForEach(0..<8, id: \.self) { _ in StoreRowPlaceholder() }
+                    } else {
                         ForEach(vm.storeItems) { item in
-                            StoreListItemView(
-                                item: item,
-                                onTap: { vm.toggleSelection(item) },
-                                onFlagTap: { startDownload(item) }
+                            MainPackRow(
+                                title: item.title,
+                                subtitle: item.producerName,
+                                hasLed: item.isLED,
+                                hasAutoPlay: item.isAutoPlay,
+                                isBookmarked: false,
+                                isSelected: item.isToggle,
+                                hasError: false,
+                                status: rowStatus(item),
+                                progress: item.downloading ? (item.installing ? 1 : item.progress ?? 0) : nil,
+                                onTap: { vm.toggleSelection(item) }
                             )
-                            .accessibilityElement(children: .contain)
+                            .id(item.id)
                             .accessibilityIdentifier("store.row")
                         }
                     }
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
                 }
-                .accessibilityIdentifier("store.list")
+                .padding(.vertical, 8)
+            }
+            .accessibilityIdentifier("store.list")
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [AppColors.background1.opacity(0), AppColors.background1.opacity(0.9)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: bottomInset)
+                    .offset(y: bottomInset)
+                    .allowsHitTesting(false)
+            }
+            .refreshable { vm.loadStore() }
+            .onChange(of: scrollToTop) {
+                withAnimation { proxy.scrollTo(ScrollTop.id, anchor: .top) }
             }
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    private enum ScrollTop { static let id = "store.top" }
+
+    private func rowStatus(_ item: StoreViewModel.StoreItem) -> MainPackRow.Status? {
+        if item.downloading { return .progress(item.statusText ?? "") }
+        if item.downloadFailed { return .failed }
+        if item.downloaded { return .downloaded }
+        return nil
+    }
+
+    // MARK: - Panel
+
+    private var panel: some View {
+        Group {
+            if let selected = vm.selectedItem {
+                StorePackPanel(
+                    item: selected,
+                    isNarrow: layout.isNarrow,
+                    onDownload: { startDownload(selected) },
+                    onPlay: { onPlay(selected) },
+                    onYouTube: { vm.openYouTubeSearch(for: selected) },
+                    onShowInLibrary: { onShowInLibrary(selected) },
+                    onImport: onImport
+                )
+                .id(selected.id)
+                .transition(.opacity)
+            } else {
+                StoreTotalPanel(
+                    storeCount: vm.storeItems.isEmpty ? nil : vm.storeItems.count,
+                    downloadedCount: vm.storeItems.isEmpty ? nil : vm.downloadedCount,
+                    isNarrow: layout.isNarrow
+                )
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppColors.darkSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .animation(.easeInOut(duration: 0.2), value: vm.selectedItem?.id)
     }
 
     private func startDownload(_ item: StoreViewModel.StoreItem) {
@@ -133,110 +132,108 @@ struct StoreView: View {
         vm.startDownload(item)
         DownloadNotificationPermission.shared.requestIfUndetermined()
     }
+
+    // MARK: - List not read
+
+    private var loadFailedView: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.system(size: 36))
+                .foregroundStyle(AppColors.textPrimary)
+                .accessibilityHidden(true)
+            Text(String(localized: "UnableToAccessServer"))
+                .font(.subheadline)
+                .foregroundStyle(AppColors.white)
+                .multilineTextAlignment(.center)
+            Button {
+                vm.loadStore()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.clockwise")
+                        .accessibilityHidden(true)
+                    Text(String(localized: "retry"))
+                }
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(AppColors.onLogoOrange)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(AppColors.logoOrange, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("store.retry")
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }
 
-// MARK: - Store List Item
-
-private struct StoreListItemView: View {
-    let item: StoreViewModel.StoreItem
-    var onTap: () -> Void
-    var onFlagTap: () -> Void
-
-    private var defaultColor: Color {
-        item.downloaded ? AppColors.green : AppColors.red
-    }
-
-    private var flagColor: Color {
-        item.flagColorOverride ?? defaultColor
-    }
+/// A grey row where a pack will be while the list is read.
+private struct StoreRowPlaceholder: View {
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 56
 
     var body: some View {
-        UnipackListItemView(
-            title: item.title,
-            subtitle: item.producerName,
-            hasLed: item.isLED,
-            hasAutoPlay: item.isAutoPlay,
-            isBookmarked: false,
-            isSelected: item.isToggle,
-            flagColor: flagColor,
-            flagText: item.listFlagText,
-            flagExpandedWidth: 100,
-            indicatorFontSize: 12,
-            onTap: onTap,
-            onPlay: onFlagTap
-        )
+        VStack(alignment: .leading, spacing: 6) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(AppColors.darkSurfaceHigh)
+                .frame(width: 170, height: 10)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(AppColors.darkSurface)
+                .frame(width: 100, height: 8)
+        }
+        .padding(.leading, 14)
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        .accessibilityHidden(true)
     }
 }
 
 // MARK: - Store Total Panel
 
+/// What the store holds, before a pack is chosen. A dash stands for a number not read yet.
 private struct StoreTotalPanel: View {
-    let storeCount: Int
-    let downloadedCount: Int
-
-    private var versionString: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-    }
+    let storeCount: Int?
+    let downloadedCount: Int?
+    let isNarrow: Bool
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(AppColors.darkSurface)
-
-            VStack(spacing: 8) {
-                Spacer()
-
-                Image(systemName: "cart")
-                    .font(.system(size: 48))
-                    .foregroundStyle(AppColors.skyblue)
-
-                Text(String(localized: "store"))
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.white)
-
-                Text(versionString)
-                    .font(.system(size: 10))
-                    .foregroundStyle(AppColors.textPrimary)
-
-                Spacer().frame(height: 16)
-
-                VStack(spacing: 8) {
-                    HStack {
-                        Text(String(localized: "STP_count"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppColors.textPrimary)
-                        Spacer()
-                        Text("\(storeCount)")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                    }
-                    HStack {
-                        Text(String(localized: "STP_downloadedCount"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppColors.textPrimary)
-                        Spacer()
-                        Text("\(downloadedCount)")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                    }
+        ScrollView {
+            VStack(spacing: 10) {
+                if !isNarrow {
+                    Image(systemName: "basket")
+                        .font(.system(size: 30))
+                        .foregroundStyle(AppColors.logoCyan)
+                        .accessibilityHidden(true)
+                    Text(String(localized: "store"))
+                        .font(.headline)
+                        .foregroundStyle(AppColors.white)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                .padding(12)
-                .background(AppColors.darkSurfaceHigh)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                Spacer()
+                MainPanelTiles {
+                    MainPanelTile(icon: "music.note.list", label: String(localized: "STP_count"),
+                                  value: storeCount.map(String.init) ?? "-", identifier: "store.total.count")
+                    MainPanelTile(icon: "checkmark.circle", label: String(localized: "STP_downloadedCount"),
+                                  value: downloadedCount.map(String.init) ?? "-", identifier: "store.total.downloaded")
+                }
             }
-            .padding(16)
+            .padding(14)
+            .padding(.top, isNarrow ? 0 : 12)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 
 // MARK: - Store Pack Panel
 
+/// The chosen pack: what it is, and the one round button that downloads it, shows the download,
+/// plays it, or tries again.
 private struct StorePackPanel: View {
     let item: StoreViewModel.StoreItem
+    let isNarrow: Bool
     var onDownload: () -> Void
+    var onPlay: () -> Void
     var onYouTube: () -> Void
+    var onShowInLibrary: () -> Void
+    var onImport: () -> Void
 
     private static let numberFormatter: NumberFormatter = {
         let f = NumberFormatter()
@@ -244,142 +241,221 @@ private struct StorePackPanel: View {
         return f
     }()
 
+    private static func megabytes(_ bytes: Int64) -> String {
+        String(format: "%.1f MB", Double(bytes) / 1_048_576.0)
+    }
+
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.white)
-
-            VStack(alignment: .leading, spacing: 0) {
-                MarqueeText(
-                    text: item.title,
-                    font: .system(size: 16, weight: .bold),
-                    color: Color(hex: 0x1A1A1A),
-                    fontSize: 16
-                )
-
-                HStack {
-                    MarqueeText(
-                        text: item.producerName,
-                        font: .system(size: 12),
-                        color: Color(hex: 0x666666)
-                    )
-                    Spacer()
-                    Button(action: onYouTube) {
-                        Image(systemName: "play.rectangle")
-                            .foregroundStyle(Color(hex: 0x555555))
-                    }
-                }
-
-                Spacer().frame(height: 12)
-
-                // Feature badges
-                HStack(spacing: 8) {
-                    FeatureBadge(label: "LED", enabled: item.isLED)
-                    FeatureBadge(label: String(localized: "autoPlay"), enabled: item.isAutoPlay)
-                }
-
-                Spacer().frame(height: 12)
-
-                // Stats
+        if isNarrow {
+            HStack(alignment: .bottom, spacing: 0) {
+                details(titleLines: 1, columns: 3)
                 VStack(spacing: 4) {
-                    HStack {
-                        Text(String(localized: "SPP_downloadCount"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(Color(hex: 0x888888))
-                        Spacer()
-                        Text(Self.numberFormatter.string(from: NSNumber(value: item.downloadCount)) ?? "\(item.downloadCount)")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Color(hex: 0x1A1A1A))
-                    }
-                    if item.fileSize > 0 {
-                        HStack {
-                            Text(String(localized: "MPP_fileSize"))
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color(hex: 0x888888))
-                            Spacer()
-                            Text(String(format: "%.2f MB", Double(item.fileSize) / 1_048_576.0))
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundStyle(Color(hex: 0x1A1A1A))
-                        }
-                    }
+                    Spacer(minLength: 0)
+                    actionButton
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Color(hex: 0xF2F2F2))
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-
-                Spacer()
-
-                // Download button/status
-                if item.downloading {
-                    ProgressView(value: parseProgress(item.playText))
-                        .tint(AppColors.blue)
-                        .background(Color(hex: 0xE0E0E0))
-                        .frame(height: 6)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                        .animation(.easeInOut(duration: 0.3), value: parseProgress(item.playText))
-                    Text(item.playText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color(hex: 0x888888))
-                } else if item.downloaded {
-                    Text(String(localized: "downloaded"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color(hex: 0x4CAF50))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(hex: 0xE8F5E9))
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                } else {
-                    if item.downloadFailed {
-                        Text(String(localized: "failed"))
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color(hex: 0xD32F2F))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(hex: 0xFFEBEE))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                        Spacer().frame(height: 8)
-                    }
-                    Button(action: onDownload) {
-                        Text(String(localized: "download"))
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 40)
-                            .background(AppColors.blue)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                }
+                .padding(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 12))
             }
-            .padding(16)
+        } else {
+            VStack(spacing: 0) {
+                details(titleLines: 2, columns: 2)
+                HStack(spacing: 8) {
+                    secondaryButtons
+                    Spacer(minLength: 0)
+                    actionButton
+                }
+                .padding(EdgeInsets(top: 8, leading: 8, bottom: 14, trailing: 14))
+            }
         }
     }
 
-    private func parseProgress(_ text: String) -> Double {
-        guard let match = text.range(of: #"^(\d+)%"#, options: .regularExpression) else { return 0 }
-        let numStr = text[match].dropLast()
-        return (Double(numStr) ?? 0) / 100.0
+    private func details(titleLines: Int, columns: Int) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(AppColors.white)
+                        .lineLimit(titleLines)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("store.pack.title")
+                    Text(item.producerName)
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.textPrimary)
+                        .lineLimit(1)
+                }
+                if !isNarrow { features }
+                MainPanelTiles(columns: isNarrow ? columns : 1) {
+                    MainPanelTile(icon: "arrow.down.to.line", label: String(localized: "SPP_downloadCount"),
+                                  value: Self.numberFormatter.string(from: NSNumber(value: item.downloadCount))
+                                      ?? "\(item.downloadCount)")
+                    if item.fileSize > 0 {
+                        MainPanelTile(icon: "internaldrive", label: String(localized: "MPP_fileSize"),
+                                      value: Self.megabytes(item.fileSize))
+                    }
+                }
+                status
+                if isNarrow {
+                    HStack(spacing: 4) { secondaryButtons }
+                }
+            }
+            .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    @ViewBuilder
+    private var features: some View {
+        if item.isLED || item.isAutoPlay {
+            HStack(spacing: 12) {
+                if item.isLED { feature("lightbulb", String(localized: "led")) }
+                if item.isAutoPlay { feature("livephoto.play", String(localized: "autoPlay")) }
+            }
+        }
+    }
+
+    private func feature(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .accessibilityHidden(true)
+            Text(text)
+                .lineLimit(1)
+        }
+        .font(.caption)
+        .foregroundStyle(AppColors.textPrimary)
+    }
+
+    /// The download's state in a line, under the facts.
+    @ViewBuilder
+    private var status: some View {
+        if item.downloading {
+            statusLine("arrow.down", item.installing ? String(localized: "importing") : String(localized: "downloading"),
+                       detail: item.totalBytes > 0 && !item.installing
+                           ? "\(Self.megabytes(item.receivedBytes)) / \(Self.megabytes(item.totalBytes))" : nil,
+                       color: AppColors.logoCyan)
+        } else if item.downloadFailed {
+            statusLine("exclamationmark.circle", String(localized: "failed"), detail: nil, color: AppColors.red)
+        } else if item.downloaded {
+            statusLine("checkmark.circle", String(localized: "downloaded"), detail: nil, color: AppColors.logoCyan)
+        }
+    }
+
+    private func statusLine(_ icon: String, _ text: String, detail: String?, color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: icon)
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text)
+                    .foregroundStyle(color == AppColors.red ? color : AppColors.white)
+                if let detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(AppColors.textPrimary)
+                        .monospacedDigit()
+                }
+            }
+        }
+        .font(.footnote.weight(.semibold))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("store.pack.status")
+    }
+
+    @ViewBuilder
+    private var secondaryButtons: some View {
+        iconButton("play.rectangle", "YouTube", identifier: "store.pack.youtube", action: onYouTube)
+        if item.downloaded && !item.downloading {
+            iconButton("music.note.list", String(localized: "store_show_in_library"),
+                       identifier: "store.pack.showInLibrary", action: onShowInLibrary)
+        } else if item.downloadFailed && !item.downloading {
+            iconButton("folder", String(localized: "guide_import_external"),
+                       identifier: "store.pack.import", action: onImport)
+        }
+    }
+
+    private func iconButton(_ icon: String, _ label: String, identifier: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundStyle(AppColors.white)
+                .frame(width: MainLayout.touchSize, height: MainLayout.touchSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - The round button
+
+    @ViewBuilder
+    private var actionButton: some View {
+        if item.downloading {
+            DownloadRing(progress: item.installing ? nil : item.progress, percent: item.installing ? nil : item.percent)
+                .frame(width: MainLayout.playButtonSize, height: MainLayout.playButtonSize)
+                .accessibilityElement()
+                .accessibilityLabel(String(localized: item.installing ? "importing" : "downloading"))
+                .accessibilityValue(item.percent.map { "\($0)%" } ?? "")
+                .accessibilityIdentifier("store.pack.progress")
+        } else if item.downloaded {
+            roundButton("play.fill", label: String(localized: "unipack_play"), identifier: "store.pack.play",
+                        nudge: 2, action: onPlay)
+                .accessibilityValue(item.title)
+        } else if item.downloadFailed {
+            roundButton("arrow.clockwise", label: String(localized: "retry"), identifier: "store.pack.download",
+                        action: onDownload)
+                .accessibilityValue(item.title)
+        } else {
+            roundButton("arrow.down", label: String(localized: "download"), identifier: "store.pack.download",
+                        action: onDownload)
+                .accessibilityValue(item.title)
+        }
+    }
+
+    private func roundButton(_ icon: String, label: String, identifier: String, nudge: CGFloat = 0,
+                             action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(AppColors.onLogoOrange)
+                .offset(x: nudge)
+                .frame(width: MainLayout.playButtonSize, height: MainLayout.playButtonSize)
+                .background(AppColors.logoOrange, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 }
 
-private struct FeatureBadge: View {
-    let label: String
-    let enabled: Bool
+/// A download's progress round the corner button's place, with its percent inside; a turning arc
+/// before the size is known and while the pack goes into the library.
+private struct DownloadRing: View {
+    let progress: Double?
+    let percent: Int?
 
     var body: some View {
-        HStack(spacing: 4) {
+        ZStack {
             Circle()
-                .fill(enabled ? Color(hex: 0x4CAF50) : Color(hex: 0xE91E63))
-                .frame(width: 6, height: 6)
-            Text(label)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(enabled ? Color(hex: 0x388E3C) : Color(hex: 0xC2185B))
+                .stroke(AppColors.darkSurfaceHigh, lineWidth: 5)
+            if let progress {
+                Circle()
+                    .trim(from: 0, to: max(progress, 0.02))
+                    .stroke(AppColors.logoCyan, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.easeInOut(duration: 0.3), value: progress)
+            } else {
+                TurningArc(lineWidth: 5)
+            }
+            if let percent {
+                Text("\(percent)%")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AppColors.white)
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+            }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(enabled ? Color(hex: 0xE8F5E9) : Color(hex: 0xFCE4EC))
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .padding(4)
     }
 }

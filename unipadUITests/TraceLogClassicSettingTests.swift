@@ -4,8 +4,8 @@
 //
 //  Settings > Play has a switch that shows the tap order as numbers on the pads
 //  (stored under `TraceLogClassic`). Its old name did not say that, so people
-//  asked for a feature that was already there. These tests require the row to
-//  say what it does in each language, keep its value across launches, and put
+//  asked for a feature that was already there. These tests require the row's
+//  title alone to say what it does in each language, with no sentence under it, keep its value across launches, and put
 //  numbers on the pads once the play screen's Trace Log switch is on. The
 //  numbers are drawn on a canvas that accessibility cannot read, so the play
 //  screen is attached as a screenshot to be looked at.
@@ -18,7 +18,8 @@ final class TraceLogClassicSettingTests: XCTestCase {
     private struct Language {
         let code: String
         let locale: String
-        /// `trace_log_classic` and `trace_log_classic_desc` in that language's Localizable.strings.
+        /// `trace_log_classic` and `trace_log_classic_desc` in that language's Localizable.strings; the
+        /// description must no longer be shown.
         let title: String
         let description: String
     }
@@ -57,11 +58,15 @@ final class TraceLogClassicSettingTests: XCTestCase {
 
     private func openSettingsRow(_ language: Language) -> XCUIElement {
         app.buttons["gearshape"].tap()
+        // Play is the second category, in every language.
+        let play = app.scrollViews["settings.categories"].buttons.element(boundBy: 1)
+        XCTAssertTrue(play.waitForExistence(timeout: 10), "[\(language.code)] settings has no categories")
+        play.tap()
         let title = app.staticTexts[language.title]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "[\(language.code)] settings has no \"\(language.title)\"")
         // Subscript lookup rejects identifiers longer than 128 characters, and the French description is longer.
         let description = app.staticTexts.matching(NSPredicate(format: "label == %@", language.description)).firstMatch
-        XCTAssertTrue(description.exists, "[\(language.code)] settings has no description")
+        XCTAssertFalse(description.exists, "[\(language.code)] settings still explains the row in a sentence")
         return title
     }
 

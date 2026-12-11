@@ -21,13 +21,13 @@ extension PlayUsageRecordTests {
                 defer { MidiManager.shared.overrideDriver(NotingDriver()) }
                 try await Task.sleep(for: .milliseconds(50))
 
-                main.onPause(currentRoute: router.currentRoute)
+                main.onPause(listInView: router.isHomeListInView)
                 s.vm.onPause()
                 #expect(MidiManager.shared.controller == nil)
-                if mainResumesFirst { main.onResume(currentRoute: router.currentRoute) }
+                if mainResumesFirst { main.onResume(listInView: router.isHomeListInView) }
                 s.vm.onResume()
                 let playController = try #require(MidiManager.shared.controller)
-                if !mainResumesFirst { main.onResume(currentRoute: router.currentRoute) }
+                if !mainResumesFirst { main.onResume(listInView: router.isHomeListInView) }
                 #expect(MidiManager.shared.controller === playController, "the main screen took the play screen's MIDI receiver")
 
                 device.clearMessages()
@@ -43,21 +43,31 @@ extension PlayUsageRecordTests {
             let main = MainViewModel()
             let router = AppRouter()
             defer { main.removeMidiController() }
-            main.onResume(currentRoute: router.currentRoute)
+            main.onResume(listInView: router.isHomeListInView)
             #expect(MidiManager.shared.controller != nil)
-            main.onPause(currentRoute: router.currentRoute)
+            main.onPause(listInView: router.isHomeListInView)
             #expect(MidiManager.shared.controller == nil)
         }
 
-        @Test(arguments: [Route.play(packPath: "test"), .midiSelect, .settings, .store])
-        func coveredMainIgnoresLifecycleNotifications(route: Route) throws {
+        /// Play or the device screen pushed over home, or another home tab in front of the list.
+        enum Cover: CaseIterable { case play, midiSelect, storeTab, settingsTab }
+
+        @Test(arguments: Cover.allCases)
+        func coveredMainIgnoresLifecycleNotifications(cover: Cover) throws {
+            let router = AppRouter()
+            switch cover {
+            case .play: router.navigate(to: .play(packPath: "test"))
+            case .midiSelect: router.navigate(to: .midiSelect)
+            case .storeTab: router.selectHomeTab(.store)
+            case .settingsTab: router.selectHomeTab(.settings)
+            }
             let main = MainViewModel()
             main.setupMidiController()
             defer { main.removeMidiController() }
             let receiver = try #require(MidiManager.shared.controller)
-            main.onPause(currentRoute: route)
+            main.onPause(listInView: router.isHomeListInView)
             #expect(MidiManager.shared.controller === receiver, "the covered main screen removed its receiver")
-            main.onResume(currentRoute: route)
+            main.onResume(listInView: router.isHomeListInView)
             #expect(MidiManager.shared.controller === receiver, "the covered main screen replaced the receiver")
         }
     }
