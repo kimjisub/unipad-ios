@@ -217,22 +217,12 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
     #if compiler(>=6.4)
     @MainActor
     func testVoiceOverEntryFromFocusedSettingsButton() throws {
-        try checkVoiceOverEntry(language: "en", largest: false)
-    }
-
-    @MainActor
-    func testKoreanVoiceOverEntryFromFocusedSettingsButton() throws {
-        try checkVoiceOverEntry(language: "ko", largest: false)
-    }
-
-    @MainActor
-    func testVoiceOverEntryFromFocusedSettingsButtonAtLargestTextSize() throws {
-        try checkVoiceOverEntry(language: "en", largest: true)
-    }
-
-    @MainActor
-    func testKoreanVoiceOverEntryFromFocusedSettingsButtonAtLargestTextSize() throws {
-        try checkVoiceOverEntry(language: "ko", largest: true)
+        // Share one session across the four launches, as the existing help reading check does.
+        for language in ["en", "ko"] {
+            for largest in [false, true] {
+                try checkVoiceOverEntry(language: language, largest: largest)
+            }
+        }
     }
 
     @MainActor
