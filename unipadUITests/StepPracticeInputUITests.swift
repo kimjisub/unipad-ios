@@ -26,9 +26,13 @@ final class StepPracticeInputUITests: XCTestCase {
         UITestSupport.attachScreenshot("step-chain-01-first-guide", to: self)
         XCTAssertEqual(try PadPixels(grid.screenshot(), insetFraction: 0.02).changedPads(comparedWith: idle), ["1,1"])
 
-        app.descendants(matching: .any)["playChain.2"].tap()
+        let secondChain = app.descendants(matching: .any)["playChain.2"]
+        secondChain.tap()
+        XCTAssertTrue(secondChain.isSelected, "The wrong-chain press must actually use chain 2")
         grid.coordinate(withNormalizedOffset: CGVector(dx: 0.0625, dy: 0.0625)).tap()
-        app.descendants(matching: .any)["playChain.1"].tap()
+        let firstChain = app.descendants(matching: .any)["playChain.1"]
+        firstChain.tap()
+        XCTAssertTrue(firstChain.isSelected, "The check must return to chain 1 before the tick")
         let elapsed = ProcessInfo.processInfo.systemUptime - started
         XCTAssertLessThan(elapsed, 20, "The gestures did not finish before the next runner tick")
         let timing = XCTAttachment(string: "Step invocation to chain 1 return: \(elapsed) seconds; runner interval: 20 seconds")
