@@ -12,7 +12,7 @@ final class StepPracticeRealPackUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments = UITestSupport.englishLaunchArguments(library: "practice-real-pack")
-            + ["-UniPadReleasePracticePackPath", path]
+            + ["-UniPadReleasePracticePackPath", path, "-SelectedTheme", "default"]
         defer { app.terminate() }
 
         func open() {

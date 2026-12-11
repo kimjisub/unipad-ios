@@ -9,6 +9,7 @@ final class StepPracticeInputUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments = UITestSupport.englishLaunchArguments(library: "step-chain")
+            + ["-SelectedTheme", "default"]
         app.launch()
         defer { app.terminate() }
         UITestSupport.dismissSystemAlerts()
