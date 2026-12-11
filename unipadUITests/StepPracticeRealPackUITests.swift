@@ -11,7 +11,8 @@ final class StepPracticeRealPackUITests: XCTestCase {
             throw XCTSkip("Set UNIPAD_PRACTICE_ARCHIVE and UNIPAD_PRACTICE_SCRIPT to the unchanged Spectre files")
         }
         let inputs = try String(contentsOfFile: script, encoding: .utf8)
-            .components(separatedBy: .newlines).enumerated().compactMap { index, line -> (line: Int, row: Int, column: Int)? in
+            .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .enumerated().compactMap { index, line -> (line: Int, row: Int, column: Int)? in
                 let fields = line.split(separator: " ")
                 guard fields.count >= 3, ["o", "on"].contains(fields[0]),
                       let row = Int(fields[1]), let column = Int(fields[2]) else { return nil }
