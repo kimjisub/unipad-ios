@@ -429,6 +429,46 @@ final class AutoPlayRunnerTests: XCTestCase {
         try await wait { recorder.ends == 1 }
     }
 
+    func testLeavingStepPracticeKeepsChordMembersPressedOnAnotherChain() async throws {
+        for soundingAutoplay in [false, true] {
+            let pack = UniPack()
+            pack.autoPlayTable = AutoPlay(elements: [
+                .on(x: 0, y: 0, currChain: 0, num: 0),
+                .on(x: 0, y: 1, currChain: 0, num: 0), .delay(delay: 1000),
+                .on(x: 1, y: 0, currChain: 0, num: 0),
+            ])
+            let recorder = Recorder()
+            let chain = ChainObserver()
+            let clock = TestManualClock()
+            var ticks = 0
+            let runner = AutoPlayRunner(unipack: pack, listener: recorder, chain: chain,
+                clock: { clock.read() }, sleep: { _ in ticks += 1; await Task.yield() })
+            defer { runner.stop() }
+            startStepPractice(runner)
+            try await wait { recorder.litGuides == [0, 1] }
+            chain.setValue(1)
+            runner.stepPadPressed(x: 0, y: 0)
+            chain.setValue(0)
+            if soundingAutoplay {
+                runner.prepareStepForAutoplay()
+                runner.practiceGuide = false
+                runner.stepMode = false
+                runner.resetStepState(preservingPendingAutoplay: true)
+            } else {
+                runner.prepareStepForGuide()
+            }
+            let guidesBefore = recorder.guidePads.count
+            runner.playmode = true
+            let resumedAt = ticks
+            try await wait { ticks >= resumedAt + 3 }
+            if soundingAutoplay {
+                XCTAssertEqual(recorder.pressedPads, [0, 1])
+            } else {
+                XCTAssertEqual(Array(recorder.guidePads.dropFirst(guidesBefore)), [0, 1])
+            }
+        }
+    }
+
 
     /// The guided chord is still owed until its pads are pressed. Scanning past it must not
     /// discard it when sound-producing autoplay starts, even at the end of the table.

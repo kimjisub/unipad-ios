@@ -782,6 +782,7 @@ final class AutoPlayRunner {
         _pressedKeysQueue.removeAll()
 
         var removedKeys: [Int] = []
+        // Match the displayed group, even if the user changed chains again before this tick.
         for press in keys where press.chain == _stepChainValue {
             let key = press.key
             if _stepPendingPads.remove(key) != nil {
