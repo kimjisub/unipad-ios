@@ -90,18 +90,23 @@ final class StoreViewModel {
     private let workspaceManager = WorkspaceManager.shared
     private let accounting: any DownloadAccounting
     private let makeDownloader: () -> UniPackDownloader
+    private let readInstalledPacks: () async -> [String: URL]
     private let reviewRequests: ReviewRequestCoordinator
 
     init(
         store: (any FirestoreServiceProtocol)? = nil,
         accounting: any DownloadAccounting = DownloadAccountingService.shared,
         reviewRequests: ReviewRequestCoordinator = .shared,
-        makeDownloader: @escaping () -> UniPackDownloader = { UniPackDownloader() }
+        makeDownloader: @escaping () -> UniPackDownloader = { UniPackDownloader() },
+        readInstalledPacks: (() async -> [String: URL])? = nil
     ) {
         self.store = store ?? FirebaseManager.shared.firestore
         self.accounting = accounting
         self.reviewRequests = reviewRequests
         self.makeDownloader = makeDownloader
+        self.readInstalledPacks = readInstalledPacks ?? {
+            await Self.installedPacks(in: WorkspaceManager.shared.downloadWorkspace)
+        }
     }
 
     func loadStore() {
@@ -111,8 +116,8 @@ final class StoreViewModel {
                 let firestoreItems = try await store.fetchStoreItems()
 
                 // A download may finish while the library is being scanned off the main actor.
-                let downloadsInFlight = Set(storeItems.filter(\.downloading).map(\.id))
-                let installedPacks = await Self.installedPacks(in: workspaceManager.downloadWorkspace)
+                let downloadedBeforeScan = Set(storeItems.filter(\.downloaded).map(\.id))
+                let installedPacks = await readInstalledPacks()
 
                 let fetched = firestoreItems.map { item in
                     let installedFolder = installedPacks[item.id]
@@ -130,7 +135,7 @@ final class StoreViewModel {
                         installedFolder: installedFolder
                     )
                 }
-                storeItems = Self.merging(fetched, into: storeItems, downloadsInFlight: downloadsInFlight)
+                storeItems = Self.merging(fetched, into: storeItems, downloadedBeforeScan: downloadedBeforeScan)
                 loadFailed = false
             } catch {
                 // A list already on screen stays, with any download still running in it.
@@ -143,15 +148,15 @@ final class StoreViewModel {
     /// The tab reads the list again each time it shows. Keep selection, running and failed downloads,
     /// and completions published during the library scan. Otherwise the library decides installation.
     /// A running download the server no longer lists stays at the end, where its progress shows.
-    static func merging(_ fetched: [StoreItem], into current: [StoreItem],
-                        downloadsInFlight: Set<String> = []) -> [StoreItem] {
+    private static func merging(_ fetched: [StoreItem], into current: [StoreItem],
+                                downloadedBeforeScan: Set<String>) -> [StoreItem] {
         let currentById = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let merged = fetched.map { fresh -> StoreItem in
             guard let known = currentById[fresh.id] else { return fresh }
             var item = fresh
             item.isToggle = known.isToggle
             if known.downloading || (!fresh.downloaded && (known.downloadFailed ||
-                (known.downloaded && downloadsInFlight.contains(known.id)))) {
+                (known.downloaded && !downloadedBeforeScan.contains(known.id)))) {
                 item.downloaded = known.downloaded
                 item.downloading = known.downloading
                 item.downloadFailed = known.downloadFailed

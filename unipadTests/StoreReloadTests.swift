@@ -24,6 +24,26 @@ struct StoreReloadTests {
         func incrementDownloadCount(for itemId: String) async throws {}
     }
 
+    private final class LibraryRead {
+        private var continuation: CheckedContinuation<[String: URL], Never>?
+        private var finished = false
+        private(set) var isWaiting = false
+
+        func read() async -> [String: URL] {
+            guard !finished else { return [:] }
+            return await withCheckedContinuation {
+                continuation = $0
+                isWaiting = true
+            }
+        }
+
+        func finish() {
+            finished = true
+            continuation?.resume(returning: [:])
+            continuation = nil
+        }
+    }
+
     private let stagingRoot: URL
     private let session: URLSession
     private let host = "stub-\(UUID().uuidString.lowercased()).test"
@@ -51,10 +71,11 @@ struct StoreReloadTests {
         }
     }
 
-    private func makeViewModel(_ results: [Result<[FirestoreStoreItem], URLError>]) -> StoreViewModel {
-        StoreViewModel(store: ScriptedStore(results)) { [session, stagingRoot] in
+    private func makeViewModel(_ results: [Result<[FirestoreStoreItem], URLError>],
+                               readInstalledPacks: (() async -> [String: URL])? = nil) -> StoreViewModel {
+        StoreViewModel(store: ScriptedStore(results), makeDownloader: { [session, stagingRoot] in
             UniPackDownloader(session: session, stagingRoot: stagingRoot, waitBeforeRetry: { _ in })
-        }
+        }, readInstalledPacks: readInstalledPacks)
     }
 
     private func waitUntil(_ condition: () -> Bool) async throws {
@@ -78,7 +99,7 @@ struct StoreReloadTests {
     private func startStalledDownload(_ vm: StoreViewModel) async throws {
         StubURLProtocol.register(host: host, .init(status: 200, chunks: [], contentLength: 1024, stallsAfterChunks: true))
         try await load(vm)
-        vm.toggleSelection(try row(vm))
+        if vm.selectedItem?.id != packId { vm.toggleSelection(try row(vm)) }
         vm.startDownload(try row(vm))
         try await waitUntil { StubURLProtocol.isStalled(host: host) }
     }
@@ -147,17 +168,54 @@ struct StoreReloadTests {
         try await endDownload(vm)
     }
 
-    @Test func aDownloadFinishingDuringTheLibraryReadKeepsItsPublishedFolder() {
-        defer { cleanUp() }
-        let fresh = StoreViewModel.StoreItem(id: packId, title: packId, producerName: "Tests",
-                                             downloadCount: 0, isLED: false, isAutoPlay: false,
-                                             downloaded: false)
-        var finished = fresh
-        finished.downloaded = true
-        finished.installedFolder = stagingRoot.appending(path: packId)
-        let result = StoreViewModel.merging([fresh], into: [finished], downloadsInFlight: [packId])
-        #expect(result[0].downloaded, "a completion published during the scan was forgotten")
-        #expect(result[0].installedFolder == finished.installedFolder)
+    @Test(arguments: [true, false])
+    func aDownloadCompletingInsideLoadStoreKeepsItsPublishedFolder(startedBeforeRead: Bool) async throws {
+        let read = LibraryRead()
+        let folder = WorkspaceManager.shared.downloadWorkspace.url.appending(path: packId)
+        defer {
+            read.finish()
+            try? FileManager.default.removeItem(at: folder)
+            cleanUp()
+        }
+        let zip = TestZip.stored([
+            ("info", Data("title=Reload\nproducerName=Tests\nbuttonX=8\nbuttonY=8\nchain=1\n".utf8)),
+            ("keySound", Data("1 1 1 a.wav\n".utf8)),
+            ("sounds/a.wav", Data(repeating: 0, count: 8192))
+        ])
+        StubURLProtocol.register(host: host, .init(status: 200, chunks: [], contentLength: zip.count,
+                                                  stallsAfterChunks: true))
+        let vm = makeViewModel([.success(listing)], readInstalledPacks: { await read.read() })
+        vm.storeItems = [.init(id: packId, title: packId, producerName: "Tests",
+                              downloadURL: "https://\(host)/pack.zip", downloadCount: 0,
+                              isLED: false, isAutoPlay: false, downloaded: false, isToggle: true)]
+        if startedBeforeRead {
+            vm.startDownload(try row(vm))
+            try await waitUntil { StubURLProtocol.isStalled(host: host) }
+        }
+        vm.loadStore()
+        try await waitUntil { read.isWaiting }
+        if !startedBeforeRead {
+            vm.startDownload(try row(vm))
+            try await waitUntil { StubURLProtocol.isStalled(host: host) }
+        }
+        StubURLProtocol.release(host: host, .finish([zip]))
+        try await waitUntil { (try? row(vm).downloaded) == true }
+        let published = try #require(try row(vm).installedFolder)
+        #expect(FileManager.default.fileExists(atPath: published.appending(path: "info").path))
+
+        read.finish()
+        try await waitUntil { !vm.isLoading }
+
+        let after = try row(vm)
+        #expect(after.downloaded, "the library scan forgot a download completed while it was reading")
+        #expect(after.installedFolder == published)
+        #expect(vm.downloadedCount == 1)
+        #expect(vm.selectedItem?.id == packId)
+        if after.downloaded {
+            vm.startDownload(after)
+            #expect(!vm.storeItems.contains { $0.downloading }, "an installed pack was downloaded twice")
+            #expect(StubURLProtocol.requests(host: host).count == 1)
+        }
     }
 
     @Test func showingTheStoreAgainKeepsTheFailedMark() async throws {
