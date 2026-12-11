@@ -140,6 +140,92 @@ struct PackDeletionTests {
         #expect(try repo.find(id: "Pack A") == nil)
     }
 
+    /// "Try again" on the failure alert deletes the pack that failed, not whatever is selected now.
+    @Test func retryDeleteDeletesTheSamePack() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        let other = try installPack("Pack B")
+        try seedHistory("Pack A")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: workspace.path)
+        vm.deleteItem(item)
+        #expect(vm.deleteFailed)
+        #expect(vm.deleteTargetItem?.id == item.id)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: workspace.path)
+        vm.selectedItem = other
+        vm.retryDelete()
+
+        #expect(!vm.deleteFailed)
+        #expect(vm.deleteTargetItem == nil)
+        #expect(!FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+        #expect(try repo.find(id: "Pack A") == nil)
+        #expect(FileManager.default.fileExists(atPath: other.unipack.getPathString()))
+    }
+
+    @Test func retryDeleteThatFailsAgainKeepsThePack() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        try seedHistory("Pack A")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: workspace.path)
+        var attempts = 0
+        vm.makeRecordRemover = { attempts += 1; return UnipackRepository(modelContainer: $0) }
+        vm.deleteItem(item)
+        #expect(attempts == 1)
+
+        vm.retryDelete()
+
+        #expect(attempts == 2, "Try again must delete again, not only keep the failure")
+        #expect(vm.deleteFailed)
+        #expect(vm.deleteTargetItem?.id == item.id)
+        #expect(FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+        #expect(try repo.find(id: "Pack A") != nil)
+    }
+
+    /// The files went but the row did not: trying again removes the row instead of failing on the
+    /// missing folder.
+    @Test func retryAfterRowFailureRemovesTheRow() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        try seedHistory("Pack A")
+        vm.makeRecordRemover = { _ in FailingRecordRemover() }
+        vm.deleteItem(item)
+        #expect(vm.deleteFailed)
+        #expect(!FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+
+        vm.makeRecordRemover = { UnipackRepository(modelContainer: $0) }
+        vm.retryDelete()
+
+        #expect(!vm.deleteFailed)
+        #expect(try repo.find(id: "Pack A") == nil)
+    }
+
+    /// A pack folder that is a link to something gone is removed with its row, not left behind.
+    @Test func deleteRemovesALinkWhoseTargetIsGone() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+        try seedHistory("Pack A")
+        let path = item.unipack.getPathString()
+        try FileManager.default.removeItem(atPath: path)
+        try FileManager.default.createSymbolicLink(
+            atPath: path, withDestinationPath: workspace.appending(path: "gone").path)
+
+        vm.deleteItem(item)
+
+        #expect(!vm.deleteFailed)
+        #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: path)) == nil)
+        #expect(try repo.find(id: "Pack A") == nil)
+    }
+
+    @Test func retryWithoutAFailedPackDoesNothing() throws {
+        defer { cleanUp() }
+        let item = try installPack("Pack A")
+
+        vm.retryDelete()
+
+        #expect(!vm.deleteFailed)
+        #expect(FileManager.default.fileExists(atPath: item.unipack.getPathString()))
+    }
+
     private func seedPlays(_ id: String, count: Int) throws {
         _ = try repo.getOrCreate(id: id)
         for _ in 0..<count {

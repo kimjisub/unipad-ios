@@ -53,7 +53,10 @@ final class PackDeletionUITests: XCTestCase {
         more.tap()
         XCTAssertTrue(deleteButton.waitForExistence(timeout: 5), "the pack's menu has no delete")
         deleteButton.tap()
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete confirmation did not appear")
+        let confirmation = app.alerts["Delete \"\(Self.packTitle)\""]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5), "Delete confirmation naming the pack did not appear")
+        XCTAssertEqual(confirmation.staticTexts.count, 1, "the confirmation must say nothing beyond its title")
+        XCTAssertEqual(confirmation.buttons.count, 2)
         attach("delete_confirmation")
     }
 
@@ -77,7 +80,7 @@ final class PackDeletionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["bookmark.fill"].waitForExistence(timeout: 5))
         try openDeleteConfirmation()
 
-        app.alerts.firstMatch.buttons["Accept"].tap()
+        app.alerts.firstMatch.buttons["Delete"].tap()
 
         let gone = NSPredicate(format: "exists == false")
         let removal = expectation(for: gone, evaluatedWith: app.staticTexts[Self.packTitle].firstMatch)
@@ -104,7 +107,7 @@ final class PackDeletionUITests: XCTestCase {
         attach("total_before_delete")
 
         try openDeleteConfirmation()
-        app.alerts.firstMatch.buttons["Accept"].tap()
+        app.alerts.firstMatch.buttons["Delete"].tap()
 
         let removal = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: packRow)
         wait(for: [removal], timeout: 10)
@@ -128,22 +131,35 @@ final class PackDeletionUITests: XCTestCase {
         attach("total_after_cancel")
     }
 
-    /// The fixture protects all its files; both failed attempts must retain the pack and count.
+    /// The fixture protects all its files; every failed attempt, from the menu or from "Try again",
+    /// must retain the pack and count and say so again.
     func testFailedDeleteShowsErrorAndAllowsRetry() throws {
         UITestSupport.playAndReturn(packRow, in: app)
         let totalBefore = try XCTUnwrap(readTotalPlayCount())
         XCTAssertEqual(totalBefore, 1)
+        let failure = app.alerts["Couldn't delete"]
         for attempt in 1...2 {
             try openDeleteConfirmation()
-            app.alerts.firstMatch.buttons["Accept"].tap()
+            app.alerts.firstMatch.buttons["Delete"].tap()
 
-            let error = app.alerts["ERROR"]
-            XCTAssertTrue(error.waitForExistence(timeout: 5), "No error alert after failed delete (attempt \(attempt))")
-            XCTAssertTrue(error.staticTexts["An error has occurred."].exists)
+            XCTAssertTrue(failure.waitForExistence(timeout: 5), "No failure alert after failed delete (attempt \(attempt))")
+            XCTAssertEqual(failure.staticTexts.count, 1, "the failure alert must say nothing beyond its title")
+            XCTAssertEqual(failure.buttons.count, 2)
             attach("delete_failure_alert_\(attempt)")
 
-            error.buttons["OK"].tap()
-            XCTAssertFalse(error.waitForExistence(timeout: 1), "Error alert did not close")
+            if attempt == 2 {
+                failure.buttons["Try again"].tap()
+                // The tapped alert is gone well within this; one up after it reports the second failure.
+                _ = XCTWaiter.wait(for: [XCTestExpectation(description: "the tapped alert closes")], timeout: 2)
+                XCTAssertTrue(failure.waitForExistence(timeout: 5), "Try again did not report the second failure")
+                // A closing alert is gone well before this; the one still up is the new one.
+                _ = XCTWaiter.wait(for: [XCTestExpectation(description: "the alert stays")], timeout: 2)
+                XCTAssertTrue(failure.exists, "the failure alert after Try again did not stay up")
+                attach("delete_failure_after_retry")
+            }
+
+            failure.buttons["Close"].tap()
+            XCTAssertFalse(failure.waitForExistence(timeout: 1), "Failure alert did not close")
             XCTAssertTrue(packRow.waitForExistence(timeout: 5), "Pack vanished although its files could not be deleted")
             XCTAssertEqual(readTotalPlayCount(), totalBefore, "Total play count changed although the pack was kept")
             attach("after_failure_dismissed_\(attempt)")
@@ -151,7 +167,7 @@ final class PackDeletionUITests: XCTestCase {
     }
 
     private func attach(_ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)

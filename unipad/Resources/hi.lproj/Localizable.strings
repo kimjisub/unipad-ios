@@ -2,7 +2,6 @@
 "accept" = "स्वीकार करें";
 "cancel" = "रद्द करें";
 "warning" = "चेतावनी";
-"error" = "त्रुटि";
 "errOccur" = "एक त्रुटि हुई है।";
 "importing" = "आयात हो रहा है";
 "loading" = "लोड हो रहा है";
@@ -12,6 +11,8 @@
 "downloaded" = "डाउनलोड हुआ";
 "failed" = "विफल";
 "delete" = "हटाएं";
+"delete_pack_title" = "\"%@\" हटाएं";
+"delete_failed_title" = "हटाया नहीं जा सका";
 "add_bookmark" = "बुकमार्क";
 "remove_bookmark" = "बुकमार्क हटाएं";
 "edit" = "संपादित करें";
@@ -94,7 +95,6 @@
 "permissionRequire" = "प्रोजेक्ट फ़ाइलें सहेजने के लिए स्टोरेज एक्सेस आवश्यक है।";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "क्या आप इस प्रोजेक्ट को हटाना चाहते हैं?";
 "importComplete" = "पैक आयात हो गया!";
 "importFailed" = "आयात विफल";
 "import_play_now" = "अभी चलाएं";
@@ -279,7 +279,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "ठीक है";
 "import_no_file_access" = "उस फ़ाइल को पढ़ने की अनुमति नहीं मिल सकी।";
-"temporary_store_notice" = "अभी बुकमार्क और प्ले गिनती लोड या सेव नहीं की जा सकती। UniPad बंद करने पर आपके बदलाव खो जाएंगे।";
+"temporary_store_notice" = "इतिहास सेव नहीं हो रहा है";
 "temporary_store_notice_dismiss" = "बंद करें";
 
 /* Performance input and trace controls */
@@ -306,9 +306,9 @@
 "sound_load_out_of_memory %lld" = "डिवाइस मेमोरी कम होने से %lld ध्वनियाँ लोड नहीं हो सकीं। दूसरे ऐप बंद करके पैक फिर से खोलें।";
 "sound_load_all_failed" = "इस पैक की ध्वनियाँ नहीं खुल सकतीं";
 "sound_load_details" = "विवरण देखें";
-"sound_load_retry" = "फिर से कोशिश करें";
+"retry" = "फिर से कोशिश करें";
 "sound_load_pack_list" = "पैक सूची";
-"sound_load_close" = "बंद करें";
+"close" = "बंद करें";
 "sound_load_reason_too_large" = "बहुत लंबी या बड़ी";
 "sound_load_reason_unreadable" = "फ़ाइल पढ़ी नहीं जा सकती";
 "sound_load_reason_undecodable" = "चलाई नहीं जा सकती";

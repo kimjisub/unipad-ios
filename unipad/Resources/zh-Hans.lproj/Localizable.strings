@@ -2,7 +2,6 @@
 "accept" = "接受";
 "cancel" = "取消";
 "warning" = "警告";
-"error" = "错误";
 "errOccur" = "发生错误。";
 "importing" = "导入中";
 "loading" = "加载中";
@@ -12,6 +11,8 @@
 "downloaded" = "已下载";
 "failed" = "失败";
 "delete" = "删除";
+"delete_pack_title" = "删除“%@”";
+"delete_failed_title" = "无法删除";
 "add_bookmark" = "书签";
 "remove_bookmark" = "取消书签";
 "edit" = "编辑";
@@ -94,7 +95,6 @@
 "permissionRequire" = "保存项目文件需要访问存储的权限。";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "您想删除此项目吗？";
 "importComplete" = "已导入包！";
 "importFailed" = "导入失败";
 "import_play_now" = "立即演奏";
@@ -279,7 +279,7 @@
 "settings_unipack_count %lld" = "%lld 个 UniPack";
 "settings_ok" = "好";
 "import_no_file_access" = "无法获得读取该文件的权限。";
-"temporary_store_notice" = "目前无法加载或保存书签和演奏次数。关闭 UniPad 后，你所做的更改将会丢失。";
+"temporary_store_notice" = "记录未保存";
 "temporary_store_notice_dismiss" = "关闭";
 
 /* Performance input and trace controls */
@@ -306,9 +306,9 @@
 "sound_load_out_of_memory %lld" = "设备内存不足，无法加载 %lld 个声音。请关闭其他应用后重新打开音色包";
 "sound_load_all_failed" = "无法打开此音色包的声音";
 "sound_load_details" = "查看详情";
-"sound_load_retry" = "重试";
+"retry" = "重试";
 "sound_load_pack_list" = "音色包列表";
-"sound_load_close" = "关闭";
+"close" = "关闭";
 "sound_load_reason_too_large" = "过长或过大";
 "sound_load_reason_unreadable" = "无法读取文件";
 "sound_load_reason_undecodable" = "无法播放";

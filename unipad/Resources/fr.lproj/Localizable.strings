@@ -2,7 +2,6 @@
 "accept" = "Accepter";
 "cancel" = "Annuler";
 "warning" = "Avertissement";
-"error" = "ERREUR";
 "errOccur" = "Une erreur s'est produite.";
 "importing" = "Importation";
 "loading" = "Chargement";
@@ -12,6 +11,8 @@
 "downloaded" = "Téléchargé";
 "failed" = "Échec";
 "delete" = "Supprimer";
+"delete_pack_title" = "Supprimer « %@ »";
+"delete_failed_title" = "Impossible de supprimer";
 "add_bookmark" = "Signet";
 "remove_bookmark" = "Retirer le signet";
 "edit" = "Modifier";
@@ -94,7 +95,6 @@
 "permissionRequire" = "L'accès au stockage est nécessaire pour sauvegarder les fichiers du projet.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "Voulez-vous supprimer ce projet ?";
 "importComplete" = "Pack importé !";
 "importFailed" = "Échec de l'importation";
 "import_play_now" = "Jouer maintenant";
@@ -279,7 +279,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "OK";
 "import_no_file_access" = "Impossible d'obtenir l'autorisation de lire ce fichier.";
-"temporary_store_notice" = "Impossible de charger ou d'enregistrer les signets et le nombre de lectures pour le moment. Vos modifications seront perdues à la fermeture d'UniPad.";
+"temporary_store_notice" = "L'historique n'est pas enregistré";
 "temporary_store_notice_dismiss" = "Fermer";
 
 /* Performance input and trace controls */
@@ -306,9 +306,9 @@
 "sound_load_out_of_memory %lld" = "Mémoire insuffisante pour charger %lld sons. Fermez d'autres apps et rouvrez le pack.";
 "sound_load_all_failed" = "Impossible d'ouvrir les sons de ce pack";
 "sound_load_details" = "Détails";
-"sound_load_retry" = "Réessayer";
+"retry" = "Réessayer";
 "sound_load_pack_list" = "Liste des packs";
-"sound_load_close" = "Fermer";
+"close" = "Fermer";
 "sound_load_reason_too_large" = "Trop long ou trop volumineux";
 "sound_load_reason_unreadable" = "Fichier illisible";
 "sound_load_reason_undecodable" = "Lecture impossible";

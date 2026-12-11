@@ -535,19 +535,26 @@ final class MainViewModel {
 
     /// Removes the pack's files, then its saved row (bookmark, play count) so a reinstall starts fresh.
     /// The row stays when the files could not be removed. Without a store nothing is deleted,
-    /// since the row could not be removed afterwards.
+    /// since the row could not be removed afterwards. On failure `deleteTargetItem` keeps the pack
+    /// for `retryDelete()`.
     func deleteItem(_ item: UniPackItem) {
+        deleteTargetItem = item
         guard let recordRemover = modelContainer.map(makeRecordRemover) else {
             logger.error("deleteItem skipped for \(item.unipack.id, privacy: .public): no model container")
             deleteFailed = true
             return
         }
         do {
-            try item.unipack.delete()
+            // Files already gone (a try whose row removal failed) leave only the row to remove. A
+            // link whose target is gone still counts as there, so it is deleted rather than skipped.
+            if (try? FileManager.default.attributesOfItem(atPath: item.unipack.getPathString())) != nil {
+                try item.unipack.delete()
+            }
             // The row goes now; a read that started before the delete would bring it back.
             runningReadIsStale = true
             loadedItems.removeAll { $0.id == item.id }
             try recordRemover.delete(id: item.unipack.id)
+            deleteTargetItem = nil
         } catch {
             logger.error("deleteItem failed for \(item.unipack.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             deleteFailed = true
@@ -556,6 +563,15 @@ final class MainViewModel {
         applyListFilter()
         refreshList()
         updateStats()
+    }
+}
+
+extension MainViewModel {
+    /// Deletes the pack whose delete just failed once more.
+    func retryDelete() {
+        guard let item = deleteTargetItem else { return }
+        deleteFailed = false
+        deleteItem(item)
     }
 }
 

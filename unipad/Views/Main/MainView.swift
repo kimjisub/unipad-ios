@@ -11,7 +11,40 @@ struct MainView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showDeleteConfirmation = false
     @State private var showImportResult = false
+    /// Which of the two failure alerts shows. A failure from "Try again" moves to the other one:
+    /// the alert being tapped is still closing, so showing it again would show nothing.
+    @State private var deleteFailureSlot = 0
     private let reviewRequests = ReviewRequestCoordinator.shared
+
+    /// Names the pack, so the title says what goes and the button says what it does. Kept apart
+    /// from `deleteTargetItem`, which empties while the alert is still closing.
+    @State private var deleteConfirmationTitle = ""
+
+    private func confirmDelete(_ item: UniPackItem) {
+        vm.deleteTargetItem = item
+        deleteConfirmationTitle = String(format: String(localized: "delete_pack_title"), item.unipack.displayTitle)
+        showDeleteConfirmation = true
+    }
+
+    private func deleteFailureShown(slot: Int) -> Binding<Bool> {
+        Binding(
+            get: { vm.deleteFailed && deleteFailureSlot == slot },
+            set: { shown in
+                // The closing alert does not clear a failure that has moved to the other one.
+                if !shown, deleteFailureSlot == slot { vm.deleteFailed = false }
+            }
+        )
+    }
+
+    @ViewBuilder private var deleteFailureButtons: some View {
+        Button(String(localized: "close"), role: .cancel) {
+            vm.deleteTargetItem = nil
+        }
+        Button(String(localized: "retry")) {
+            vm.retryDelete()
+            if vm.deleteFailed { deleteFailureSlot = 1 - deleteFailureSlot }
+        }
+    }
 
     /// Something of this screen's is over the list.
     private var isListCovered: Bool {
@@ -168,8 +201,8 @@ struct MainView: View {
                 showImportResult = true
             }
         }
-        .alert(String(localized: "warning"), isPresented: $showDeleteConfirmation) {
-            Button(String(localized: "accept"), role: .destructive) {
+        .alert(deleteConfirmationTitle, isPresented: $showDeleteConfirmation) {
+            Button(String(localized: "delete"), role: .destructive) {
                 if let item = vm.deleteTargetItem {
                     vm.deleteItem(item)
                 }
@@ -177,13 +210,12 @@ struct MainView: View {
             Button(String(localized: "cancel"), role: .cancel) {
                 vm.deleteTargetItem = nil
             }
-        } message: {
-            Text(String(localized: "doYouWantToDeleteUniPack"))
         }
-        .alert(String(localized: "error"), isPresented: $vm.deleteFailed) {
-            Button("OK") {}
-        } message: {
-            Text(String(localized: "errOccur"))
+        .alert(String(localized: "delete_failed_title"), isPresented: deleteFailureShown(slot: 0)) {
+            deleteFailureButtons
+        }
+        .alert(String(localized: "delete_failed_title"), isPresented: deleteFailureShown(slot: 1)) {
+            deleteFailureButtons
         }
         .overlay {
             if showImportResult, let result = vm.importResult {
@@ -362,10 +394,7 @@ struct MainView: View {
                     item: selected,
                     isNarrow: layout.isNarrow,
                     onBookmarkToggle: { vm.toggleBookmark(selected) },
-                    onDelete: {
-                        vm.deleteTargetItem = selected
-                        showDeleteConfirmation = true
-                    },
+                    onDelete: { confirmDelete(selected) },
                     onYouTube: {
                         let query = "UniPad \(selected.unipack.title) \(selected.unipack.producerName)"
                             .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
@@ -440,8 +469,7 @@ struct MainView: View {
                         .id(item.id)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
-                                vm.deleteTargetItem = item
-                                showDeleteConfirmation = true
+                                confirmDelete(item)
                             } label: {
                                 Label(String(localized: "delete"), systemImage: "trash")
                             }

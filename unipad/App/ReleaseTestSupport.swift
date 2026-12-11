@@ -37,6 +37,10 @@ nonisolated enum ReleaseTestSupport {
             return
         }
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        // A store file SwiftData cannot open, so the launch runs on the temporary in-memory store.
+        if UserDefaults.standard.bool(forKey: "UniPadReleaseBrokenStore"), let storeURL {
+            try Data("not a store".utf8).write(to: storeURL)
+        }
         if let encoded = UserDefaults.standard.string(forKey: "UniPadReleaseThemeColors"),
            let colors = Data(base64Encoded: encoded) {
             let theme = root.appendingPathComponent("Theme")

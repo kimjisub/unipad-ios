@@ -2,7 +2,6 @@
 "accept" = "Tanggapin";
 "cancel" = "Kanselahin";
 "warning" = "Babala";
-"error" = "Error";
 "errOccur" = "May naganap na error.";
 "importing" = "Ini-import";
 "loading" = "Naglo-load";
@@ -12,6 +11,8 @@
 "downloaded" = "Na-download na";
 "failed" = "Nabigo";
 "delete" = "Tanggalin";
+"delete_pack_title" = "Tanggalin ang \"%@\"";
+"delete_failed_title" = "Hindi matanggal";
 "add_bookmark" = "Bookmark";
 "remove_bookmark" = "Alisin Bookmark";
 "edit" = "I-edit";
@@ -94,7 +95,6 @@
 "permissionRequire" = "Kailangan ang access sa storage para sa pag-save ng mga project file.";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "Gusto mo bang tanggalin ang project na ito?";
 "importComplete" = "Na-import ang pack!";
 "importFailed" = "Nabigong mag-import";
 "import_play_now" = "I-play ngayon";
@@ -279,7 +279,7 @@
 "settings_unipack_count %lld" = "%lld UniPacks";
 "settings_ok" = "OK";
 "import_no_file_access" = "Hindi makuha ang pahintulot para basahin ang file na iyon.";
-"temporary_store_notice" = "Hindi ma-load o ma-save ang mga bookmark at bilang ng paglalaro ngayon. Mawawala ang iyong mga pagbabago kapag isinara ang UniPad.";
+"temporary_store_notice" = "Hindi nase-save ang history";
 "temporary_store_notice_dismiss" = "Isara";
 
 /* Performance input and trace controls */
@@ -306,9 +306,9 @@
 "sound_load_out_of_memory %lld" = "Kulang ang memory ng device para i-load ang %lld tunog. Isara ang ibang app at buksan muli ang pack.";
 "sound_load_all_failed" = "Hindi mabuksan ang mga tunog ng pack na ito";
 "sound_load_details" = "Mga detalye";
-"sound_load_retry" = "Subukan muli";
+"retry" = "Subukan muli";
 "sound_load_pack_list" = "Listahan ng pack";
-"sound_load_close" = "Isara";
+"close" = "Isara";
 "sound_load_reason_too_large" = "Masyadong mahaba o malaki";
 "sound_load_reason_unreadable" = "Hindi mabasa ang file";
 "sound_load_reason_undecodable" = "Hindi ma-play";

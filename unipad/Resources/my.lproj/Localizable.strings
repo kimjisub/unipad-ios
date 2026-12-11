@@ -2,7 +2,6 @@
 "accept" = "လက်ခံသည်";
 "cancel" = "ပယ်ဖျက်";
 "warning" = "သတိပေးချက်";
-"error" = "အမှား";
 "errOccur" = "အမှားတစ်ခုဖြစ်ပွားခဲ့သည်။";
 "importing" = "ထည့်သွင်းနေသည်";
 "loading" = "ဖွင့်နေသည်";
@@ -12,6 +11,8 @@
 "downloaded" = "ဒေါင်းလုဒ်ပြီး";
 "failed" = "မအောင်မြင်ပါ";
 "delete" = "ဖျက်မည်";
+"delete_pack_title" = "\"%@\" ကို ဖျက်မည်";
+"delete_failed_title" = "ဖျက်၍ မရပါ";
 "add_bookmark" = "စာညှပ်";
 "remove_bookmark" = "စာညှပ် ဖယ်ရှား";
 "edit" = "ပြင်ဆင်";
@@ -94,7 +95,6 @@
 "permissionRequire" = "ပရောဂျက်ဖိုင်များသိမ်းဆည်းရန် သိုလှောင်ခန်းခွင့်ပြုချက်လိုအပ်သည်။";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "ဤပရောဂျက်ကို ဖျက်လိုပါသလား?";
 "importComplete" = "pack တင်သွင်းပြီးပါပြီ!";
 "importFailed" = "တင်သွင်းခြင်း မအောင်မြင်ပါ";
 "import_play_now" = "ယခု ဖွင့်ရန်";
@@ -279,7 +279,7 @@
 "settings_unipack_count %lld" = "UniPack %lld ခု";
 "settings_ok" = "OK";
 "import_no_file_access" = "ထိုဖိုင်ကို ဖတ်ရန် ခွင့်ပြုချက် မရရှိပါ။";
-"temporary_store_notice" = "ယခု စာညှပ်များနှင့် ဖွင့်သည့်အကြိမ်များကို ဖွင့်ယူ၍ သို့မဟုတ် သိမ်းဆည်း၍ မရပါ။ UniPad ကို ပိတ်လိုက်ပါက ပြုလုပ်ထားသော ပြောင်းလဲမှုများ ပျောက်သွားပါမည်။";
+"temporary_store_notice" = "မှတ်တမ်းကို သိမ်းဆည်းမနေပါ";
 "temporary_store_notice_dismiss" = "ပိတ်ရန်";
 
 /* Performance input and trace controls */
@@ -306,9 +306,9 @@
 "sound_load_out_of_memory %lld" = "စက်ပစ္စည်းမှတ်ဉာဏ် မလုံလောက်၍ အသံ %lld ခုကို မဖွင့်နိုင်ပါ။ အခြားအက်ပ်များကို ပိတ်ပြီး pack ကို ပြန်ဖွင့်ပါ။";
 "sound_load_all_failed" = "ဤ pack ၏ အသံများကို မဖွင့်နိုင်ပါ";
 "sound_load_details" = "အသေးစိတ်";
-"sound_load_retry" = "ထပ်စမ်းရန်";
+"retry" = "ထပ်စမ်းရန်";
 "sound_load_pack_list" = "Pack စာရင်း";
-"sound_load_close" = "ပိတ်ရန်";
+"close" = "ပိတ်ရန်";
 "sound_load_reason_too_large" = "အလွန်ရှည် သို့မဟုတ် ကြီးလွန်း";
 "sound_load_reason_unreadable" = "ဖိုင်ကို မဖတ်နိုင်";
 "sound_load_reason_undecodable" = "မဖွင့်နိုင်";

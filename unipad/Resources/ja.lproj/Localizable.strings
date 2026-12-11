@@ -2,7 +2,6 @@
 "accept" = "承諾";
 "cancel" = "キャンセル";
 "warning" = "警告";
-"error" = "エラー";
 "errOccur" = "エラーが発生しました。";
 "importing" = "インポート中";
 "loading" = "読み込み中";
@@ -12,6 +11,8 @@
 "downloaded" = "ダウンロード済み";
 "failed" = "失敗";
 "delete" = "削除";
+"delete_pack_title" = "「%@」を削除";
+"delete_failed_title" = "削除できませんでした";
 "add_bookmark" = "ブックマーク";
 "remove_bookmark" = "ブックマーク解除";
 "edit" = "編集";
@@ -94,7 +95,6 @@
 "permissionRequire" = "プロジェクトファイルの保存にストレージへのアクセスが必要です。";
 
 /* UniPack Actions */
-"doYouWantToDeleteUniPack" = "このプロジェクトを削除しますか？";
 "importComplete" = "パックをインポートしました！";
 "importFailed" = "インポートに失敗しました";
 "import_play_now" = "今すぐ演奏";
@@ -279,7 +279,7 @@
 "settings_unipack_count %lld" = "%lld個のUniPack";
 "settings_ok" = "OK";
 "import_no_file_access" = "そのファイルを読み取る権限を取得できませんでした。";
-"temporary_store_notice" = "現在、ブックマークと再生回数を読み込むことも保存することもできません。UniPad を閉じると、変更した内容は失われます。";
+"temporary_store_notice" = "履歴が保存されていません";
 "temporary_store_notice_dismiss" = "閉じる";
 
 /* Performance input and trace controls */
@@ -306,9 +306,9 @@
 "sound_load_out_of_memory %lld" = "デバイスのメモリが不足しているため、サウンド%lld個を読み込めませんでした。他のアプリを閉じてパックを開き直してください";
 "sound_load_all_failed" = "このパックのサウンドを開けません";
 "sound_load_details" = "詳細";
-"sound_load_retry" = "再試行";
+"retry" = "再試行";
 "sound_load_pack_list" = "パック一覧";
-"sound_load_close" = "閉じる";
+"close" = "閉じる";
 "sound_load_reason_too_large" = "長すぎる・大きすぎる";
 "sound_load_reason_unreadable" = "ファイルを読み込めない";
 "sound_load_reason_undecodable" = "再生できない";
