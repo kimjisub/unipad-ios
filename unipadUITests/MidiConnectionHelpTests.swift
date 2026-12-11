@@ -415,6 +415,7 @@ final class MidiConnectionHelpTests: XCTestCase {
             initial.name = "initial-voiceover-\(enabledBeforeEntry ? "before" : "after")"
             initial.lifetime = .keepAlways
             add(initial)
+            UITestSupport.attachScreenshot("initial-voiceover-\(enabledBeforeEntry ? "before" : "after")", to: self)
             for index in 1...8 {
                 let speech = index == 1
                     ? try VoiceOverReading.firstSpeech { try voiceOver.moveForward().utterance }
