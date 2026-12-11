@@ -112,6 +112,9 @@
             "name": "PlayPadLayoutTests"
           },
           {
+            "name": "TemporaryStoreNoticeUITests"
+          },
+          {
             "name": "TextSizeCapUITests"
           }
         ]
