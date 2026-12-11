@@ -219,8 +219,9 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
         var setup: [String] = []
         _ = try openHelp(language: "en", presentHelp: false) {
             try voiceOver.enable()
-            var speech = try voiceOver.currentSpeech().utterance
-            setup.append("initial: " + speech)
+            // Enabling can leave only a system announcement, or no speech at all.
+            var speech = try VoiceOverReading.firstSpeech { try voiceOver.moveForward().utterance }
+            setup.append("first reading: " + speech)
             for index in 1...12 where !speech.contains(labels.reconnect) {
                 speech = try voiceOver.moveForward().utterance
                 setup.append("forward \(index): " + speech)
@@ -231,7 +232,12 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
             self.add(attachment)
             XCTAssertTrue(speech.contains(labels.reconnect), "Focus must be on Reconnect before its public action")
         }
-        var transcript = ["current: " + (try voiceOver.currentSpeech().utterance)]
+        var transcript: [String] = []
+        do {
+            transcript.append("current: " + (try voiceOver.currentSpeech().utterance))
+        } catch {
+            transcript.append("current unavailable: \(error)")
+        }
         UITestSupport.attachScreenshot("entry-from-focused-reconnect-initial", to: self)
         for index in 1...8 {
             transcript.append("forward \(index): " + (try voiceOver.moveForward().utterance))
