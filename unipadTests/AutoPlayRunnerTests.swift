@@ -380,6 +380,55 @@ final class AutoPlayRunnerTests: XCTestCase {
         runner.launch()
     }
 
+    func testStepPracticeRejectsSamePadPressedOnAnotherChain() async throws {
+        for returnBeforeTick in [false, true] {
+            let recorder = Recorder()
+            let chain = ChainObserver()
+            var ticks = 0
+            let runner = AutoPlayRunner(unipack: twoStepPack(), listener: recorder, chain: chain,
+                sleep: { _ in ticks += 1; await Task.yield() })
+            defer { runner.stop() }
+            startStepPractice(runner)
+            try await wait { recorder.litGuides == [0] }
+
+            // No actor suspension between changing page, pressing, and optionally returning.
+            chain.setValue(1)
+            runner.stepPadPressed(x: 0, y: 0)
+            if returnBeforeTick { chain.setValue(0) }
+            let pressedAt = ticks
+            try await wait { ticks >= pressedAt + 3 }
+            chain.setValue(0)
+            let returnedAt = ticks
+            try await wait { ticks >= returnedAt + 3 }
+            XCTAssertEqual(recorder.litGuides, [0], "return before tick: \(returnBeforeTick)")
+            XCTAssertFalse(recorder.guidePads.contains(1), "The wrong chain consumed the first step")
+
+            runner.stepPadPressed(x: 0, y: 0)
+            try await wait { recorder.litGuides == [1] }
+            runner.stepPadPressed(x: 0, y: 1)
+            try await wait { recorder.ends == 1 }
+        }
+    }
+
+    func testStepPracticeKeepsCorrectPressWhenChainChangesBeforeTick() async throws {
+        let recorder = Recorder()
+        let chain = ChainObserver()
+        var ticks = 0
+        let runner = AutoPlayRunner(unipack: twoStepPack(), listener: recorder, chain: chain,
+            sleep: { _ in ticks += 1; await Task.yield() })
+        defer { runner.stop() }
+        startStepPractice(runner)
+        try await wait { recorder.litGuides == [0] }
+        runner.stepPadPressed(x: 0, y: 0)
+        chain.setValue(1)
+        let pressedAt = ticks
+        try await wait { ticks >= pressedAt + 3 }
+        chain.setValue(0)
+        try await wait { recorder.litGuides == [1] }
+        runner.stepPadPressed(x: 0, y: 1)
+        try await wait { recorder.ends == 1 }
+    }
+
 
     /// The guided chord is still owed until its pads are pressed. Scanning past it must not
     /// discard it when sound-producing autoplay starts, even at the end of the table.
