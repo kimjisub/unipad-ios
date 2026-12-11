@@ -389,18 +389,21 @@ final class MidiConnectionHelpTests: XCTestCase {
     func testVoiceOverEntryDiagnostics() throws {
         guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
         let voiceOver = XCUIDevice.shared.voiceOverService
-        for enabledBeforeEntry in [true, false] {
-            _ = openSelection(language: "en")
+        _ = openSelection(language: "en")
+        try voiceOver.enable()
+        // Keep one automation session: disabling and enabling in the same test can reuse a
+        // destroyed connection. First read the screen opened with VoiceOver off, then reenter
+        // from Settings with VoiceOver still on, using the same double taps as a user.
+        for enabledBeforeEntry in [false, true] {
             if enabledBeforeEntry {
-                // Return to Settings first, then open the same screen with VoiceOver already on.
-                UITestSupport.backButton(in: app).tap()
-                try voiceOver.enable()
+                let back = UITestSupport.backButton(in: app)
+                back.tap()
+                back.doubleTap()
                 let reconnect = app.buttons["Reconnect Launchpad"]
+                XCTAssertTrue(reconnect.waitForExistence(timeout: 5))
                 reconnect.tap()
                 reconnect.doubleTap()
                 XCTAssertTrue(app.buttons["midi.help.open"].waitForExistence(timeout: 5))
-            } else {
-                try voiceOver.enable()
             }
             var transcript: [String] = []
             do {
@@ -424,8 +427,8 @@ final class MidiConnectionHelpTests: XCTestCase {
             attachment.lifetime = .keepAlways
             add(attachment)
             print(name + "\n" + transcript.joined(separator: "\n"))
-            try voiceOver.disable()
         }
+        try voiceOver.disable()
     }
 
     /// VoiceOver reads the status first, then the help button, the selected model and OK, before the model list.
