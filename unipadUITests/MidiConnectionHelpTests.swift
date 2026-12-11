@@ -100,8 +100,56 @@ final class MidiConnectionHelpTests: XCTestCase {
     }
 
     private func reveal(_ element: XCUIElement) {
-        XCTAssertTrue(UITestSupport.scrollIntoView(element, in: helpBody, app: app, maxSwipes: 8),
+        XCTAssertTrue(UITestSupport.scrollIntoView(element, in: helpBody, app: app, maxSwipes: 8,
+                                                 shortDragsOnly: true),
                       "\(element) did not come into view")
+    }
+
+    @MainActor
+    func testHelpBodyMeasurementsAndEveryQuestionAtDefaultTextSize() {
+        checkHelpBodyAndQuestions(largest: false)
+    }
+
+    @MainActor
+    func testHelpBodyMeasurementsAndEveryQuestionAtLargestTextSize() {
+        checkHelpBodyAndQuestions(largest: true)
+    }
+
+    @MainActor
+    private func checkHelpBodyAndQuestions(largest: Bool) {
+        for language in ["en", "ko"] {
+            _ = openSelection(language: language, extra: largest ? [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            ] : [])
+            app.buttons["midi.help.open"].tap()
+            let close = app.buttons["midi.help.close"]
+            XCTAssertTrue(close.waitForExistence(timeout: 3))
+            let title = app.staticTexts["midi.help.title"].frame
+            let body = helpBody.frame
+            // The panel has 16pt top padding and an 8pt outer inset in its parent.
+            let panelTop = title.minY - 16
+            let record = "window=\(app.windows.firstMatch.frame)\n"
+                + "panel=\(body.maxY - panelTop)pt header=\(body.minY - panelTop)pt body=\(body.height)pt\n"
+                + app.debugDescription
+            let attachment = XCTAttachment(string: record)
+            let name = "help-measurements-\(language)-\(largest ? "largest" : "default")"
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            print(name + " " + record.components(separatedBy: "\n").prefix(2).joined(separator: " "))
+            UITestSupport.attachScreenshot(name, to: self)
+            question(1).tap()
+            for number in 1...7 {
+                reveal(question(number))
+                XCTAssertTrue(close.isHittable, "Close stays fixed while reading question \(number)")
+                question(number).tap()
+                UITestSupport.attachScreenshot("help-question-\(number)-\(language)-\(largest)", to: self)
+                // Collapse again so the next question is measured independently.
+                question(number).tap()
+            }
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+        }
     }
 
     @MainActor
@@ -337,6 +385,49 @@ final class MidiConnectionHelpTests: XCTestCase {
 
     // VoiceOver automation is supplied by Xcode 27; older compilers lack it.
     #if compiler(>=6.4)
+    @MainActor
+    func testVoiceOverEntryDiagnostics() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
+        let voiceOver = XCUIDevice.shared.voiceOverService
+        for enabledBeforeEntry in [true, false] {
+            _ = openSelection(language: "en")
+            if enabledBeforeEntry {
+                // Return to Settings first, then open the same screen with VoiceOver already on.
+                UITestSupport.backButton(in: app).tap()
+                try voiceOver.enable()
+                let reconnect = app.buttons["Reconnect Launchpad"]
+                reconnect.tap()
+                reconnect.doubleTap()
+                XCTAssertTrue(app.buttons["midi.help.open"].waitForExistence(timeout: 5))
+            } else {
+                try voiceOver.enable()
+            }
+            var transcript: [String] = []
+            do {
+                transcript.append("current: " + (try voiceOver.currentSpeech().utterance))
+            } catch {
+                transcript.append("current unavailable: \(error)")
+            }
+            let initial = XCTAttachment(string: transcript.joined(separator: "\n"))
+            initial.name = "initial-voiceover-\(enabledBeforeEntry ? "before" : "after")"
+            initial.lifetime = .keepAlways
+            add(initial)
+            for index in 1...8 {
+                let speech = index == 1
+                    ? try VoiceOverReading.firstSpeech { try voiceOver.moveForward().utterance }
+                    : try voiceOver.moveForward().utterance
+                transcript.append("forward \(index): " + speech)
+            }
+            let attachment = XCTAttachment(string: transcript.joined(separator: "\n"))
+            let name = "entry-voiceover-\(enabledBeforeEntry ? "before" : "after")"
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            print(name + "\n" + transcript.joined(separator: "\n"))
+            try voiceOver.disable()
+        }
+    }
+
     /// VoiceOver reads the status first, then the help button, the selected model and OK, before the model list.
     @MainActor
     func testVoiceOverReadsStatusBeforeHelpModelAndList() throws {
