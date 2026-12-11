@@ -115,9 +115,9 @@ final class PlayInputEdgeUITests: XCTestCase {
         menu.tap()
         UITestSupport.setPlayOption("Trace Log", on: true, in: app)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
-        let empty = try settledPads()
+        let empty = try settledTracePads()
         pad(2, 2).tap(); pad(2, 4).tap(); pad(2, 2).tap()
-        let recorded = try settledPads()
+        let recorded = try settledTracePads()
         XCTAssertTrue(zip(recorded.means, empty.means).contains { current, idle in
             zip(current, idle).contains { abs($0 - $1) > 0.5 }
         }, "the test must first draw a visible trace")
@@ -126,7 +126,7 @@ final class PlayInputEdgeUITests: XCTestCase {
         UITestSupport.setPlayOption("Trace Log", on: false, in: app)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
         pad(5, 5).tap()
-        let stopped = try settledPads()
+        let stopped = try settledTracePads()
         UITestSupport.attachScreenshot("trace-after-recording-off", to: self)
         for pad in recorded.means.indices {
             for channel in 0..<3 {
@@ -164,9 +164,9 @@ final class PlayInputEdgeUITests: XCTestCase {
         let clear = app.buttons["clearTraceLog"]
         XCTAssertTrue(clear.exists, "clear all traces must be a separate menu action")
         closeMenu()
-        let idle = try settledPads()
+        let idle = try settledTracePads()
         pad(2, 2).press(forDuration: 0.2, thenDragTo: pad(2, 5))
-        let fixed = try settledPads()
+        let fixed = try settledTracePads()
         UITestSupport.attachScreenshot("slide-off-first-pad-only", to: self)
         menu.tap()
         let panel = app.scrollViews.firstMatch
@@ -175,7 +175,7 @@ final class PlayInputEdgeUITests: XCTestCase {
         clear.tap()
         setSlide(true)
         closeMenu()
-        let cleared = try settledPads()
+        let cleared = try settledTracePads()
         for cell in idle.means.indices {
             for channel in 0..<3 {
                 XCTAssertEqual(cleared.means[cell][channel], idle.means[cell][channel], accuracy: 0.5,
@@ -183,7 +183,7 @@ final class PlayInputEdgeUITests: XCTestCase {
             }
         }
         pad(2, 2).press(forDuration: 0.2, thenDragTo: pad(2, 5))
-        let sliding = try settledPads()
+        let sliding = try settledTracePads()
         UITestSupport.attachScreenshot("slide-on-pads-along-the-drag", to: self)
         let destination = 2 * 8 + 5
         for channel in 0..<3 {
@@ -454,6 +454,13 @@ final class PlayInputEdgeUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Trace digits occupy the pad centre. Sampling the middle tenth keeps their colour from
+    /// being diluted by the empty area of a large iPad pad; lights still use the middle half.
+    @MainActor
+    private func settledTracePads() throws -> PadPixels {
+        try PadPixels.settled(grid, insetFraction: 0.45)
     }
 
     /// The pads' pixels once two consecutive shots agree, so a fading press is not compared.
