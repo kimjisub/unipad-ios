@@ -1,0 +1,6 @@
+- Layar utama baru: ikon di kiri, daftar paket di tengah, detail paket terpilih di kanan.
+- Toko dan Pengaturan terbuka sebagai tab di samping daftar paket. Unduhan tetap berjalan saat ganti tab.
+- Pilih paket untuk mendengar awal Putar Otomatis sebelum memainkannya.
+- Pad bisa ditekan saat suara paket masih dimuat; chain yang tampil dimuat lebih dulu.
+- Status memuat hanya menampilkan persentase; menu main dan pemberitahuannya lebih ringkas.
+- Saat Teks Lebih Besar aktif, ukuran teks berhenti di ukuran standar terbesar agar tata letak tetap rapi.
