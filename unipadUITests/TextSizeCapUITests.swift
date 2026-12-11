@@ -1,5 +1,4 @@
 import XCTest
-import Vision
 
 /// Text that follows the system text size grows up to the largest size without Larger Text and
 /// stops there: the accessibility sizes draw it at that size. This covers the app's own views and
@@ -156,6 +155,8 @@ final class TextSizeCapUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "\(name): settings never opened")
 
         // The settings tab's link title (.subheadline) and subtitle (.caption).
+        // Official Website's single combined StaticText has the whole button's frame. The
+        // Facebook row exposes its two Text frames separately, using the same rowLabel styles.
         // Never tap a link or use the row's minimum height as a text measurement.
         UITestSupport.chooseSettingsCategory("Community", in: app)
         XCTAssertTrue(app.buttons["Community"].isSelected, "\(name): community is not selected")
@@ -174,8 +175,8 @@ final class TextSizeCapUITests: XCTestCase {
         tree.name = "\(name)-community-accessibility"
         tree.lifetime = .keepAlways
         add(tree)
-        heights["settings title"] = try renderedTextHeight("Official Website", in: website, name: name)
-        heights["settings subtitle"] = try renderedTextHeight("Technical Support", in: facebook, name: name)
+        heights["settings title"] = try textHeight("Official Facebook", in: facebook, name: name)
+        heights["settings subtitle"] = try textHeight("Technical Support", in: facebook, name: name)
         UITestSupport.attachScreenshot("\(name)-community", to: self)
 
         // An alert: the one the push identifier row shows.
@@ -219,37 +220,15 @@ final class TextSizeCapUITests: XCTestCase {
         return heights
     }
 
-    /// Prefer the actual Text element. SwiftUI may expose a link as one button with its
-    /// title/value instead; in that case measure the exact words in its rendered screenshot.
-    /// Vision's glyph bounds exclude row padding, the icon and the fixed minimum tap area.
+    /// Measures a separately exposed Text, rejecting the combined element of a whole row.
     @MainActor
-    private func renderedTextHeight(_ text: String, in row: XCUIElement, name: String) throws -> CGFloat {
+    private func textHeight(_ text: String, in row: XCUIElement, name: String) throws -> CGFloat {
         let element = row.staticTexts[text]
-        if element.exists {
-            XCTAssertTrue(UITestSupport.isFullyVisible(element, in: app))
-            let height = element.frame.height
-            XCTAssertGreaterThan(height, 0)
-            XCTAssertLessThan(height, row.frame.height, "\(name): the text element includes the whole row")
-            return height
-        }
-        let screenshot = row.screenshot()
-        let image = try XCTUnwrap(screenshot.image.cgImage)
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["en-US"]
-        request.usesLanguageCorrection = false
-        try VNImageRequestHandler(cgImage: image).perform([request])
-        let results = try XCTUnwrap(request.results)
-        let matches = results.filter { $0.topCandidates(1).first?.string == text }
-        XCTAssertEqual(matches.count, 1, "\(name): expected one rendered \(text), got \(results.compactMap { $0.topCandidates(1).first?.string })")
-        let bounds = try XCTUnwrap(matches.first).boundingBox
-        let height = bounds.height * row.frame.height
+        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(name): no separate \(text) element")
+        XCTAssertTrue(UITestSupport.isFullyVisible(element, in: app))
+        let height = try XCTUnwrap(UITestSupport.currentFrame(of: element)).height
         XCTAssertGreaterThan(height, 0)
-        XCTAssertLessThan(height, row.frame.height, "\(name): measured the row instead of its text")
-        let crop = XCTAttachment(screenshot: screenshot)
-        crop.name = "\(name)-\(text)-glyph-bounds-\(bounds)-height-\(height)pt"
-        crop.lifetime = .keepAlways
-        add(crop)
+        XCTAssertLessThan(height, row.frame.height, "\(name): the text element includes the whole row")
         return height
     }
 }
