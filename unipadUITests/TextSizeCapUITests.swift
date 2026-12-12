@@ -55,8 +55,11 @@ final class TextSizeCapUITests: XCTestCase {
                 XCTAssertLessThan(height("S"), height("L"), "\(item) does not shrink\n\(report)")
                 XCTAssertLessThan(height("XS"), height("L"), "\(item) does not shrink\n\(report)")
             }
-            XCTAssertLessThanOrEqual(height("L"), height("XXL"), "\(item)\n\(report)")
-            XCTAssertLessThanOrEqual(height("XXL"), height("XXXL"), "\(item)\n\(report)")
+            // A fixed button's frame can differ by floating-point rounding as its origin moves.
+            // Text keeps exact ordering; this button-only tolerance is far below a display pixel.
+            let orderingTolerance: CGFloat = buttons.contains(item) ? 1e-9 : 0
+            XCTAssertLessThanOrEqual(height("L"), height("XXL") + orderingTolerance, "\(item)\n\(report)")
+            XCTAssertLessThanOrEqual(height("XXL"), height("XXXL") + orderingTolerance, "\(item)\n\(report)")
             XCTAssertEqual(height("AX1"), height("XXXL"), accuracy: 1, "\(item) grows past the cap\n\(report)")
             XCTAssertEqual(height("AX5"), height("XXXL"), accuracy: 1, "\(item) grows past the cap\n\(report)")
         }
