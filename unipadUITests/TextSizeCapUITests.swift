@@ -50,14 +50,15 @@ final class TextSizeCapUITests: XCTestCase {
             if !buttons.contains(item) {
                 XCTAssertLessThan(height("L"), height("XXXL"), "\(item) does not grow\n\(report)")
             }
+            // A frame can differ by floating-point rounding as its origin moves, so the orderings
+            // that allow equal heights take a tolerance far below a display pixel. Growing and
+            // shrinking stay strict.
+            let orderingTolerance: CGFloat = 1e-9
             if shrinks.contains(item) {
-                XCTAssertLessThanOrEqual(height("XS"), height("S"), "\(item)\n\(report)")
+                XCTAssertLessThanOrEqual(height("XS"), height("S") + orderingTolerance, "\(item)\n\(report)")
                 XCTAssertLessThan(height("S"), height("L"), "\(item) does not shrink\n\(report)")
                 XCTAssertLessThan(height("XS"), height("L"), "\(item) does not shrink\n\(report)")
             }
-            // A fixed button's frame can differ by floating-point rounding as its origin moves.
-            // Text keeps exact ordering; this button-only tolerance is far below a display pixel.
-            let orderingTolerance: CGFloat = buttons.contains(item) ? 1e-9 : 0
             XCTAssertLessThanOrEqual(height("L"), height("XXL") + orderingTolerance, "\(item)\n\(report)")
             XCTAssertLessThanOrEqual(height("XXL"), height("XXXL") + orderingTolerance, "\(item)\n\(report)")
             XCTAssertEqual(height("AX1"), height("XXXL"), accuracy: 1, "\(item) grows past the cap\n\(report)")
@@ -118,7 +119,8 @@ final class TextSizeCapUITests: XCTestCase {
     private func openSettingsAndReturn(_ name: String) {
         UITestSupport.tapOnScreen(app.buttons["gearshape"], in: app)
         XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "\(name): settings never opened")
-        XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.settingsTab(in: app), timeout: 5))
+        XCTAssertTrue(UITestSupport.waitUntilSelected(UITestSupport.settingsTab(in: app), timeout: 5),
+                      "\(name): settings tab is not selected")
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "\(name): library tab never returned")
         XCTAssertTrue(app.buttons["main.guide.getStarted"].waitForExistence(timeout: 10), "\(name): empty list never returned")
     }
@@ -134,7 +136,7 @@ final class TextSizeCapUITests: XCTestCase {
         var heights: [String: CGFloat] = [:]
         let gear = app.buttons["gearshape"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30), "\(name): home never appeared")
-        XCTAssertTrue(UITestSupport.waitUntilHittable(gear, timeout: 5))
+        XCTAssertTrue(UITestSupport.waitUntilHittable(gear, timeout: 5), "\(name): settings button is out of reach")
 
         // A menu the system draws: the sort menu on the home screen.
         let sortNames = UITestSupport.sortMethodNames
@@ -171,9 +173,9 @@ final class TextSizeCapUITests: XCTestCase {
         }
         let website = app.buttons["Official Website"]
         let facebook = app.buttons["Official Facebook"]
-        XCTAssertTrue(website.waitForExistence(timeout: 5))
-        XCTAssertTrue(UITestSupport.isFullyVisible(website, in: app))
-        XCTAssertTrue(UITestSupport.isFullyVisible(facebook, in: app))
+        XCTAssertTrue(website.waitForExistence(timeout: 5), "\(name): no Official Website link")
+        XCTAssertTrue(UITestSupport.isFullyVisible(website, in: app), "\(name): Official Website runs off the screen")
+        XCTAssertTrue(UITestSupport.isFullyVisible(facebook, in: app), "\(name): Official Facebook runs off the screen")
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "\(name)-community-accessibility"
         tree.lifetime = .keepAlways
@@ -186,7 +188,8 @@ final class TextSizeCapUITests: XCTestCase {
         UITestSupport.chooseSettingsCategory("Information", in: app)
         let token = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "FCM Token")).firstMatch
         XCTAssertTrue(UITestSupport.scrollIntoView(token, in: app.scrollViews.containing(
-            NSPredicate(format: "label BEGINSWITH %@", "FCM Token")).firstMatch, app: app, maxSwipes: 5))
+            NSPredicate(format: "label BEGINSWITH %@", "FCM Token")).firstMatch, app: app, maxSwipes: 5),
+                      "\(name): no push identifier row")
         token.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "\(name): no alert")
@@ -194,22 +197,22 @@ final class TextSizeCapUITests: XCTestCase {
         heights["alert message"] = alert.staticTexts["FCM token unavailable"].frame.height
         UITestSupport.attachScreenshot("\(name)-alert", to: self)
         alert.buttons.firstMatch.tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "\(name): the alert did not close")
 
         // The app's own views: the Launchpad screen's status and help.
         UITestSupport.chooseSettingsCategory("Device", in: app)
         let reconnect = app.buttons["Reconnect Launchpad"]
-        XCTAssertTrue(reconnect.waitForExistence(timeout: 10))
+        XCTAssertTrue(reconnect.waitForExistence(timeout: 10), "\(name): no Reconnect Launchpad")
         reconnect.tap()
         let help = app.buttons["midi.help.open"]
-        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        XCTAssertTrue(help.waitForExistence(timeout: 5), "\(name): no help button")
         XCTAssertTrue(UITestSupport.waitUntilHittable(help, timeout: 5), "\(name): help button is out of reach")
         heights["status"] = app.descendants(matching: .any)["midi.status"].frame.height
         heights["help button"] = help.frame.height
         UITestSupport.attachScreenshot("\(name)-launchpad", to: self)
         help.tap()
         let close = app.buttons["midi.help.close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 3))
+        XCTAssertTrue(close.waitForExistence(timeout: 3), "\(name): help never opened")
         XCTAssertTrue(UITestSupport.waitUntilHittable(close, timeout: 5), "\(name): help cannot be closed")
         heights["help status"] = app.staticTexts["midi.help.status"].frame.height
         heights["help title"] = app.staticTexts["midi.help.title"].frame.height
@@ -228,9 +231,9 @@ final class TextSizeCapUITests: XCTestCase {
     private func textHeight(_ text: String, in row: XCUIElement, name: String) throws -> CGFloat {
         let element = row.staticTexts[text]
         XCTAssertTrue(element.waitForExistence(timeout: 5), "\(name): no separate \(text) element")
-        XCTAssertTrue(UITestSupport.isFullyVisible(element, in: app))
-        let height = try XCTUnwrap(UITestSupport.currentFrame(of: element)).height
-        XCTAssertGreaterThan(height, 0)
+        XCTAssertTrue(UITestSupport.isFullyVisible(element, in: app), "\(name): \(text) runs off the screen")
+        let height = try XCTUnwrap(UITestSupport.currentFrame(of: element), "\(name): no frame for \(text)").height
+        XCTAssertGreaterThan(height, 0, "\(name): \(text) has no height")
         XCTAssertLessThan(height, row.frame.height, "\(name): the text element includes the whole row")
         return height
     }
