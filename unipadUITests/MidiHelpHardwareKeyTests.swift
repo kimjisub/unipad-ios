@@ -20,7 +20,7 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
     private var navigationNotification: String!
 
     private struct Labels {
-        let title, model, close, reconnect, confirm, settings: String
+        let title, model, close, reconnect, confirm, settings, noDevice, noDeviceNext: String
 
         init(language: String) {
             let korean = language == "ko"
@@ -30,6 +30,9 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
             reconnect = korean ? "런치패드 다시 연결하기" : "Reconnect Launchpad"
             confirm = korean ? "확인" : "OK"
             settings = korean ? "설정" : "Settings"
+            noDevice = korean ? "런치패드를 찾지 못했어요" : "No Launchpad found"
+            noDeviceNext = korean ? "케이블·어댑터·전원을 확인하고 다시 꽂아 주세요."
+                : "Check the cable, adapter and power, then plug it in again."
         }
     }
 
@@ -143,12 +146,13 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
     }
 
     /// Opens the Launchpad selection screen with Launchpad S saved, then the help.
-    private func openHelp(language: String) -> Labels {
+    private func openHelp(language: String, extra: [String] = [], presentHelp: Bool = true,
+                          beforeReconnect: (() throws -> Void)? = nil) rethrows -> Labels {
         let labels = Labels(language: language)
         app = XCUIApplication()
         app.launchArguments = UITestSupport.launchArguments(
             language: language, locale: language == "ko" ? "ko_KR" : "en_US"
-        ) + ["-LaunchpadConnectMethod", "0"]
+        ) + ["-LaunchpadConnectMethod", "0"] + extra
         let dir = Self.hostKeysDirectory!
         arrivalLog = "\(dir)/arrivals-\(UUID().uuidString)"
         app.launchEnvironment["DYLD_INSERT_LIBRARIES"] = "\(dir)/key-arrival-probe.dylib"
@@ -161,7 +165,12 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
         activate(app.buttons["gearshape"], identifier: "gearshape", label: labels.settings)
         XCTAssertTrue(app.buttons[labels.reconnect].waitForExistence(timeout: 10))
+        try beforeReconnect?()
         activate(app.buttons[labels.reconnect], identifier: "", label: labels.reconnect)
+        if !presentHelp {
+            XCTAssertTrue(app.buttons["midi.help.open"].waitForExistence(timeout: 5))
+            return labels
+        }
         activate(app.buttons["midi.help.open"], identifier: "midi.help.open", label: labels.title)
         XCTAssertTrue(app.buttons["midi.help.close"].waitForExistence(timeout: 5))
         return labels
@@ -204,6 +213,72 @@ final class MidiHelpHardwareKeyTests: XCTestCase {
         #endif
         button.tap()
     }
+
+    #if compiler(>=6.4)
+    @MainActor
+    func testVoiceOverEntryFromFocusedSettingsButton() throws {
+        // Share one session across the four launches, as the existing help reading check does.
+        for language in ["en", "ko"] {
+            for largest in [false, true] {
+                try checkVoiceOverEntry(language: language, largest: largest)
+            }
+        }
+    }
+
+    @MainActor
+    private func checkVoiceOverEntry(language: String, largest: Bool) throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
+        let voiceOver = XCUIDevice.shared.voiceOverService
+        let labels = Labels(language: language)
+        let name = "entry-from-focused-reconnect-\(language)-\(largest ? "largest" : "default")"
+        var setup: [String] = []
+        let extra = largest ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+        _ = try openHelp(language: language, extra: extra, presentHelp: false) {
+            if !voiceOver.isEnabled { try voiceOver.enable() }
+            // Enabling can leave only a system announcement, or no speech at all.
+            var speech = try VoiceOverReading.firstSpeech { try voiceOver.moveForward().utterance }
+            setup.append("first reading: " + speech)
+            for index in 1...12 where !speech.contains(labels.reconnect) {
+                speech = try voiceOver.moveForward().utterance
+                setup.append("forward \(index): " + speech)
+            }
+            let attachment = XCTAttachment(string: setup.joined(separator: "\n"))
+            attachment.name = name + "-settings-focus"
+            attachment.lifetime = .keepAlways
+            self.add(attachment)
+            XCTAssertTrue(speech.contains(labels.reconnect), "Focus must be on Reconnect before its public action")
+        }
+        var transcript: [String] = []
+        var readings: [String] = []
+        var moves: [Int] = []
+        do {
+            let speech = try voiceOver.currentSpeech().utterance
+            transcript.append("current: " + speech)
+            readings.append(speech)
+            moves.append(0)
+        } catch {
+            transcript.append("current unavailable: \(error)")
+        }
+        UITestSupport.attachScreenshot(name + "-initial", to: self)
+        for index in 1...8 {
+            let speech = try voiceOver.moveForward().utterance
+            transcript.append("forward \(index): " + speech)
+            readings.append(speech)
+            moves.append(index)
+        }
+        let attachment = XCTAttachment(string: transcript.joined(separator: "\n"))
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print(name + "\n" + transcript.joined(separator: "\n"))
+        let status = try XCTUnwrap(readings.firstIndex { $0.contains(labels.noDevice) }, transcript.joined(separator: "\n"))
+        XCTAssertLessThanOrEqual(moves[status], 2, "Only Back and the screen title may precede the status")
+        XCTAssertTrue(readings[status].contains(String(labels.noDeviceNext.prefix(20))), "Status and next step stay one element")
+        guard readings.count > status + 2 else { XCTFail("Help and model were not reached after status"); return }
+        XCTAssertTrue(readings[status + 1].contains(labels.title), "Help immediately follows status")
+        XCTAssertTrue(readings[status + 2].contains("Launchpad S"), "The selected model immediately follows help")
+    }
+    #endif
 
     private static let ignoredEscape = "Escape reached the app but the help did not close"
 

@@ -581,14 +581,15 @@ enum UITestSupport {
 
     @discardableResult
     static func scrollIntoView(_ element: XCUIElement, in scrollView: XCUIElement,
-                               app: XCUIApplication, maxSwipes: Int = 6) -> Bool {
+                               app: XCUIApplication, maxSwipes: Int = 6,
+                               shortDragsOnly: Bool = false) -> Bool {
         for _ in 0..<maxSwipes {
             if isFullyVisible(element, in: app, within: scrollView) { return true }
             guard let scrollFrame = currentFrame(of: scrollView),
                   let frame = currentFrame(of: element) else { return false }
             let viewport = scrollFrame.intersection(app.windows.firstMatch.frame)
             guard !viewport.isEmpty else { return false }
-            if let shift = nearbyShift(of: frame, into: viewport) {
+            if let shift = nearbyShift(of: frame, into: viewport, shortDragsOnly: shortDragsOnly) {
                 drag(in: app, by: shift, within: viewport)
             } else if frame.midY < viewport.midY {
                 scrollView.swipeDown(velocity: .slow)
@@ -600,11 +601,14 @@ enum UITestSupport {
     }
 
     /// How far the content must move up (negative: down) to bring a partly hidden element fully
-    /// into `viewport`, or nil when it is too far away for one short drag. A swipe moves a list
+    /// into `viewport`, or nil when it is too far away for one short drag. Short help bodies can
+    /// opt into bounded steps even for distant rows. A swipe moves a list
     /// by about a screen, so an element just past the edge jumps to the other side of the middle
     /// and the next swipe throws it back past the same edge.
-    private static func nearbyShift(of frame: CGRect, into viewport: CGRect) -> CGFloat? {
-        let margin: CGFloat = 16
+    private static func nearbyShift(of frame: CGRect, into viewport: CGRect,
+                                    shortDragsOnly: Bool = false) -> CGFloat? {
+        // Center a nearly full-height row instead of alternating between its edges.
+        let margin: CGFloat = shortDragsOnly ? min(16, max(0, (viewport.height - frame.height) / 2)) : 16
         let shift: CGFloat
         if frame.maxY > viewport.maxY {
             shift = frame.maxY - viewport.maxY + margin
@@ -613,7 +617,9 @@ enum UITestSupport {
         } else {
             return nil
         }
-        return abs(shift) <= viewport.height * 0.6 ? shift : nil
+        let limit = viewport.height * 0.6
+        if shortDragsOnly { return min(max(shift, -limit), limit) }
+        return abs(shift) <= limit ? shift : nil
     }
 
     /// Drags the content shown in `viewport` up by `distance` points and holds before lifting the
