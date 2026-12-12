@@ -42,6 +42,12 @@ static void receive(const MIDIEventList *list, void *refCon) {
     pthread_mutex_lock(&arrivalsLock);
     const MIDIEventPacket *packet = &list->packet[0];
     for (UInt32 i = 0; i < list->numPackets; i++) {
+        // Preserve SysEx fragments as well as lights, with arrival times, for mode-order checks.
+        struct timespec received;
+        clock_gettime(CLOCK_MONOTONIC, &received);
+        fprintf(stderr, "midi-received %.9f", received.tv_sec + received.tv_nsec / 1e9);
+        for (UInt32 w = 0; w < packet->wordCount; w++) fprintf(stderr, " %08X", packet->words[w]);
+        fprintf(stderr, "\n");
         for (UInt32 w = 0; w < packet->wordCount; w++) {
             UInt32 word = packet->words[w];
             if (word >> 28 == 0x2) fprintf(arrivals, "%02X %02X %02X\n", (word >> 16) & 0xFF, (word >> 8) & 0xFF, word & 0xFF);
