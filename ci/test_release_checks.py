@@ -177,6 +177,21 @@ class ResultTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "required test did not run"):
                     verify_results(summary, {"testNodes": nodes}, required)
 
+    def test_release_plans_require_both_temporary_store_notice_languages(self):
+        expected = {"TemporaryStoreNoticeUITests/" + method + "()" for method in (
+            "testNoticeIsOneLineAndCloses", "testNoticeIsOneLineAndClosesInKorean")}
+        for plan in ("ReleaseFeatures", "IPadReleaseFeatures"):
+            required = required_ui_tests(plan)
+            with self.subTest(plan=plan):
+                self.assertTrue(expected <= set(required), f"{plan} omits temporary store notice checks")
+            for missing in expected:
+                with self.subTest(plan=plan, missing=missing):
+                    nodes = [{"nodeType": "Test Case", "nodeIdentifier": name, "result": "Passed"}
+                             for name in required if name != missing]
+                    summary = dict(totalTestCount=len(nodes), passedTests=len(nodes), failedTests=0, skippedTests=0)
+                    with self.assertRaisesRegex(ValueError, "required test did not run"):
+                        verify_results(summary, {"testNodes": nodes}, required)
+
     def test_release_unit_plan_requires_the_new_regression_suites(self):
         expected = {"PlayOptionThemeTests", "ThemeGuideLinkTests", "ThemeMetadataTests",
                     "StatusBarOverlapTests", "ReleaseTestSoundLoadGateTests"}

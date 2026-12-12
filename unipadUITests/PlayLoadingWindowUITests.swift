@@ -32,23 +32,44 @@ final class PlayLoadingWindowUITests: XCTestCase {
         let playButton = app.buttons[play].firstMatch
         if playButton.waitForExistence(timeout: 5) { playButton.tap() } else { title.tap() }
 
-        // The window shows only until the pads appear, so it is looked for without waiting.
-        let bar = app.progressIndicators.firstMatch
-        let grid = app.otherElements["playPadGrid"]
+        // The window shows only until the pads appear. Capture the whole hierarchy so that
+        // its bar, frame and text all describe the same screen, even if loading then finishes.
         let deadline = Date().addingTimeInterval(60)
-        var seen = false
-        while !seen, !grid.exists, Date() < deadline {
-            seen = bar.exists
+        var snapshot: XCUIElementSnapshot?
+        var bar: XCUIElementSnapshot?
+        while Date() < deadline {
+            let current = try app.snapshot()
+            snapshot = current
+            let elements = elements(in: current)
+            bar = elements.first {
+                $0.elementType == .progressIndicator && $0.identifier == "packLoadingProgress"
+                    && !$0.frame.isEmpty
+            }
+            if bar != nil || elements.contains(where: { $0.identifier == "playPadGrid" }) { break }
         }
-        XCTAssertTrue(seen, "the loading window never appeared")
-        UITestSupport.attachScreenshot("loading-\(language)", to: self)
+        if let snapshot {
+            let hierarchy = XCTAttachment(string: String(describing: snapshot.dictionaryRepresentation))
+            hierarchy.name = "loading-hierarchy-\(language)"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+        }
+        guard let snapshot, let bar else {
+            XCTFail("the loading window never appeared")
+            return
+        }
         // The window is 280 wide around the bar; anything written above or below it is in here.
         let window = bar.frame.insetBy(dx: -24, dy: -60)
-        let words = app.staticTexts.allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.intersects(window) }
+        let words = elements(in: snapshot)
+            .filter { $0.elementType == .staticText && $0.frame.intersects(window) }
             .map(\.label)
-        XCTAssertTrue(bar.exists, "the pack finished loading before the window could be read")
         XCTAssertEqual(words, [], "the loading window says more than its bar")
+        // This later image is context; the attached hierarchy above is what was inspected.
+        UITestSupport.attachScreenshot("loading-\(language)", to: self)
         XCTAssertTrue(app.otherElements["playPadGrid"].waitForExistence(timeout: 120), "the pack never opened")
+    }
+
+    @MainActor
+    private func elements(in snapshot: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
+        [snapshot] + snapshot.children.flatMap { elements(in: $0) }
     }
 }

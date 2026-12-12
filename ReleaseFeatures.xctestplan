@@ -201,6 +201,9 @@
             ]
           },
           {
+            "name": "TemporaryStoreNoticeUITests"
+          },
+          {
             "name": "TextSizeCapUITests"
           }
         ]
