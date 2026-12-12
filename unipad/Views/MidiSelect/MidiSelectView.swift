@@ -18,7 +18,7 @@ struct MidiSelectView: View {
     @State private var linkFailed = false
     @State private var padPulse = 0
     @State private var showingPadPulse = false
-    @AccessibilityFocusState private var focusedModel: Int?
+    @State private var pendingModelFocusRequest: Int?
     @ScaledMetric(relativeTo: .subheadline) private var statusFontSize: CGFloat = 15
 
     private var selectedIndex: Int { selection.selectedIndex }
@@ -194,6 +194,7 @@ struct MidiSelectView: View {
                     case .chooseModel:
                         highlightingModels = true
                         modelSelectionRequest += 1
+                        pendingModelFocusRequest = modelSelectionRequest
                     }
                 } label: {
                     ZStack {
@@ -287,13 +288,15 @@ struct MidiSelectView: View {
                     ForEach(midiDevices) { device in
                         DeviceCardView(
                             device: device,
-                            isSelected: device.id == selectedIndex
+                            isSelected: device.id == selectedIndex,
+                            focusRequest: device.id == midiDevices.first?.id ? pendingModelFocusRequest : nil,
+                            onFocus: { pendingModelFocusRequest = nil }
                         ) {
                             selection.selectModel(device.id)
                             highlightingModels = false
+                            pendingModelFocusRequest = nil
                         }
                         .id(device.id)
-                        .accessibilityFocused($focusedModel, equals: device.id)
                     }
                 }
                 .padding(16)
@@ -308,8 +311,6 @@ struct MidiSelectView: View {
             .onChange(of: modelSelectionRequest) { _, _ in
                 guard let first = midiDevices.first?.id else { return }
                 proxy.scrollTo(first, anchor: .top)
-                // Materialize the first lazy card before moving VoiceOver to it.
-                DispatchQueue.main.async { focusedModel = first }
             }
         }
     }
@@ -398,7 +399,10 @@ private final class MidiSelectListener: MidiManagerListener {
 private struct DeviceCardView: View {
     let device: MidiDevice
     let isSelected: Bool
+    let focusRequest: Int?
+    let onFocus: () -> Void
     let action: () -> Void
+    @AccessibilityFocusState private var isFocused: Bool
 
     var body: some View {
         Button(action: action) {
@@ -434,6 +438,15 @@ private struct DeviceCardView: View {
                     .stroke(isSelected ? AppColors.blue : .clear, lineWidth: 2)
             )
             .animation(.easeInOut(duration: 0.3), value: isSelected)
+        }
+        .accessibilityFocused($isFocused)
+        .task(id: focusRequest) {
+            guard focusRequest != nil else { return }
+            // The lazy card owns the focus request once its actual button has appeared.
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            isFocused = true
+            onFocus()
         }
     }
 }
