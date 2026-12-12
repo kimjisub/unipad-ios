@@ -34,13 +34,13 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testProMK3InputAndLightsReturnAfterUnpluggingDuringPlay() throws {
-        try checkInputAndLightsAfterUnplugging(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3")
+        try checkInputAndLightsAfterUnplugging(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3", archive: "VirtualMIDI")
     }
 
     @MainActor
-    private func checkInputAndLightsAfterUnplugging(deviceName: String, driverName: String) throws {
+    private func checkInputAndLightsAfterUnplugging(deviceName: String, driverName: String, archive: String? = nil) throws {
         continueAfterFailure = false
-        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "unplug")
+        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "unplug", archive: archive)
         let arrivals = device.folder.appendingPathComponent("arrivals")
         func received() throws -> [String] {
             try String(contentsOf: arrivals, encoding: .utf8).split(separator: "\n").map(String.init)
@@ -102,12 +102,12 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testProMK3InputAndLightsReturnAfterHome() throws {
-        try checkInputAndLightsAfterHome(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3")
+        try checkInputAndLightsAfterHome(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3", archive: "VirtualMIDI")
     }
 
     @MainActor
-    private func checkInputAndLightsAfterHome(deviceName: String, driverName: String) throws {
-        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "home-return")
+    private func checkInputAndLightsAfterHome(deviceName: String, driverName: String, archive: String? = nil) throws {
+        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "home-return", archive: archive)
         let arrivalsURL = device.folder.appendingPathComponent("arrivals")
         for (step, note) in [UInt32(81), 82, 83].enumerated() {
             if step > 0 {
@@ -160,7 +160,7 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testLaunchpadProMK3SecondPortPressesReleasesAndSelectsAChain() throws {
-        let idle = try openPlayScreen(device: "LPProMK3 MIDI", connectedAs: "Launchpad Pro MK3", picture: "pro-mk3")
+        let idle = try openPlayScreen(device: "LPProMK3 MIDI", connectedAs: "Launchpad Pro MK3", picture: "pro-mk3", archive: "VirtualMIDI")
         try device.send(0x90, 81, 100, port: 1)
         XCTAssertEqual(try waitForLitPads(["1,1"], comparedWith: idle, picture: "pro-mk3-1-note-on"), ["1,1"],
                        "a note on from the second port did not press the top-left pad")
