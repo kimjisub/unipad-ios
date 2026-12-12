@@ -6,10 +6,12 @@ import UIKit
 #endif
 
 /// Holds only the isolated sound-failure UI fixture, on the loader's worker, until connection
-/// help is on screen. No file count or decoding duration establishes the ordering.
+/// screen is on top and Play has relinquished the performance. No file count or decoding duration establishes the ordering.
 nonisolated final class ReleaseTestSoundLoadGate: @unchecked Sendable {
     private let condition = NSCondition()
     private var released = false
+    private var connectionScreenIsVisible = false
+    private var playIsCovered = false
     private var phase = "waiting"
     private let started = ProcessInfo.processInfo.systemUptime
     private var events: [String] = []
@@ -40,18 +42,30 @@ nonisolated final class ReleaseTestSoundLoadGate: @unchecked Sendable {
         while !released { condition.wait() }
     }
 
-    func connectionHelpAppeared() {
-        condition.lock()
-        defer { condition.unlock() }
-        guard !released else { return }
-        record(phase == "holding" ? "released-under-help" : "help-before-load")
+    func connectionScreenAppeared() {
+        condition.withLock {
+            connectionScreenIsVisible = true
+            releaseWhenCovered()
+        }
+    }
+
+    func playScreenCovered() {
+        condition.withLock {
+            playIsCovered = true
+            releaseWhenCovered()
+        }
+    }
+
+    private func releaseWhenCovered() {
+        guard !released, connectionScreenIsVisible, playIsCovered else { return }
+        record(phase == "holding" ? "released-under-screen" : "screen-before-load")
         released = true
         condition.broadcast()
     }
 
     func completed(failed: Bool, covered: Bool) {
         condition.withLock {
-            record(phase == "released-under-help" && failed && covered ? "failed-under-cover" : "unexpected-completion")
+            record(phase == "released-under-screen" && failed && covered ? "failed-under-cover" : "unexpected-completion")
         }
     }
 

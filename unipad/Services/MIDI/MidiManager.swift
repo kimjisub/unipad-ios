@@ -37,6 +37,8 @@ final class MidiManager: ObservableObject {
     @Published private(set) var connectedDeviceName: String?
     @Published private(set) var debugLog: [String] = []
     @Published private(set) var connectionReport = MidiConnectionReport()
+    /// Only the connection screen subscribes to per-press feedback. Other observers keep the first-input report.
+    let padPresses = PassthroughSubject<Void, Never>()
     /// The driver type discovery chose for the current connection, the keyboard fallback when no model matched.
     /// A model applied by hand replaces the driver but keeps this, so `overrideDriver` can tell a different
     /// model chosen by hand (recorded in the connection report) from the detected one.
@@ -281,7 +283,13 @@ final class MidiManager: ObservableObject {
 
     // MARK: - Device Discovery
 
-    func scanForDevices() {
+    /// Explicit discovery never replaces a device that is already connected, including a keyboard.
+    func reconnect() {
+        guard connectedSource == 0 else { return }
+        scanForDevices(preservingStatusWhenEmpty: true)
+    }
+
+    func scanForDevices(preservingStatusWhenEmpty: Bool = false) {
         let sourceCount = MIDIGetNumberOfSources()
         let destCount = MIDIGetNumberOfDestinations()
 
@@ -316,7 +324,7 @@ final class MidiManager: ObservableObject {
         }
 
         guard let best else {
-            connectionReport.openFailedDeviceRemoved()
+            if !preservingStatusWhenEmpty { connectionReport.openFailedDeviceRemoved() }
             return
         }
         if connectedSource != 0 {
@@ -647,11 +655,11 @@ final class MidiManager: ObservableObject {
         driver = newDriver
     }
 
-    /// Records the first pad press of a connection. Later presses leave the published report alone,
-    /// so observers are not woken on every press.
+    /// Records the first pad press once; only the connection screen receives subsequent pulse events.
     func notePadPress() {
-        guard connectionReport.awaitsPadInput else { return }
-        connectionReport.padPressed()
+        guard connectionReport.phase == .connected else { return }
+        padPresses.send()
+        if connectionReport.awaitsPadInput { connectionReport.padPressed() }
     }
 
     func removeController(_ target: MidiController) {
