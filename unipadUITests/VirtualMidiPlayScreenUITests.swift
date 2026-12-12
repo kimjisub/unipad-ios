@@ -29,8 +29,18 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testLaunchpadInputAndLightsReturnAfterUnpluggingDuringPlay() throws {
+        try checkInputAndLightsAfterUnplugging(deviceName: "Launchpad MK2", driverName: "Launchpad MK2")
+    }
+
+    @MainActor
+    func testProMK3InputAndLightsReturnAfterUnpluggingDuringPlay() throws {
+        try checkInputAndLightsAfterUnplugging(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3")
+    }
+
+    @MainActor
+    private func checkInputAndLightsAfterUnplugging(deviceName: String, driverName: String) throws {
         continueAfterFailure = false
-        let idle = try openPlayScreen(device: "Launchpad MK2", connectedAs: "Launchpad MK2", picture: "unplug")
+        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "unplug")
         let arrivals = device.folder.appendingPathComponent("arrivals")
         func received() throws -> [String] {
             try String(contentsOf: arrivals, encoding: .utf8).split(separator: "\n").map(String.init)
@@ -51,10 +61,10 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
             try expectReply("90 51 03", after: before)
             try device.run("close")
             XCTAssertThrowsError(try device.send(0x90, 81, 0), "input must be unavailable after endpoint removal")
-            waitForConnectionBannerToGo("MIDI disconnected: Launchpad MK2")
+            waitForConnectionBannerToGo("MIDI disconnected: \(driverName)")
             XCTAssertEqual(try waitForLitPads([], comparedWith: idle, picture: "unplug-\(cycle)-disconnected"), [])
             let reconnectStart = try received().count
-            try device.run("open Launchpad MK2")
+            try device.run("open \(deviceName)")
             // New initialization messages prove the app found the new destination.
             // Do not leave play, rescan manually, or relaunch to make it recover.
             let deadline = Date().addingTimeInterval(10)
@@ -62,7 +72,7 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.05)
             }
             XCTAssertGreaterThan(try received().count, reconnectStart, "the app never initialized the recreated endpoint")
-            waitForConnectionBannerToGo("MIDI connected: Launchpad MK2")
+            waitForConnectionBannerToGo("MIDI connected: \(driverName)")
             XCTAssertTrue(grid.exists)
             XCTAssertFalse(app.buttons["gearshape"].exists, "the app left play during reconnect")
             let beforePress = try received().count
@@ -87,7 +97,18 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testLaunchpadInputAndLightsReturnAfterHome() throws {
-        let idle = try openPlayScreen(device: "Launchpad MK2", connectedAs: "Launchpad MK2", picture: "home-return")
+        try checkInputAndLightsAfterHome(deviceName: "Launchpad MK2", driverName: "Launchpad MK2")
+    }
+
+    @MainActor
+    func testProMK3InputAndLightsReturnAfterHome() throws {
+        try checkInputAndLightsAfterHome(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3")
+    }
+
+    @MainActor
+    private func checkInputAndLightsAfterHome(deviceName: String, driverName: String) throws {
+        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "home-return")
+        let arrivalsURL = device.folder.appendingPathComponent("arrivals")
         for (step, note) in [UInt32(81), 82, 83].enumerated() {
             if step > 0 {
                 XCUIDevice.shared.press(.home)
@@ -96,11 +117,23 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
                 }, object: app)
                 XCTAssertEqual(XCTWaiter().wait(for: [background], timeout: 10), .completed)
                 UITestSupport.attachScreenshot("home-return-\(step)-home", to: self)
+                let beforeReturn = try String(contentsOf: arrivalsURL, encoding: .utf8).split(separator: "\n").count
                 app.activate()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
                 XCTAssertTrue(grid.waitForExistence(timeout: 10))
+                let expected = Set((1...8).flatMap { row in
+                    (1...8).map { column in String(format: "90 %02X 00", row * 10 + column) }
+                })
+                let deadline = Date().addingTimeInterval(5)
+                var redrawn = Set<String>()
+                repeat {
+                    redrawn = Set(try String(contentsOf: arrivalsURL, encoding: .utf8)
+                        .split(separator: "\n").dropFirst(beforeReturn).map(String.init))
+                    if expected.isSubset(of: redrawn) { break }
+                    Thread.sleep(forTimeInterval: 0.05)
+                } while Date() < deadline
+                XCTAssertTrue(expected.isSubset(of: redrawn), "returning to play did not redraw every pad before fresh input")
             }
-            let arrivalsURL = device.folder.appendingPathComponent("arrivals")
             let previous = try String(contentsOf: arrivalsURL, encoding: .utf8).split(separator: "\n").count
             try device.send(0x90, note, 100)
             XCTAssertEqual(try waitForLitPads(["1,\(step + 1)"], comparedWith: idle, picture: "home-return-\(step)-pressed"),

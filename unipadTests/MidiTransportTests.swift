@@ -4,6 +4,106 @@ import Testing
 @testable import unipad
 
 struct MidiTransportTests {
+    enum MK3Completion: CaseIterable { case normal, failed, missing }
+
+    /// Keep the real driver and send adapter; replace only the CoreMIDI boundary.
+    @MainActor
+    @Test(arguments: MK3Completion.allCases)
+    func proMK3InitializationAndBurstLightsKeepOrder(completion: MK3Completion) async throws {
+        let sent = Capture()
+        let requests = HeldSysExRequests()
+        defer { requests.finishAll() }
+        let output = MidiOutputQueue(sysexSend: { request in
+            sent.record(Array(UnsafeBufferPointer(start: request.pointee.data, count: Int(request.pointee.bytesToSend))))
+            switch completion {
+            case .normal: request.pointee.completionProc(request)
+            case .failed: return -10843
+            case .missing: requests.add(request)
+            }
+            return noErr
+        }, noteSend: { bytes, _, _ in sent.record(bytes) })
+        let adapter = MidiManagerSendAdapter(output: output, port: 1, destination: 1, sysexDestination: 1,
+                                             onFailure: { _ in sent.add("error") })
+        let driver = LaunchpadProMK3Driver()
+        driver.sendSignalListener = adapter
+        output.initialize(driver) { sent.add("ready") }
+        var lights: [[UInt8]] = []
+        for _ in 0..<16 {
+            for velocity: UInt8 in [5, 0, 9, 0] {
+                driver.sendPadLed(x: 0, y: 0, velocity: Int(velocity))
+                driver.sendChainLed(c: 1, velocity: Int(velocity))
+                lights += [[0x90, 81, velocity], [0xB0, 79, velocity]]
+            }
+        }
+        output.enqueue { done in sent.add("drained"); done() }
+        try await sent.waitForValue("drained")
+        let modes: [[UInt8]] = [
+            [0xF0, 0, 0x20, 0x29, 2, 0x0E, 0x10, 0, 0xF7],
+            [0xF0, 0, 0x20, 0x29, 2, 0x0E, 0x0E, 1, 0xF7],
+        ]
+        #expect(sent.messages == modes + lights)
+        #expect(sent.values.filter { $0 == "error" }.count == (completion == .failed ? 2 : 0))
+        let ready = try #require(sent.time("ready"))
+        #expect(ready - sent.messageTimes[1] >= 0.5)
+        #expect(sent.messageTimes[2] >= ready)
+        if completion == .missing {
+            #expect(ready - sent.messageTimes[1] >= 1.5, "missing completion still settles after its deadline")
+            requests.finishAll()
+            output.enqueue { done in sent.add("after late completion"); done() }
+            try await sent.waitForValue("after late completion")
+            #expect(sent.messages == modes + lights)
+        }
+        print("Pro MK3 \(completion): \(sent.messages.map { $0.map { String(format: "%02X", $0) }.joined(separator: " ") })")
+        withExtendedLifetime(adapter) {}
+    }
+
+    @MainActor
+    @Test func proMK3ReconnectRejectsTheOldModeCompletion() async throws {
+        let sent = Capture()
+        let requests = HeldSysExRequests()
+        defer { requests.finishAll() }
+        let output = MidiOutputQueue(sysexSend: { request in
+            #expect(request.pointee.destination == (requests.count == 0 ? 1 : 2))
+            requests.add(request)
+            sent.record(Array(UnsafeBufferPointer(start: request.pointee.data, count: Int(request.pointee.bytesToSend))))
+            return noErr
+        }, noteSend: { bytes, _, destination in
+            #expect(destination == 2, "a queued light from the removed endpoint must be discarded")
+            sent.record(bytes)
+        })
+        let adapter = MidiManagerSendAdapter(output: output, port: 1, destination: 1, sysexDestination: 1,
+                                             onFailure: { _ in sent.add("error") })
+        let driver = LaunchpadProMK3Driver()
+        driver.sendSignalListener = adapter
+        output.initialize(driver) { sent.add("old ready") }
+        driver.sendPadLed(x: 0, y: 0, velocity: 5)
+        try await sent.waitForCount(1)
+        output.reset()
+        let replacementAdapter = MidiManagerSendAdapter(output: output, port: 2, destination: 2, sysexDestination: 2,
+                                                        onFailure: { _ in sent.add("error") })
+        let replacement = LaunchpadProMK3Driver()
+        replacement.sendSignalListener = replacementAdapter
+        output.initialize(replacement) { sent.add("new ready") }
+        replacement.sendPadLed(x: 0, y: 0, velocity: 9)
+        try await sent.waitForCount(2)
+        requests.finish(at: 0)
+        // Drain all queue work triggered by the stale callback without releasing the new send.
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(requests.count == 2)
+        #expect(!sent.values.contains("old ready"))
+        #expect(!sent.values.contains("new ready"))
+        requests.finish(at: 1)
+        try await sent.waitForCount(3)
+        requests.finish(at: 2)
+        output.enqueue { done in sent.add("drained"); done() }
+        try await sent.waitForValue("drained")
+        let modes = try #require(driver.getInitSysEx()).messages
+        #expect(sent.messages == [modes[0]] + modes + [[0x90, 81, 9]])
+        #expect(!sent.values.contains("old ready"))
+        #expect(try #require(sent.time("new ready")) - sent.messageTimes[2] >= 0.5)
+        withExtendedLifetime((adapter, replacementAdapter)) {}
+    }
+
     /// Exercise the stock driver and the manager's actual send adapter, replacing only CoreMIDI.
     @MainActor
     @Test func proInitializationSendsEveryModeBeforeTheReadyCallback() async throws {
