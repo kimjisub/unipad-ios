@@ -185,7 +185,13 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
             XCTAssertTrue(UITestSupport.waitUntilHittable(firstModel, timeout: 5),
                           "the activation must reveal the first model before focus is checked")
             UITestSupport.attachScreenshot("choose-model-activated-\(language)", to: self)
-            let focused = try service.currentSpeech().utterance
+            // The app hands focus over once VoiceOver has finished the activation.
+            var focused = try service.currentSpeech().utterance
+            let focusDeadline = Date().addingTimeInterval(3)
+            while !focused.contains("Launchpad S"), Date() < focusDeadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+                focused = try service.currentSpeech().utterance
+            }
             UITestSupport.attachText(focused, name: "choose-model-voiceover-focus-\(language)", to: self)
             XCTAssertTrue(focused.contains("Launchpad S"), "the first model must receive VoiceOver focus: \(focused)")
             return

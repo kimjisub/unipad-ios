@@ -443,9 +443,16 @@ private struct DeviceCardView: View {
         .task(id: focusRequest) {
             guard focusRequest != nil else { return }
             // The lazy card owns the focus request once its actual button has appeared.
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            isFocused = true
+            // VoiceOver keeps focus on the button it just activated until that activation
+            // settles, which undoes an immediate move, so hand focus over after it and
+            // repeat briefly until VoiceOver reports the card as focused.
+            if UIAccessibility.isVoiceOverRunning {
+                for _ in 0..<5 where !isFocused {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled else { return }
+                    isFocused = true
+                }
+            }
             onFocus()
         }
     }
