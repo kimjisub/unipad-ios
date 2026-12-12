@@ -46,10 +46,16 @@ final class MidiConnectionHelpTests: XCTestCase {
                 XCTAssertTrue(UITestSupport.isFullyVisible(app.staticTexts["midi.model.name"], in: app))
                 XCTAssertGreaterThanOrEqual(app.staticTexts["midi.model.name"].frame.height, 16,
                                             "the selected model name must show a whole line")
-                for control in [action, guide, app.buttons["midi.confirm"]] {
+                let controls = [action, guide, app.buttons["midi.confirm"]]
+                for control in controls {
                     XCTAssertTrue(UITestSupport.isFullyVisible(control, in: app), "hidden control: \(control)")
                     XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+                    XCTAssertGreaterThanOrEqual(control.frame.width, 44)
                 }
+                let bounds = controls.map { ["name": $0.identifier, "bounds": String(describing: $0.frame)] }
+                let measured = try JSONSerialization.data(withJSONObject: bounds, options: [.sortedKeys, .prettyPrinted])
+                UITestSupport.attachText(String(decoding: measured, as: UTF8.self),
+                    name: "connection-controls-\(language)-\(large ? "largest" : "normal")", to: self)
                 action.tap()
                 let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: action)
                 XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
