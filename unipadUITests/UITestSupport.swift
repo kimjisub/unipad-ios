@@ -842,7 +842,9 @@ enum UITestSupport {
     @MainActor static func assertDrawnText(_ expected: String, in app: XCUIApplication,
                                            languages: [String], name: String, to testCase: XCTestCase,
                                            file: StaticString = #filePath, line: UInt = #line) throws {
-        let image = try XCTUnwrap(app.screenshot().image.cgImage, file: file, line: line)
+        // A resized iPad window reports local coordinates to app.screenshot(); the screen
+        // capture matches the visible window and the evidence attached by these checks.
+        let image = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage, file: file, line: line)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = languages

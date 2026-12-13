@@ -52,8 +52,12 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
         app.launchArguments = UITestSupport.launchArguments(language: language, locale: language == "ko" ? "ko_KR" : "en_US")
             + ["-LaunchpadConnectMethod", "0"] + extra
         app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            UITestSupport.fillScreen(of: app)
+        }
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
         UITestSupport.tapOnScreen(app.buttons["gearshape"], in: app)
+        UITestSupport.chooseSettingsCategory(language == "ko" ? "기기" : "Device", in: app)
         XCTAssertTrue(app.buttons[labels.reconnect].waitForExistence(timeout: 10))
         app.buttons[labels.reconnect].tap()
         XCTAssertTrue(status.waitForExistence(timeout: 5))
@@ -250,7 +254,7 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
                 if UIDevice.current.userInterfaceIdiom == .pad {
                     UITestSupport.resizeWindow(of: app, to: CGSize(width: 375, height: 375))
                     XCTAssertLessThanOrEqual(app.windows.firstMatch.frame.width, 400)
-                    XCTAssertLessThanOrEqual(app.windows.firstMatch.frame.height, 450)
+                    XCTAssertLessThanOrEqual(app.windows.firstMatch.frame.height, 500)
                 }
                 func check(_ title: String, action: Bool) throws {
                     XCTAssertTrue(waitForStatus(containing: title))

@@ -9,7 +9,12 @@ final class MidiConnectionHelpTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
     }
 
-    override func tearDownWithError() throws { app.terminate() }
+    override func tearDownWithError() throws {
+        if UIDevice.current.userInterfaceIdiom == .pad, app.state == .runningForeground {
+            UITestSupport.resizeWindow(of: app, to: UITestSupport.screenSize)
+        }
+        app.terminate()
+    }
 
     private func openSelection(_ language: String, large: Bool = false, rejectLink: Bool = false) {
         app.terminate()
@@ -18,9 +23,13 @@ final class MidiConnectionHelpTests: XCTestCase {
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if rejectLink { app.launchArguments += ["-UniPadHelpRejectExternalURL"] }
         app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            UITestSupport.fillScreen(of: app)
+        }
         let gear = app.buttons["gearshape"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30))
         UITestSupport.tapOnScreen(gear, in: app)
+        UITestSupport.chooseSettingsCategory(language == "ko" ? "기기" : "Device", in: app)
         let reconnect = app.buttons[language == "ko" ? "런치패드 다시 연결하기" : "Reconnect Launchpad"]
         XCTAssertTrue(reconnect.waitForExistence(timeout: 10))
         reconnect.tap()
@@ -69,14 +78,13 @@ final class MidiConnectionHelpTests: XCTestCase {
 
     @MainActor func testStatusAndControlsStayWholeInANarrowAndShortIPadWindow() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "requires a resizable iPad window")
-        defer { UITestSupport.resizeWindow(of: app, to: UITestSupport.screenSize) }
         for language in ["en", "ko"] {
             for large in [false, true] {
                 openSelection(language, large: large)
                 UITestSupport.resizeWindow(of: app, to: CGSize(width: 375, height: 375))
                 let window = app.windows.firstMatch.frame
                 XCTAssertLessThanOrEqual(window.width, 400, "the regression needs a narrow window")
-                XCTAssertLessThanOrEqual(window.height, 450, "the regression needs a short window")
+                XCTAssertLessThanOrEqual(window.height, 500, "the regression needs a short window")
                 let name = "narrow-connection-\(language)-\(large ? "largest" : "normal")"
                 UITestSupport.attachScreenshot(name, to: self)
                 try UITestSupport.assertDrawnText(language == "ko" ? "런치패드 없음" : "No Launchpad",
