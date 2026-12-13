@@ -200,6 +200,8 @@ final class AutoPlayRelaunchUITests: XCTestCase {
     @MainActor
     private func checkAutoplayAfterReturningToPartialStep(awayFor seconds: TimeInterval) throws {
         try withPlayScreen(library: "step-return", title: "Step Return Fixture") { app, grid, idle in
+            let idleFrame = grid.frame
+            UITestSupport.attachScreenshot("step-return-00-idle", to: self)
             choose("Step", app: app)
             pressTopRow(grid, columns: 0..<2)
             UITestSupport.attachScreenshot("step-return-01-partly-pressed", to: self)
@@ -207,7 +209,8 @@ final class AutoPlayRelaunchUITests: XCTestCase {
             XCUIDevice.shared.press(.home)
             Thread.sleep(forTimeInterval: seconds)
             app.activate()
-            XCTAssertTrue(grid.waitForExistence(timeout: 15))
+            waitForPadComparison(in: app, grid: grid, expectedFrame: idleFrame)
+            UITestSupport.attachScreenshot("step-return-02-before-play", to: self)
             XCTAssertEqual(try PadPixels.settled(grid).changedPads(comparedWith: idle), [],
                            "Leaving the app must clear the guides and lights until Play")
             let resume = app.buttons["play.fill"]
@@ -246,8 +249,43 @@ final class AutoPlayRelaunchUITests: XCTestCase {
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
         let grid = app.otherElements["playPadGrid"]
-        XCTAssertTrue(grid.waitForExistence(timeout: 15))
+        waitForPadComparison(in: app, grid: grid)
         try body(app, grid, try PadPixels.settled(grid))
+    }
+
+    /// Accessibility can expose the final grid while iPadOS is still compositing the app's
+    /// return animation. Activate the window through unused space, then wait for its system
+    /// overlay to go. Readiness never depends on whether a pad is lit.
+    @MainActor
+    private func waitForPadComparison(in app: XCUIApplication, grid: XCUIElement, expectedFrame: CGRect? = nil) {
+        let settled = UITestSupport.waitForSettledFrame(timeout: 15,
+            waitForArrival: { grid.waitForExistence(timeout: $0) },
+            frame: {
+                guard app.state == .runningForeground, grid.isHittable,
+                      let frame = UITestSupport.currentFrame(of: grid), !frame.isEmpty,
+                      expectedFrame == nil || frame == expectedFrame else { return nil }
+                return frame
+            })
+        if !settled { UITestSupport.attachScreenshot("pad-comparison-window-not-ready", to: self) }
+        XCTAssertTrue(settled, "The foreground pad grid must settle at its original position before comparing pixels")
+
+        if UITestSupport.isPad {
+            // As in MultiTouchPlayUITests, input dismisses the hidden-windows pill. Do not
+            // press a pad or a transport control: either would change what this check observes.
+            let offset = CGVector(dx: 0.1, dy: 0.5)
+            let frame = app.frame
+            let point = CGPoint(x: frame.minX + frame.width * offset.dx, y: frame.minY + frame.height * offset.dy)
+            let outsideControls = app.buttons.allElementsBoundByIndex.allSatisfy { !$0.frame.contains(point) }
+            guard !frame.isEmpty, !grid.frame.contains(point), outsideControls else {
+                UITestSupport.attachScreenshot("pad-comparison-no-empty-margin", to: self)
+                XCTFail("The system overlay dismissal point must be outside the pads and buttons")
+                return
+            }
+            app.coordinate(withNormalizedOffset: offset).tap()
+        }
+        let overlayGone = UITestSupport.waitForHiddenWindowsPillToGo(timeout: 30)
+        if !overlayGone { UITestSupport.attachScreenshot("pad-comparison-system-overlay", to: self) }
+        XCTAssertTrue(overlayGone, "The system hidden-windows pill must disappear before comparing pad pixels")
     }
 
     @MainActor
