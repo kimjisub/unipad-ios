@@ -67,6 +67,33 @@ final class MidiConnectionHelpTests: XCTestCase {
         }
     }
 
+    @MainActor func testStatusAndControlsStayWholeInANarrowAndShortIPadWindow() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "requires a resizable iPad window")
+        defer { UITestSupport.resizeWindow(of: app, to: UITestSupport.screenSize) }
+        for language in ["en", "ko"] {
+            for large in [false, true] {
+                openSelection(language, large: large)
+                UITestSupport.resizeWindow(of: app, to: CGSize(width: 375, height: 375))
+                let window = app.windows.firstMatch.frame
+                XCTAssertLessThanOrEqual(window.width, 400, "the regression needs a narrow window")
+                XCTAssertLessThanOrEqual(window.height, 450, "the regression needs a short window")
+                let name = "narrow-connection-\(language)-\(large ? "largest" : "normal")"
+                UITestSupport.attachScreenshot(name, to: self)
+                try UITestSupport.assertDrawnText(language == "ko" ? "런치패드 없음" : "No Launchpad",
+                    in: app, languages: language == "ko" ? ["ko-KR", "en-US"] : ["en-US"], name: name + "-text", to: self)
+                for identifier in ["midi.status.action", "midi.webGuide", "midi.confirm"] {
+                    let button = app.buttons[identifier]
+                    XCTAssertTrue(UITestSupport.isFullyVisible(button, in: app), "hidden control: \(identifier)")
+                    XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+                    XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+                }
+                UITestSupport.attachText("window: \(window); status: \(app.staticTexts["midi.status"].frame); confirm: \(app.buttons["midi.confirm"].frame)",
+                    name: name + "-bounds", to: self)
+                UITestSupport.resizeWindow(of: app, to: UITestSupport.screenSize)
+            }
+        }
+    }
+
     @MainActor func testWebGuideOpensSafariAndSelectionSurvivesReturn() {
         openSelection("en")
         app.buttons["Launchpad MK2"].firstMatch.tap()

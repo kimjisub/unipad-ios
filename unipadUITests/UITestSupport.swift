@@ -835,10 +835,17 @@ enum UITestSupport {
     @MainActor static func assertDrawnEnglishText(_ expected: String, in app: XCUIApplication,
                                                   name: String, to testCase: XCTestCase,
                                                   file: StaticString = #filePath, line: UInt = #line) throws {
+        try assertDrawnText(expected, in: app, languages: ["en-US"], name: name,
+                            to: testCase, file: file, line: line)
+    }
+
+    @MainActor static func assertDrawnText(_ expected: String, in app: XCUIApplication,
+                                           languages: [String], name: String, to testCase: XCTestCase,
+                                           file: StaticString = #filePath, line: UInt = #line) throws {
         let image = try XCTUnwrap(app.screenshot().image.cgImage, file: file, line: line)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.recognitionLanguages = ["en-US"]
+        request.recognitionLanguages = languages
         request.usesLanguageCorrection = false
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         let texts = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []

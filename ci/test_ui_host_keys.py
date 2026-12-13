@@ -31,6 +31,7 @@ NOT_RUN = [
     "-skip-testing:unipadUITests/PlayInputEdgeUITests/testPointerClicksDragsAndChangesChain",
     "-skip-testing:unipadUITests/StoreBackButtonStatusBarTests",
     "-skip-testing:unipadUITests/WindowControlsBackButtonTests",
+    "-skip-testing:unipadUITests/MidiConnectionHelpTests/testStatusAndControlsStayWholeInANarrowAndShortIPadWindow",
 ]
 
 
@@ -542,7 +543,7 @@ class UIHostKeysTests(unittest.TestCase):
                                         environment={"UNIPAD_UI_TEST_DEVICE": "ipad"})
         self.assertEqual(result.returncode, 0, result.stderr)
         skipped = [arg for arg in probe["args"] if arg.startswith("-skip-testing:")]
-        self.assertEqual(skipped, NOT_RUN[:-3])
+        self.assertEqual(skipped, NOT_RUN[:-4])
 
     def test_caller_can_reuse_one_derived_data_folder(self):
         result, probe = self.run_script(environment={"UNIPAD_UI_TEST_DERIVED_DATA": "/caller/derived-data"})

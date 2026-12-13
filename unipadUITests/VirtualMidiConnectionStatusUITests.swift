@@ -237,6 +237,47 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
         }
     }
 
+    @MainActor func testStatusNamesStayWholeInBothLanguagesAndTextSizes() throws {
+        defer {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                UITestSupport.resizeWindow(of: app, to: UITestSupport.screenSize)
+            }
+        }
+        for language in ["en", "ko"] {
+            for large in [false, true] {
+                let extra = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+                let labels = try openSelection(with: "Test Synth With A Long Device Name", language: language, extra: extra)
+                if UIDevice.current.userInterfaceIdiom == .pad {
+                    UITestSupport.resizeWindow(of: app, to: CGSize(width: 375, height: 375))
+                    XCTAssertLessThanOrEqual(app.windows.firstMatch.frame.width, 400)
+                    XCTAssertLessThanOrEqual(app.windows.firstMatch.frame.height, 450)
+                }
+                func check(_ title: String, action: Bool) throws {
+                    XCTAssertTrue(waitForStatus(containing: title))
+                    let name = "status-\(language)-\(large ? "largest" : "normal")-\(title)"
+                    UITestSupport.attachScreenshot(name, to: self)
+                    try UITestSupport.assertDrawnText(title, in: app,
+                        languages: language == "ko" ? ["ko-KR", "en-US"] : ["en-US"], name: name + "-text", to: self)
+                    var controls = [app.buttons["midi.webGuide"], confirm]
+                    if action { controls.append(app.buttons["midi.status.action"]) }
+                    for control in controls {
+                        XCTAssertTrue(UITestSupport.isFullyVisible(control, in: app))
+                        XCTAssertGreaterThanOrEqual(control.frame.width, 44)
+                        XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+                    }
+                }
+                try check(labels.unknown, action: true)
+                try device.run("close")
+                try check(labels.disconnected, action: true)
+                try device.run("open Launchpad MK2")
+                try check(labels.connected, action: false)
+                if UIDevice.current.userInterfaceIdiom == .pad {
+                    UITestSupport.resizeWindow(of: app, to: UITestSupport.screenSize)
+                }
+            }
+        }
+    }
+
     @MainActor func testLongDeviceNamesDoNotHideActionsAtLargestTextSize() throws {
         for language in ["en", "ko"] {
             let labels = try openSelection(with: "Test Synth With A Long Device Name", language: language,
