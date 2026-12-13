@@ -258,14 +258,24 @@ final class AutoPlayRelaunchUITests: XCTestCase {
     /// overlay to go. Readiness never depends on whether a pad is lit.
     @MainActor
     private func waitForPadComparison(in app: XCUIApplication, grid: XCUIElement, expectedFrame: CGRect? = nil) {
+        // The theme image can cover the grid container in the accessibility tree. The menu
+        // is an actual control; the grid only needs its visible, stable capture rectangle.
+        let menu = app.buttons["line.3.horizontal"]
         let settled = UITestSupport.waitForSettledFrame(timeout: 15,
             waitForArrival: { grid.waitForExistence(timeout: $0) },
             frame: {
-                guard app.state == .runningForeground, grid.isHittable,
+                guard app.state == .runningForeground, menu.isHittable,
                       let frame = UITestSupport.currentFrame(of: grid), !frame.isEmpty,
                       expectedFrame == nil || frame == expectedFrame else { return nil }
                 return frame
             })
+        let readiness = XCTAttachment(string:
+            "foreground: \(app.state == .runningForeground), menu hittable: \(menu.isHittable), " +
+            "grid hittable: \(grid.isHittable), grid frame: \(UITestSupport.currentFrame(of: grid) ?? .null), " +
+            "expected frame: \(expectedFrame ?? .null)")
+        readiness.name = "pad-comparison-readiness"
+        readiness.lifetime = .keepAlways
+        add(readiness)
         if !settled { UITestSupport.attachScreenshot("pad-comparison-window-not-ready", to: self) }
         XCTAssertTrue(settled, "The foreground pad grid must settle at its original position before comparing pixels")
 
