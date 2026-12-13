@@ -45,11 +45,13 @@ struct MidiSelectView: View {
     var body: some View {
         GeometryReader { geometry in
             let leftFraction: CGFloat = dynamicTypeSize > .large ? 0.45 : 0.35
+            // Keep room for a readable status while leaving one 100pt card and its padding.
+            let leftWidth = max(geometry.size.width * leftFraction, min(240, geometry.size.width - 132))
             HStack(spacing: 0) {
                 leftPanel
-                    .frame(width: geometry.size.width * leftFraction)
+                    .frame(width: leftWidth)
                 deviceGrid
-                    .frame(width: geometry.size.width * (1 - leftFraction))
+                    .frame(width: geometry.size.width - leftWidth)
             }
         }
         .background(AppColors.background1)
@@ -151,38 +153,23 @@ struct MidiSelectView: View {
         case .neutral: showingPadPulse ? AppColors.green : AppColors.white
         }
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                HStack(spacing: 8) {
-                    Image(systemName: status.symbol)
-                        .font(.system(size: 24))
-                        .foregroundStyle(iconColor)
-                        .overlay(alignment: .bottomTrailing) {
-                            if status.tone == .attention {
-                                Image(systemName: "exclamationmark.circle.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(AppColors.orange, AppColors.darkSurface)
-                            }
-                        }
-                        .accessibilityHidden(true)
-                    Text(status.title)
-                        .font(.system(size: statusFontSize, weight: .medium))
-                        .foregroundStyle(AppColors.white)
-                        .lineLimit(1)
-                        .accessibilityLabel(status.accessibilityLabel)
-                        .accessibilityIdentifier("midi.status")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    HStack(spacing: 8) {
+                        statusIcon(status, color: iconColor)
+                        statusTitle(status).fixedSize()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    webGuideButton
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Button(action: openWebGuide) {
-                    Image(systemName: "questionmark.circle")
-                        .font(.system(size: 18))
-                        .foregroundStyle(AppColors.textPrimary)
-                        .frame(width: 36, height: 36)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        statusIcon(status, color: iconColor)
+                        Spacer(minLength: 0)
+                        webGuideButton
+                    }
+                    statusTitle(status)
                 }
-                .accessibilityLabel(MidiHelpText.text("midi_help_web"))
-                .accessibilityIdentifier("midi.webGuide")
             }
             if let action = status.action, let title = status.actionTitle {
                 Button {
@@ -217,6 +204,43 @@ struct MidiSelectView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 16)
         .padding(.top, 12)
+    }
+
+    private func statusTitle(_ status: MidiConnectionStatus) -> some View {
+        Text(status.title)
+            .font(.system(size: statusFontSize, weight: .medium))
+            .foregroundStyle(AppColors.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityLabel(status.accessibilityLabel)
+            .accessibilityIdentifier("midi.status")
+    }
+
+    private func statusIcon(_ status: MidiConnectionStatus, color: Color) -> some View {
+        Image(systemName: status.symbol)
+            .font(.system(size: 24))
+            .foregroundStyle(color)
+            .overlay(alignment: .bottomTrailing) {
+                if status.tone == .attention {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppColors.orange, AppColors.darkSurface)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+
+    private var webGuideButton: some View {
+        Button(action: openWebGuide) {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 18))
+                .foregroundStyle(AppColors.textPrimary)
+                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(MidiHelpText.text("midi_help_web"))
+        .accessibilityIdentifier("midi.webGuide")
     }
 
     private func openWebGuide() {
