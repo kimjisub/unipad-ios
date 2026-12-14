@@ -4,6 +4,7 @@
 //
 
 import XCTest
+import Vision
 
 enum UITestSupport {
 
@@ -828,6 +829,32 @@ enum UITestSupport {
                     CGVector(dx: frame.midX + size.width / 2 - 6, dy: frame.midY + size.height / 2 - 6)))
             sleep(2)
         }
+    }
+
+    /// Accessibility retains the full label even when drawing an ellipsis, so inspect the pixels too.
+    @MainActor static func assertDrawnEnglishText(_ expected: String, in app: XCUIApplication,
+                                                  name: String, to testCase: XCTestCase,
+                                                  file: StaticString = #filePath, line: UInt = #line) throws {
+        let image = try XCTUnwrap(app.screenshot().image.cgImage, file: file, line: line)
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["en-US"]
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        let texts = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+        attachText(texts.joined(separator: "\n"), name: name, to: testCase)
+        func normalized(_ text: String) -> String {
+            text.lowercased().filter { $0.isLetter || $0.isNumber }
+        }
+        XCTAssertTrue(texts.contains { normalized($0).contains(normalized(expected)) },
+                      "the whole text must be drawn: \(expected); read \(texts)", file: file, line: line)
+    }
+
+    static func attachText(_ text: String, name: String, to testCase: XCTestCase) {
+        let attachment = XCTAttachment(string: text)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
     }
 
     static func attachScreenshot(_ name: String, to testCase: XCTestCase) {

@@ -43,8 +43,8 @@ final class TextSizeCapUITests: XCTestCase {
         // Buttons keep their minimum height, so they are only checked against the cap. The app's
         // own text also shrinks below the default size; the system draws its alerts
         // no smaller than at the default size.
-        let buttons: Set = ["help button"]
-        let shrinks: Set = ["status", "help status", "help title", "settings title", "settings subtitle"]
+        let buttons: Set = ["guide button", "reconnect button"]
+        let shrinks: Set = ["status", "settings title", "settings subtitle"]
         for item in heights["L", default: [:]].keys.sorted() {
             func height(_ size: String) -> CGFloat { heights[size]?[item] ?? .nan }
             if !buttons.contains(item) {
@@ -199,25 +199,20 @@ final class TextSizeCapUITests: XCTestCase {
         alert.buttons.firstMatch.tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "\(name): the alert did not close")
 
-        // The app's own views: the Launchpad screen's status and help.
         UITestSupport.chooseSettingsCategory("Device", in: app)
+        // The connection status grows up to the cap; both actions remain reachable.
         let reconnect = app.buttons["Reconnect Launchpad"]
         XCTAssertTrue(reconnect.waitForExistence(timeout: 10), "\(name): no Reconnect Launchpad")
         reconnect.tap()
-        let help = app.buttons["midi.help.open"]
-        XCTAssertTrue(help.waitForExistence(timeout: 5), "\(name): no help button")
-        XCTAssertTrue(UITestSupport.waitUntilHittable(help, timeout: 5), "\(name): help button is out of reach")
+        let guide = app.buttons["midi.webGuide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 5))
+        XCTAssertTrue(UITestSupport.isFullyVisible(guide, in: app), "the guide must stay visible without scrolling")
+        XCTAssertTrue(UITestSupport.waitUntilHittable(guide, timeout: 5))
+        try UITestSupport.assertDrawnEnglishText("No Launchpad", in: app, name: "\(name)-visible-status", to: self)
         heights["status"] = app.descendants(matching: .any)["midi.status"].frame.height
-        heights["help button"] = help.frame.height
+        heights["guide button"] = guide.frame.height
+        heights["reconnect button"] = app.buttons["midi.status.action"].frame.height
         UITestSupport.attachScreenshot("\(name)-launchpad", to: self)
-        help.tap()
-        let close = app.buttons["midi.help.close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 3), "\(name): help never opened")
-        XCTAssertTrue(UITestSupport.waitUntilHittable(close, timeout: 5), "\(name): help cannot be closed")
-        heights["help status"] = app.staticTexts["midi.help.status"].frame.height
-        heights["help title"] = app.staticTexts["midi.help.title"].frame.height
-        UITestSupport.attachScreenshot("\(name)-help", to: self)
-        close.tap()
         let sample = XCTAttachment(string: heights.sorted { $0.key < $1.key }
             .map { "\($0.key)=\($0.value)" }.joined(separator: "\n"))
         sample.name = "\(name)-text-heights"

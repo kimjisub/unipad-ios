@@ -1420,6 +1420,9 @@ final class PlayViewModel {
         onPause()
         isCovered = true
         crashKeys.screenCovered()
+#if DEBUG || UNIPAD_RELEASE_TESTS
+        ReleaseTestSupport.soundLoadGate?.playScreenCovered()
+#endif
     }
 
     /// Restore the controller connection; playback still waits for an explicit user request.
