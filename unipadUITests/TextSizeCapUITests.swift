@@ -148,13 +148,20 @@ final class TextSizeCapUITests: XCTestCase {
         XCTAssertNotNil(method, "\(name): the sort menu does not say its method and direction: \(current)")
         menu.tap()
         XCTAssertTrue(names.element(boundBy: 1).waitForExistence(timeout: 5), "\(name): the sort menu did not open")
-        // The item in use reads the same as the button: its method and its direction.
-        XCTAssertTrue(app.buttons[current].exists, "\(name): the current sort item does not say its direction")
+        // Measure the same row before scrolling: revealing the current item can move it away.
         let other = sortNames.first { $0 != method && !$0.contains(" ") } ?? "Producer"
+        XCTAssertTrue(UITestSupport.isFullyVisible(app.buttons[other], in: app), "\(name): the measured menu row is clipped")
         heights["menu"] = app.buttons[other].frame.height
         UITestSupport.attachScreenshot("\(name)-menu", to: self)
-        app.buttons[current].tap()
-        XCTAssertTrue(names.element(boundBy: 1).waitForNonExistence(timeout: 5), "\(name): the sort menu did not close")
+        // On some OS versions a short menu only exposes the rows currently on screen.
+        // The item in use must still be reachable and read the method and direction.
+        let item = try XCTUnwrap(revealCurrentSortItem(current, name: name),
+                                "\(name): the current sort item is unreachable or does not say its direction")
+        UITestSupport.attachScreenshot("\(name)-menu-current", to: self)
+        item.tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 5), "\(name): the sort menu did not close")
+        XCTAssertEqual(menu.value as? String, UITestSupport.sortValueTurnedAround(current),
+                       "\(name): choosing the current sort item did not reverse its direction")
 
         UITestSupport.tapOnScreen(gear, in: app)
         XCTAssertTrue(app.buttons["Information"].waitForExistence(timeout: 10), "\(name): settings never opened")
@@ -224,6 +231,36 @@ final class TextSizeCapUITests: XCTestCase {
         sample.lifetime = .keepAlways
         add(sample)
         return heights
+    }
+
+    /// Reveals an offscreen current item with bounded drags inside the visible menu rows.
+    /// Never drag the app itself: that can dismiss the menu and scroll the library instead.
+    @MainActor
+    private func revealCurrentSortItem(_ current: String, name: String) -> XCUIElement? {
+        let item = app.buttons[current]
+        for attempt in 0...4 {
+            if item.exists && item.isHittable && UITestSupport.isFullyVisible(item, in: app) { return item }
+            guard attempt < 4 else { break }
+            let rows = app.buttons.matching(NSPredicate(format: "label IN %@", UITestSupport.sortMethodNames))
+                .allElementsBoundByIndex.filter { UITestSupport.isFullyVisible($0, in: app) && $0.isHittable }
+                .compactMap { UITestSupport.currentFrame(of: $0) }.sorted { $0.minY < $1.minY }
+            guard let first = rows.first, let last = rows.last, last.maxY - first.minY > 32 else { break }
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            // A row can extend below the menu's rounded viewport while remaining inside
+            // the app window. Its lower edge can dismiss the menu; keep both ends in rows.
+            let start = origin.withOffset(CGVector(dx: last.midX, dy: last.midY))
+            let end = origin.withOffset(CGVector(dx: first.midX, dy: first.midY))
+            XCTContext.runActivity(named: "\(name): reveal current sort item, drag \(attempt + 1)") { _ in
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            }
+            _ = item.waitForExistence(timeout: 1)
+        }
+        UITestSupport.attachScreenshot("\(name)-menu-unreachable", to: self)
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = "\(name)-menu-unreachable-accessibility"
+        tree.lifetime = .keepAlways
+        add(tree)
+        return nil
     }
 
     /// Measures a separately exposed Text, rejecting the combined element of a whole row.
