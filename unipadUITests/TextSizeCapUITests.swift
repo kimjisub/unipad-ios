@@ -246,8 +246,10 @@ final class TextSizeCapUITests: XCTestCase {
                 .compactMap { UITestSupport.currentFrame(of: $0) }.sorted { $0.minY < $1.minY }
             guard let first = rows.first, let last = rows.last, last.maxY - first.minY > 32 else { break }
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            let start = origin.withOffset(CGVector(dx: last.midX, dy: last.maxY - 8))
-            let end = origin.withOffset(CGVector(dx: last.midX, dy: first.minY + 8))
+            // A row can extend below the menu's rounded viewport while remaining inside
+            // the app window. Its lower edge can dismiss the menu; keep both ends in rows.
+            let start = origin.withOffset(CGVector(dx: last.midX, dy: last.midY))
+            let end = origin.withOffset(CGVector(dx: first.midX, dy: first.midY))
             XCTContext.runActivity(named: "\(name): reveal current sort item, drag \(attempt + 1)") { _ in
                 start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
             }
