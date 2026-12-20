@@ -94,23 +94,84 @@ do {
         self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
         self.assertEqual(self.tree(), [".unipad-picker-tests", "ReleaseFixture-new.zip"])
 
-    def test_record_entries_that_are_folders_or_paths_are_not_removed(self):
+    def test_a_record_entry_that_is_a_folder_is_not_removed(self):
         (self.folder / "ReleaseFixture-dir.zip").mkdir(parents=True)
         (self.folder / "ReleaseFixture-dir.zip" / "inside.txt").write_text("kept")
-        outside = self.root / "storage" / "ReleaseFixture-outside.zip"
-        outside.write_text("kept")
-        (self.folder / "Faded.zip").write_text("user file")
-        # Even with the right contents, an entry outside the archive pattern or folder stays.
-        (self.folder / ".unipad-picker-tests").write_text(
-            f"{'0' * 64} ReleaseFixture-dir.zip\n"
-            + self.entry(outside, "ReleaseFixture-/../ReleaseFixture-outside.zip")
-            + self.entry(self.folder / "Faded.zip"))
+        (self.folder / ".unipad-picker-tests").write_text(f"{'0' * 64} ReleaseFixture-dir.zip\n")
 
         placed = self.place(self.archive("next"))
         self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
-        self.assertEqual(self.tree(), [".unipad-picker-tests", "Faded.zip", "ReleaseFixture-dir.zip",
+        self.assertEqual(self.tree(), [".unipad-picker-tests", "ReleaseFixture-dir.zip",
                                        "ReleaseFixture-dir.zip/inside.txt", "ReleaseFixture-next.zip"])
-        self.assertTrue(outside.exists())
+
+    def test_a_file_at_the_record_path_the_tests_did_not_write_is_kept_and_nothing_is_touched(self):
+        outside = self.root / "storage" / "ReleaseFixture-outside.zip"
+        recorded = self.folder / "ReleaseFixture-recorded.zip"
+        cases = {
+            "unrelated text": lambda: b"personal note: keep this file\n",
+            "invalid UTF-8": lambda: bytes([255, 254, 253, 0]),
+            "an empty file": lambda: b"",
+            # Even with the right contents, an entry outside the archive pattern or folder
+            # makes the whole file someone else's, and the archive it names stays too.
+            "a path entry": lambda: self.entry(outside, "ReleaseFixture-/../ReleaseFixture-outside.zip").encode(),
+            "an entry for another name": lambda: self.entry(self.folder / "Faded.zip").encode(),
+            "a test entry beside other text": lambda: (self.entry(recorded) + "my notes\n").encode(),
+            "upper-case contents": lambda: self.entry(recorded).upper().replace("RELEASEFIXTURE-RECORDED.ZIP",
+                                                                                 "ReleaseFixture-recorded.zip").encode(),
+        }
+        for how, content in cases.items():
+            with self.subTest(how):
+                if self.folder.parent.exists():
+                    shutil.rmtree(self.folder.parent)
+                self.folder.mkdir(parents=True)
+                outside.write_text("kept")
+                (self.folder / "Faded.zip").write_text("user file")
+                recorded.write_text("archive recorded")
+                record = self.folder / ".unipad-picker-tests"
+                record.write_bytes(content())
+                before = record.read_bytes()
+
+                placed = self.place(self.archive("next"))
+                self.assertEqual(placed.returncode, 1, placed.stdout + placed.stderr)
+                self.assertIn("placement failed", placed.stdout)
+                self.assertIn("not a record these tests wrote", placed.stdout)
+                self.assertEqual(record.read_bytes(), before)
+                self.assertEqual(self.tree(), [".unipad-picker-tests", "Faded.zip", "ReleaseFixture-recorded.zip"])
+                self.assertEqual(recorded.read_text(), "archive recorded")
+                self.assertEqual(outside.read_text(), "kept")
+
+    def test_a_record_path_that_is_unreadable_a_folder_or_a_link_is_kept(self):
+        for how in ("an unreadable file", "a folder", "a link to a user file"):
+            with self.subTest(how):
+                if self.folder.parent.exists():
+                    shutil.rmtree(self.folder.parent)
+                self.folder.mkdir(parents=True)
+                user = self.folder / "notes.txt"
+                user.write_text("user file")
+                record = self.folder / ".unipad-picker-tests"
+                if how == "an unreadable file":
+                    record.write_text("ReleaseFixture-old.zip\n")
+                    record.chmod(0)
+                    self.addCleanup(record.chmod, 0o644)
+                elif how == "a folder":
+                    record.mkdir()
+                    (record / "inside.txt").write_text("kept")
+                else:
+                    record.symlink_to(user.name)
+
+                placed = self.place(self.archive("next"))
+                self.assertEqual(placed.returncode, 1, placed.stdout + placed.stderr)
+                self.assertIn("not a record these tests wrote", placed.stdout)
+                self.assertNotIn("ReleaseFixture-next.zip", self.tree())
+                self.assertEqual(user.read_text(), "user file")
+                if how == "an unreadable file":
+                    record.chmod(0o644)
+                    self.assertEqual(record.read_text(), "ReleaseFixture-old.zip\n")
+                elif how == "a folder":
+                    self.assertEqual((record / "inside.txt").read_text(), "kept")
+                else:
+                    self.assertTrue(record.is_symlink())
+                    self.assertEqual(os.readlink(record), user.name)
 
     def test_a_file_already_named_like_the_archive_is_neither_replaced_nor_recorded(self):
         self.folder.mkdir(parents=True)
@@ -173,6 +234,8 @@ do {
         placed = self.place(self.archive("next"))
         self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
         self.assertEqual(self.tree(), [".unipad-picker-tests", "ReleaseFixture-next.zip", "ReleaseFixture-old.zip"])
+        self.assertEqual((self.folder / "ReleaseFixture-old.zip").read_text(), "archive old")
+        self.assertEqual(self.record(), self.entry(self.folder / "ReleaseFixture-next.zip"))
 
 
 if __name__ == "__main__":

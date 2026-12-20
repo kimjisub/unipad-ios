@@ -274,7 +274,8 @@ enum UITestSupport {
     }
 
     /// The hidden file in the picker folder that records the archive these tests put there:
-    /// one line per archive, its SHA-256 in hex, a space and its name.
+    /// one line per archive, its SHA-256 in hex, a space and its name. Records written before
+    /// contents were recorded hold the name alone.
     static let pickerArchiveRecordName = ".unipad-picker-tests"
 
     /// Puts `source` into `folder` and removes the archive an earlier test put there.
@@ -284,7 +285,8 @@ enum UITestSupport {
     /// archive is removed only while it is a plain file whose name and contents both match
     /// the folder's record; every other file and folder there is left as it is. A copy is
     /// recorded only once it is complete and matches its source, so a failed copy leaves no
-    /// record that could later point at another file.
+    /// record that could later point at another file. Anything at the record's path that is
+    /// not a record these tests wrote stops the placement before any file is touched.
     static func placePickerArchive(_ source: URL, in folder: URL) throws {
         let fm = FileManager.default
         // nil for anything but a readable plain file; a link is not followed.
@@ -293,16 +295,39 @@ enum UITestSupport {
                   let data = try? Data(contentsOf: url) else { return nil }
             return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
+        func isArchiveName<S: StringProtocol>(_ name: S) -> Bool {
+            name.count > "ReleaseFixture-.zip".count && name.hasPrefix("ReleaseFixture-")
+                && name.hasSuffix(".zip") && !name.contains("/")
+        }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let record = folder.appendingPathComponent(pickerArchiveRecordName)
-        let recorded = (try? String(contentsOf: record, encoding: .utf8)) ?? ""
-        for line in recorded.split(separator: "\n") {
-            let fields = line.split(separator: " ", maxSplits: 1).map(String.init)
-            guard fields.count == 2, fields[0].count == 64 else { continue }
-            let name = fields[1]
-            guard name.hasPrefix("ReleaseFixture-") && name.hasSuffix(".zip") && !name.contains("/") else { continue }
-            let earlier = folder.appendingPathComponent(name)
-            if digest(of: earlier) == fields[0] { try fm.removeItem(at: earlier) }
+        // (SHA-256, name) per recorded archive; nil SHA-256 for a line holding the name alone.
+        var entries: [(digest: String?, name: String)] = []
+        if let kind = try? fm.attributesOfItem(atPath: record.path)[.type] as? FileAttributeType {
+            func foreign(_ why: String) -> CocoaError {
+                CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: record.path,
+                    NSLocalizedDescriptionKey: "\(record.path) \(why), so it is not a record these tests wrote; it is left as it is"])
+            }
+            guard kind == .typeRegular else { throw foreign("is not a plain file") }
+            guard let text = try? String(contentsOf: record, encoding: .utf8) else {
+                throw foreign("cannot be read as UTF-8 text")
+            }
+            let hex = Set("0123456789abcdef")
+            for line in text.split(separator: "\n") {
+                let fields = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
+                if fields.count == 2, fields[0].count == 64, fields[0].allSatisfy(hex.contains), isArchiveName(fields[1]) {
+                    entries.append((String(fields[0]), String(fields[1])))
+                } else if isArchiveName(line) {
+                    entries.append((nil, String(line)))
+                } else {
+                    throw foreign("has a line that names no test archive")
+                }
+            }
+            guard !entries.isEmpty else { throw foreign("names no test archive") }
+        }
+        for entry in entries {
+            let earlier = folder.appendingPathComponent(entry.name)
+            if let recorded = entry.digest, digest(of: earlier) == recorded { try fm.removeItem(at: earlier) }
         }
         let name = source.lastPathComponent
         let destination = folder.appendingPathComponent(name)
