@@ -237,8 +237,7 @@ enum UITestSupport {
     static let pickerFolderName = "00-UniPadPickerTests"
 
     /// Copies the archive the app prepared for this launch (in its own Documents, see
-    /// ReleaseTestSupport) into a plain folder under On My iPhone/iPad, and removes any
-    /// earlier archive there.
+    /// ReleaseTestSupport) into a plain folder under On My iPhone/iPad (see placePickerArchive).
     ///
     /// iOS 27.2 and 27.3 simulators open no app's own folder under On My iPhone, neither in a
     /// picker nor in the Files app: the tap logs "Cannot find source for location …
@@ -270,12 +269,37 @@ enum UITestSupport {
         // The same storage ci/same-name-folder.sh writes to.
         let storage = try XCTUnwrap(container(in: "Shared/AppGroup", identifier: "group.com.apple.FileProvider.LocalStorage"),
                                     "On My iPhone/iPad must have its storage under \(containers.path)")
-        let folder = storage.appendingPathComponent("File Provider Storage/\(pickerFolderName)")
+        try placePickerArchive(source, in: storage.appendingPathComponent("File Provider Storage/\(pickerFolderName)"))
+    }
+
+    /// The hidden file in the picker folder that names the archives these tests put there.
+    static let pickerArchiveRecordName = ".unipad-picker-tests"
+
+    /// Puts `source` into `folder` and removes the archive an earlier test put there.
+    ///
+    /// On My iPhone/iPad is the user's storage, and a folder of that name may already hold
+    /// other files. Only an archive named in the folder's record of earlier copies, as a
+    /// plain file, is removed; every other file and folder there is left as it is.
+    /// The record is written before the copy, so no copy goes unrecorded.
+    static func placePickerArchive(_ source: URL, in folder: URL) throws {
+        let fm = FileManager.default
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        for previous in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
-            try fm.removeItem(at: previous)
+        let record = folder.appendingPathComponent(pickerArchiveRecordName)
+        let recorded = (try? String(contentsOf: record, encoding: .utf8)) ?? ""
+        for name in recorded.split(separator: "\n").map(String.init)
+            where name.hasPrefix("ReleaseFixture-") && name.hasSuffix(".zip") && !name.contains("/") {
+            let earlier = folder.appendingPathComponent(name)
+            let kind = try? fm.attributesOfItem(atPath: earlier.path)[.type] as? FileAttributeType
+            if kind == .typeRegular { try fm.removeItem(at: earlier) }
         }
-        try fm.copyItem(at: source, to: folder.appendingPathComponent(name))
+        let name = source.lastPathComponent
+        let destination = folder.appendingPathComponent(name)
+        // Never record, and so later remove, a file of that name the tests did not put there.
+        guard !fm.fileExists(atPath: destination.path) else {
+            throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
+        }
+        try (name + "\n").write(to: record, atomically: true, encoding: .utf8)
+        try fm.copyItem(at: source, to: destination)
     }
 
     private static let fullPickerBar = "FullDocumentManagerViewControllerNavigationBar"
