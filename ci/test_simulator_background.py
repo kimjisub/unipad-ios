@@ -129,7 +129,7 @@ class BackgroundTests(unittest.TestCase):
             return mock.Mock(stdout=listing)
         with mock.patch.object(simulator_settle.subprocess, 'run', side_effect=run), \
                 mock.patch.object(background, 'prepare', side_effect=lambda _: events.append('prepare')), \
-                mock.patch.object(background, 'verify', side_effect=lambda _: events.append('verify')):
+                mock.patch.object(background, 'verify', side_effect=lambda *_: events.append('verify')):
             simulator_settle.boot(UDID, reduce_background=True)
         self.assertEqual(events, ['list', 'prepare', 'boot', 'bootstatus', 'verify'])
 
@@ -140,6 +140,74 @@ class BackgroundTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 simulator_settle.boot(UDID, reduce_background=True)
         prepare.assert_not_called()
+
+    def test_a_boot_that_runs_past_its_deadline_stops_and_names_the_command(self):
+        listing = json.dumps({'devices': {'runtime': [{'udid': UDID, 'state': 'Shutdown'}]}})
+        now = [0.0]
+        timeouts = []
+
+        def run(command, timeout=None, **kwargs):
+            timeouts.append((command[2], timeout))
+            if command[2] == 'bootstatus':
+                now[0] += timeout
+                raise simulator_settle.subprocess.TimeoutExpired(command, timeout)
+            now[0] += 100
+            return mock.Mock(stdout=listing)
+
+        with mock.patch.object(simulator_settle.subprocess, 'run', side_effect=run), \
+                mock.patch.object(background, 'prepare'), \
+                mock.patch.object(background, 'verify') as verify:
+            with self.assertRaises(simulator_settle.BootTimeout) as stalled:
+                simulator_settle.boot(UDID, reduce_background=True, left=600,
+                                      clock=lambda: now[0])
+        self.assertEqual(str(stalled.exception), 'simctl bootstatus')
+        self.assertEqual(timeouts, [('list', 600), ('boot', 500), ('bootstatus', 400)])
+        self.assertEqual(now[0], 600)
+        verify.assert_not_called()
+
+    def test_the_background_check_shares_the_boot_deadline(self):
+        listing = json.dumps({'devices': {'runtime': [{'udid': UDID, 'state': 'Shutdown'}]}})
+        now = [0.0]
+
+        def run(command, timeout=None, **kwargs):
+            now[0] += 100
+            return mock.Mock(stdout=listing)
+
+        def verify(udid, left):
+            self.assertEqual(left, 300)
+            raise background.subprocess.TimeoutExpired(['launchctl'], left)
+
+        with mock.patch.object(simulator_settle.subprocess, 'run', side_effect=run), \
+                mock.patch.object(background, 'prepare'), \
+                mock.patch.object(background, 'verify', side_effect=verify):
+            with self.assertRaises(simulator_settle.BootTimeout) as stalled:
+                simulator_settle.boot(UDID, reduce_background=True, left=600,
+                                      clock=lambda: now[0])
+        self.assertEqual(str(stalled.exception), 'background profile check')
+
+    def test_verification_queries_end_by_the_time_left(self):
+        with mock.patch.object(background.subprocess, 'run',
+                               side_effect=lambda command, **kwargs: self.verification_response(command)
+                               ) as run, mock.patch.object(background.time, 'monotonic', return_value=50.0):
+            background.verify(UDID, 30)
+        self.assertEqual({c.kwargs['timeout'] for c in run.call_args_list}, {30})
+
+    def test_a_late_boot_fails_the_step_after_keeping_evidence(self):
+        argv = ['simulator_settle.py', UDID, '--trace', '/dev/null', '--job-started', '1000',
+                '--boot-deadline', '780', '--evidence', '/tmp/stall-evidence']
+        with mock.patch.object(simulator_settle.sys, 'argv', argv), \
+                mock.patch.object(simulator_settle.time, 'time', return_value=1500.0), \
+                mock.patch.object(simulator_settle, 'boot',
+                                  side_effect=simulator_settle.BootTimeout('simctl bootstatus')) as boot, \
+                mock.patch.object(simulator_settle.stall_evidence, 'collect') as collect, \
+                mock.patch('sys.stdout'):
+            with self.assertRaises(SystemExit) as failed:
+                simulator_settle.main()
+        self.assertEqual(boot.call_args.kwargs['left'], 280)
+        reason = ('The simulator had not booted 13 min after the job started '
+                  '(simctl bootstatus was still running)')
+        collect.assert_called_once_with('/tmp/stall-evidence', reason, UDID)
+        self.assertEqual(str(failed.exception.code), reason + '; evidence in /tmp/stall-evidence')
 
 
 if __name__ == '__main__':

@@ -117,6 +117,29 @@ class SimulatorBootWorkflowTests(unittest.TestCase):
                 with self.subTest(step=name, option=option):
                     self.assertIn(option, self.step(name))
 
+    def test_boot_and_tests_end_by_their_own_deadlines_before_the_job_limit(self):
+        # Two jobs on 2026-12-20 were cut off at 30 minutes, one still booting the simulator
+        # and one still in the tests; GitHub kept neither their evidence nor their logs.
+        settle = self.step(SETTLE_STEP)
+        self.assertIn('--boot-deadline 780 --evidence "$RUNNER_TEMP/stall"', settle)
+        unit = self.step(UNIT_STEP)
+        runner = unit.index('python3 ci/bounded_run.py')
+        self.assertLess(runner, unit.index('xcodebuild test-without-building '))
+        self.assertIn('--job-started "$JOB_STARTED_AT" --deadline 1500', unit)
+        self.assertIn('--evidence "$RUNNER_TEMP/stall" --simulator "$SIMULATOR_UDID" --', unit)
+        # Deadline, then at most the evidence budget and the stop, then saving: within 30 min.
+        import bounded_run
+        import stall_evidence
+        stopped = 1500 + stall_evidence.BUDGET + bounded_run.INTERRUPT_GRACE + bounded_run.TERMINATE_GRACE
+        self.assertLessEqual(stopped, 30 * 60 - 120)
+
+    def test_evidence_is_saved_before_the_compilation_cache(self):
+        unit, _ = self.jobs()
+        upload = unit.index('uses: actions/upload-artifact@')
+        self.assertLess(upload, unit.index('uses: actions/cache/save@'))
+        self.assertLess(unit.index('- name: Summarize unit test results'), upload)
+        self.assertIn('${{ runner.temp }}/stall', unit[upload:])
+
 
 if __name__ == '__main__':
     unittest.main()
