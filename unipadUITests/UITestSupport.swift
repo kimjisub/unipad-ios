@@ -3,6 +3,7 @@
 //  unipadUITests
 //
 
+import CryptoKit
 import XCTest
 
 enum UITestSupport {
@@ -272,34 +273,49 @@ enum UITestSupport {
         try placePickerArchive(source, in: storage.appendingPathComponent("File Provider Storage/\(pickerFolderName)"))
     }
 
-    /// The hidden file in the picker folder that names the archives these tests put there.
+    /// The hidden file in the picker folder that records the archive these tests put there:
+    /// one line per archive, its SHA-256 in hex, a space and its name.
     static let pickerArchiveRecordName = ".unipad-picker-tests"
 
     /// Puts `source` into `folder` and removes the archive an earlier test put there.
     ///
-    /// On My iPhone/iPad is the user's storage, and a folder of that name may already hold
-    /// other files. Only an archive named in the folder's record of earlier copies, as a
-    /// plain file, is removed; every other file and folder there is left as it is.
-    /// The record is written before the copy, so no copy goes unrecorded.
+    /// On My iPhone/iPad is the user's storage: a folder of that name may already hold other
+    /// files, and a different file may later take the place of a test archive. An earlier
+    /// archive is removed only while it is a plain file whose name and contents both match
+    /// the folder's record; every other file and folder there is left as it is. A copy is
+    /// recorded only once it is complete and matches its source, so a failed copy leaves no
+    /// record that could later point at another file.
     static func placePickerArchive(_ source: URL, in folder: URL) throws {
         let fm = FileManager.default
+        // nil for anything but a readable plain file; a link is not followed.
+        func digest(of url: URL) -> String? {
+            guard (try? fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeRegular,
+                  let data = try? Data(contentsOf: url) else { return nil }
+            return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let record = folder.appendingPathComponent(pickerArchiveRecordName)
         let recorded = (try? String(contentsOf: record, encoding: .utf8)) ?? ""
-        for name in recorded.split(separator: "\n").map(String.init)
-            where name.hasPrefix("ReleaseFixture-") && name.hasSuffix(".zip") && !name.contains("/") {
+        for line in recorded.split(separator: "\n") {
+            let fields = line.split(separator: " ", maxSplits: 1).map(String.init)
+            guard fields.count == 2, fields[0].count == 64 else { continue }
+            let name = fields[1]
+            guard name.hasPrefix("ReleaseFixture-") && name.hasSuffix(".zip") && !name.contains("/") else { continue }
             let earlier = folder.appendingPathComponent(name)
-            let kind = try? fm.attributesOfItem(atPath: earlier.path)[.type] as? FileAttributeType
-            if kind == .typeRegular { try fm.removeItem(at: earlier) }
+            if digest(of: earlier) == fields[0] { try fm.removeItem(at: earlier) }
         }
         let name = source.lastPathComponent
         let destination = folder.appendingPathComponent(name)
-        // Never record, and so later remove, a file of that name the tests did not put there.
+        // Never replace a file of that name the tests did not put there.
         guard !fm.fileExists(atPath: destination.path) else {
             throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
         }
-        try (name + "\n").write(to: record, atomically: true, encoding: .utf8)
         try fm.copyItem(at: source, to: destination)
+        guard let copied = digest(of: destination), copied == digest(of: source) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: destination.path,
+                NSLocalizedDescriptionKey: "the copy at \(destination.path) does not match \(source.path)"])
+        }
+        try "\(copied) \(name)\n".write(to: record, atomically: true, encoding: .utf8)
     }
 
     private static let fullPickerBar = "FullDocumentManagerViewControllerNavigationBar"

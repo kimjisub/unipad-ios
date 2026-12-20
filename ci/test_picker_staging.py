@@ -1,6 +1,8 @@
 """Run the picker tests' archive placement against a folder that already holds other files."""
+import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -14,7 +16,7 @@ class PickerStagingTests(unittest.TestCase):
         source = (ROOT / "unipadUITests/UITestSupport.swift").read_text()
         start = source.index("    static let pickerArchiveRecordName")
         end = source.index("    private static let fullPickerBar", start)
-        program = "import Foundation\nenum Support {\n" + source[start:end] + r"""}
+        program = "import CryptoKit\nimport Foundation\nenum Support {\n" + source[start:end] + r"""}
 do {
     try Support.placePickerArchive(URL(fileURLWithPath: CommandLine.arguments[1]),
                                    in: URL(fileURLWithPath: CommandLine.arguments[2]))
@@ -58,6 +60,13 @@ do {
     def tree(self):
         return sorted(str(path.relative_to(self.folder)) for path in self.folder.rglob("*"))
 
+    @staticmethod
+    def entry(path, name=None):
+        return f"{hashlib.sha256(path.read_bytes()).hexdigest()} {name or path.name}\n"
+
+    def record(self):
+        return (self.folder / ".unipad-picker-tests").read_text()
+
     def test_existing_files_and_folders_are_kept_and_only_the_earlier_test_archive_goes(self):
         self.folder.mkdir(parents=True)
         (self.folder / "Faded.zip").write_text("user file")
@@ -76,6 +85,7 @@ do {
         self.assertEqual(self.tree(), [".unipad-picker-tests", "Faded.zip", "ReleaseFixture-kept.zip",
                                        "ReleaseFixture-second.zip", "Songs", "Songs/song.zip"])
         self.assertEqual((self.folder / "ReleaseFixture-second.zip").read_text(), "archive second")
+        self.assertEqual(self.record(), self.entry(self.folder / "ReleaseFixture-second.zip"))
         self.assertEqual((self.folder / "Faded.zip").read_text(), "user file")
         self.assertEqual((self.folder / "Songs" / "song.zip").read_text(), "user file in a folder")
 
@@ -89,9 +99,12 @@ do {
         (self.folder / "ReleaseFixture-dir.zip" / "inside.txt").write_text("kept")
         outside = self.root / "storage" / "ReleaseFixture-outside.zip"
         outside.write_text("kept")
-        (self.folder / ".unipad-picker-tests").write_text(
-            "ReleaseFixture-dir.zip\nReleaseFixture-/../ReleaseFixture-outside.zip\nFaded.zip\n")
         (self.folder / "Faded.zip").write_text("user file")
+        # Even with the right contents, an entry outside the archive pattern or folder stays.
+        (self.folder / ".unipad-picker-tests").write_text(
+            f"{'0' * 64} ReleaseFixture-dir.zip\n"
+            + self.entry(outside, "ReleaseFixture-/../ReleaseFixture-outside.zip")
+            + self.entry(self.folder / "Faded.zip"))
 
         placed = self.place(self.archive("next"))
         self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
@@ -111,6 +124,55 @@ do {
         later = self.place(self.archive("later"))
         self.assertEqual(later.returncode, 0, later.stdout + later.stderr)
         self.assertIn("ReleaseFixture-same.zip", self.tree())
+
+    def test_a_file_put_in_place_of_an_earlier_archive_is_kept(self):
+        for how in ("a new file", "the same file overwritten"):
+            with self.subTest(how):
+                if self.folder.exists():
+                    shutil.rmtree(self.folder)
+                first = self.place(self.archive("original"))
+                self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+                earlier = self.folder / "ReleaseFixture-original.zip"
+                if how == "a new file":
+                    earlier.unlink()
+                earlier.write_text("unrelated replacement file")
+
+                placed = self.place(self.archive("next"))
+                self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
+                self.assertEqual(self.tree(), [".unipad-picker-tests", "ReleaseFixture-next.zip",
+                                               "ReleaseFixture-original.zip"])
+                self.assertEqual(earlier.read_text(), "unrelated replacement file")
+                self.assertEqual(self.record(), self.entry(self.folder / "ReleaseFixture-next.zip"))
+
+    def test_a_failed_copy_leaves_no_record_for_a_file_that_takes_its_place(self):
+        self.folder.mkdir(parents=True)
+        (self.folder / "Faded.zip").write_text("user file")
+        missing = self.app / "ReleaseFixture-failed.zip"
+
+        failed = self.place(missing)
+        self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
+        self.assertIn("placement failed", failed.stdout)
+        self.assertIn("ReleaseFixture-failed.zip", failed.stdout)
+        after_failure = self.tree()
+
+        (self.folder / "ReleaseFixture-failed.zip").write_text("unrelated replacement file")
+        placed = self.place(self.archive("next"))
+        self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
+        self.assertEqual(self.tree(), [".unipad-picker-tests", "Faded.zip", "ReleaseFixture-failed.zip",
+                                       "ReleaseFixture-next.zip"])
+        self.assertEqual((self.folder / "ReleaseFixture-failed.zip").read_text(), "unrelated replacement file")
+        self.assertEqual((self.folder / "Faded.zip").read_text(), "user file")
+        self.assertEqual(after_failure, ["Faded.zip"], "a failed copy must leave no record")
+
+    def test_a_record_entry_without_contents_keeps_its_file(self):
+        # Records written before contents were recorded name only the file.
+        self.folder.mkdir(parents=True)
+        (self.folder / "ReleaseFixture-old.zip").write_text("archive old")
+        (self.folder / ".unipad-picker-tests").write_text("ReleaseFixture-old.zip\n")
+
+        placed = self.place(self.archive("next"))
+        self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
+        self.assertEqual(self.tree(), [".unipad-picker-tests", "ReleaseFixture-next.zip", "ReleaseFixture-old.zip"])
 
 
 if __name__ == "__main__":
