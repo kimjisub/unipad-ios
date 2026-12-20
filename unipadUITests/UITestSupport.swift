@@ -92,6 +92,7 @@ enum UITestSupport {
     /// Browsing avoids relying on Spotlight to have indexed a freshly created file.
     static func selectPreparedArchive(token: String, in app: XCUIApplication) throws {
         _ = try XCTUnwrap(settledFilePickerCancelButton(in: app, timeout: 20))
+        try stagePickerArchive(token: token)
         func reveal(_ row: XCUIElement, _ names: [String]) {
             let found = row.waitForExistence(timeout: 10)
             if !found { attachPickerDiagnostics(in: app, details: "missing row: \(names)") }
@@ -161,36 +162,9 @@ enum UITestSupport {
         }
         reveal(localStorage, localNames)
         localStorage.tap()
-        // Every app named UniPad has a folder here, such as a test build installed under
-        // another bundle identifier, and the order of same-named folders is not fixed.
-        // Open each in turn until one holds this launch's import folder.
-        let appNames = ["UniPad", "unipad"]
-        let appFolders = app.cells.containing(NSPredicate(format: "label IN %@", appNames))
-        let fixtureFolder = app.cells.containing(.staticText, identifier: "00-ReleaseTestImports").firstMatch
-        for index in 0... {
-            let folder = appFolders.element(boundBy: index)
-            guard folder.waitForExistence(timeout: 10) else {
-                attachPickerDiagnostics(in: app, details: "no folder named UniPad after \(index)")
-                XCTFail("none of the \(index) folders named UniPad holds this launch's import folder")
-                return
-            }
-            openFolder(folder, "UniPad")
-            // The list's folders leave the screen once one of them opens.
-            guard appFolders.firstMatch.waitForNonExistence(timeout: 10) else {
-                attachPickerDiagnostics(in: app, details: "UniPad folder \(index + 1) did not open")
-                XCTFail("the file picker did not open a folder named UniPad")
-                return
-            }
-            // A folder lists its items together, and the import folder sorts first, so it
-            // is there soon after the folder shows anything.
-            let contents = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'DOC.browsingRoot'"))
-                .firstMatch.cells.firstMatch
-            if contents.waitForExistence(timeout: 10) && fixtureFolder.waitForExistence(timeout: 3) { break }
-            XCTContext.runActivity(named: "UniPad folder \(index + 1) holds no import folder") { _ in }
-            let back = filePickerBack(in: app)
-            XCTAssertTrue(waitUntilHittable(back, timeout: 5))
-            back.tap()
-        }
+        // The archive waits in a plain folder of its own there (see stagePickerArchive),
+        // which sorts before every other folder.
+        let fixtureFolder = app.cells.containing(.staticText, identifier: pickerFolderName).firstMatch
         openFolder(fixtureFolder, "isolated picker")
         let cell = app.cells.containing(.staticText, identifier: "ReleaseFixture-\(token).zip").firstMatch
         let icon = cell.images.firstMatch
@@ -257,6 +231,51 @@ enum UITestSupport {
         }
         attachPickerDiagnostics(in: app, details: "the picker stayed open after choosing the archive")
         XCTFail("the file picker must close once the prepared archive is chosen")
+    }
+
+    /// The folder under On My iPhone/iPad that holds the archive a picker test chooses.
+    static let pickerFolderName = "00-UniPadPickerTests"
+
+    /// Copies the archive the app prepared for this launch (in its own Documents, see
+    /// ReleaseTestSupport) into a plain folder under On My iPhone/iPad, and removes any
+    /// earlier archive there.
+    ///
+    /// iOS 27.2 and 27.3 simulators open no app's own folder under On My iPhone, neither in a
+    /// picker nor in the Files app: the tap logs "Cannot find source for location …
+    /// FILocalAppContainerNode" and the list stays put, while ordinary folders there open.
+    /// A file the user keeps outside the app, such as a download, is also the usual thing
+    /// to import. The test runner shares the simulator's file system with the host, so it
+    /// reaches both places directly.
+    static func stagePickerArchive(token: String) throws {
+        let fm = FileManager.default
+        // <device>/data/Containers/Data/Application/<runner>
+        let containers = URL(fileURLWithPath: NSHomeDirectory())
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        func container(in kind: String, identifier: String) -> URL? {
+            let parent = containers.appendingPathComponent(kind)
+            let children = (try? fm.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ?? []
+            return children.first { child in
+                let plist = child.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
+                guard let data = try? Data(contentsOf: plist),
+                      let metadata = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                        as? [String: Any] else { return false }
+                return metadata["MCMMetadataIdentifier"] as? String == identifier
+            }
+        }
+        let name = "ReleaseFixture-\(token).zip"
+        let appData = try XCTUnwrap(container(in: "Data/Application", identifier: "kim.jisub.unipad"),
+                                    "the app's data folder must be on this simulator under \(containers.path)")
+        let source = appData.appendingPathComponent("Documents/00-ReleaseTestImports/\(name)")
+        XCTAssertTrue(fm.fileExists(atPath: source.path), "the app must have prepared \(source.path)")
+        // The same storage ci/same-name-folder.sh writes to.
+        let storage = try XCTUnwrap(container(in: "Shared/AppGroup", identifier: "group.com.apple.FileProvider.LocalStorage"),
+                                    "On My iPhone/iPad must have its storage under \(containers.path)")
+        let folder = storage.appendingPathComponent("File Provider Storage/\(pickerFolderName)")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        for previous in try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
+            try fm.removeItem(at: previous)
+        }
+        try fm.copyItem(at: source, to: folder.appendingPathComponent(name))
     }
 
     private static let fullPickerBar = "FullDocumentManagerViewControllerNavigationBar"
