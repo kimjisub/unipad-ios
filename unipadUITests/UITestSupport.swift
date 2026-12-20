@@ -284,9 +284,10 @@ enum UITestSupport {
     /// files, and a different file may later take the place of a test archive. An earlier
     /// archive is removed only while it is a plain file whose name and contents both match
     /// the folder's record; every other file and folder there is left as it is. A copy is
-    /// recorded only once it is complete and matches its source, so a failed copy leaves no
-    /// record that could later point at another file. Anything at the record's path that is
-    /// not a record these tests wrote stops the placement before any file is touched.
+    /// recorded only once it is complete and matches its source, and the earlier record is
+    /// removed before any archive it names, so a failed step leaves no record that could later
+    /// point at another file. Anything at the record's path that is not a record these tests
+    /// wrote stops the placement before any file is touched.
     static func placePickerArchive(_ source: URL, in folder: URL) throws {
         let fm = FileManager.default
         // nil for anything but a readable plain file; a link is not followed.
@@ -325,6 +326,10 @@ enum UITestSupport {
             }
             guard !entries.isEmpty else { throw foreign("names no test archive") }
         }
+        // The record goes before any archive it names, so it can never name a file these tests
+        // already removed: if a later step fails, nothing is left to remove a file that takes
+        // that name next. The archives it named that stay are no longer recorded.
+        if !entries.isEmpty { try fm.removeItem(at: record) }
         for entry in entries {
             let earlier = folder.appendingPathComponent(entry.name)
             if let recorded = entry.digest, digest(of: earlier) == recorded { try fm.removeItem(at: earlier) }

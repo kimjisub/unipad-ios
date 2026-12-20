@@ -225,6 +225,46 @@ do {
         self.assertEqual((self.folder / "Faded.zip").read_text(), "user file")
         self.assertEqual(after_failure, ["Faded.zip"], "a failed copy must leave no record")
 
+    def test_a_failed_copy_after_a_recorded_archive_leaves_no_record_of_the_removed_archive(self):
+        # The earlier archive is removed before the copy fails. A file that takes its name
+        # afterwards, even one with the very same bytes, is not the tests' file.
+        for how in ("a missing source", "a user file already named like the next archive"):
+            for contents in ("the same bytes", "other bytes"):
+                with self.subTest(how=how, contents=contents):
+                    if self.folder.parent.exists():
+                        shutil.rmtree(self.folder.parent)
+                    self.folder.mkdir(parents=True)
+                    (self.folder / "Faded.zip").write_text("user file")
+                    original = self.archive("original")
+                    prepared = self.place(original)
+                    self.assertEqual(prepared.returncode, 0, prepared.stdout + prepared.stderr)
+                    earlier = self.folder / original.name
+                    self.assertEqual(self.record(), self.entry(earlier))
+
+                    if how == "a missing source":
+                        failed = self.place(self.app / "ReleaseFixture-missing.zip")
+                        expected = ["Faded.zip"]
+                    else:
+                        (self.folder / "ReleaseFixture-taken.zip").write_text("someone else's file")
+                        failed = self.place(self.archive("taken"))
+                        expected = ["Faded.zip", "ReleaseFixture-taken.zip"]
+                    self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
+                    self.assertIn("placement failed", failed.stdout)
+                    self.assertIn("ReleaseFixture-missing.zip" if how == "a missing source"
+                                  else "ReleaseFixture-taken.zip", failed.stdout)
+                    self.assertEqual(self.tree(), expected, "the removed archive must leave no record")
+
+                    earlier.write_bytes(original.read_bytes() if contents == "the same bytes"
+                                        else b"unrelated replacement file")
+                    kept = earlier.read_bytes()
+                    placed = self.place(self.archive("next"))
+                    self.assertEqual(placed.returncode, 0, placed.stdout + placed.stderr)
+                    self.assertEqual(self.tree(), sorted(expected + [".unipad-picker-tests", earlier.name,
+                                                                     "ReleaseFixture-next.zip"]))
+                    self.assertEqual(earlier.read_bytes(), kept)
+                    self.assertEqual((self.folder / "Faded.zip").read_text(), "user file")
+                    self.assertEqual(self.record(), self.entry(self.folder / "ReleaseFixture-next.zip"))
+
     def test_a_record_entry_without_contents_keeps_its_file(self):
         # Records written before contents were recorded name only the file.
         self.folder.mkdir(parents=True)
