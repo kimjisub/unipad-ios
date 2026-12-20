@@ -184,8 +184,16 @@ final class WindowControlsBackButtonTests: XCTestCase {
         openLicenses()
         touchBack(upright: upright, arrivingAt: licensesRow, "licenses")
 
+        // The licenses lead back into the settings tab; the store is opened from the library's card.
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back from settings")
         _ = UITestSupport.openStore(in: app, testCase: self)
-        XCTAssertFalse(backButton.exists, "the store tab draws a back chevron")
+        // Every tab stays built, so a narrow settings tab's category header is still in the tree
+        // behind the store and can come before a chevron the store draws; only one that can be
+        // touched belongs to the store, so each of them is checked.
+        let chevrons = UITestSupport.backButtons(in: app).allElementsBoundByIndex
+        let touchable = chevrons.filter { $0.exists && $0.isHittable }.map(\.frame)
+        XCTContext.runActivity(named: "store: \(chevrons.count) back chevrons in the tree, touchable at \(touchable)") { _ in }
+        XCTAssertTrue(touchable.isEmpty, "the store tab draws a back chevron at \(touchable)")
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back from the store")
     }
 

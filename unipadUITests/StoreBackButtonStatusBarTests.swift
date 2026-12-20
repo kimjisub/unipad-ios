@@ -83,12 +83,6 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         XCTAssertEqual(window.frame.size, screenSize, "the upright window does not fill the screen")
     }
 
-    /// How far below the window's top the library tab sits. An upright iPad keeps the app's
-    /// landscape layout, turning its top toward the screen's right edge.
-    private var libraryTabDropInUprightWindow: CGFloat {
-        window.frame.maxX - UITestSupport.libraryTab(in: app).frame.maxX
-    }
-
     private func turn(_ orientation: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = orientation
         sleep(2)
@@ -132,18 +126,37 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
         touchLibraryTab("opened-upside-down-from-right")
     }
 
+    /// A resized window moves the rail down below its window controls, so the store's first row,
+    /// which starts beside the rail at the window's top, is what shows any room made for the status
+    /// bar. The list itself reaches under the window's top edge whatever room its rows are given.
+    /// An upright iPad keeps the app's landscape layout, turning its top toward the screen's right
+    /// edge.
+    ///
+    /// Room made for the bar fills the window down to the bar's bottom edge, so a row given that
+    /// room starts at least the bar's thickness below the window's top. The full window may make
+    /// that room too, so comparing with it alone cannot tell whether a shorter window still does.
     func testShorterUprightWindowDoesNotMakeRoomForTheStatusBar() {
         standUp()
-        _ = UITestSupport.openStore(in: app, testCase: self)
-        let fullWindowDrop = libraryTabDropInUprightWindow
+        let list = UITestSupport.openStore(in: app, testCase: self)
+        let firstRow = UITestSupport.storeRows(in: list).firstMatch
+        let fullWindowDrop = window.frame.maxX - firstRow.frame.maxX
+        let statusBar = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+        XCTAssertTrue(statusBar.waitForExistence(timeout: 5), "the upright full window shows no status bar")
+        let barThickness = min(statusBar.frame.width, statusBar.frame.height)
+        XCTContext.runActivity(named: "status bar \(statusBar.frame), \(barThickness)pt thick") { _ in }
+        XCTAssertGreaterThan(barThickness, 0, "the status bar has no size: \(statusBar.frame)")
 
         for height: CGFloat in [600, 375] {
             let frame = window.frame
             dragWindowCorner(to: CGVector(dx: frame.midX + height / 2, dy: frame.maxY - Self.dragHandleInset))
             UITestSupport.attachScreenshot("upright-window-\(height)", to: self)
             XCTAssertLessThan(window.frame.width, frame.width, "the window did not shrink")
-            XCTAssertLessThan(libraryTabDropInUprightWindow, fullWindowDrop,
-                              "the status bar does not reach a \(window.frame) window")
+            let drop = window.frame.maxX - firstRow.frame.maxX
+            XCTContext.runActivity(named: "first store row \(drop)pt below the top of \(window.frame), \(fullWindowDrop)pt in the full window") { _ in }
+            XCTAssertLessThanOrEqual(drop, fullWindowDrop,
+                                     "the status bar does not reach a \(window.frame) window")
+            XCTAssertLessThan(drop, barThickness,
+                              "the \(window.frame) window keeps room for a status bar that does not reach it")
         }
     }
 

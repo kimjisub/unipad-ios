@@ -403,7 +403,12 @@ enum UITestSupport {
 
     /// The back chevron every pushed screen draws for itself (the navigation bar is hidden).
     static func backButton(in app: XCUIApplication) -> XCUIElement {
-        app.buttons["chevron.left"].firstMatch
+        backButtons(in: app).firstMatch
+    }
+
+    /// Every back chevron in the app's tree, including those of tabs kept built behind the one shown.
+    static func backButtons(in app: XCUIApplication) -> XCUIElementQuery {
+        app.buttons.matching(identifier: "chevron.left")
     }
 
     /// Taps the middle of the part of `element` that is on screen, the way a finger would.
