@@ -3,6 +3,7 @@
 //  unipadUITests
 //
 
+import CryptoKit
 import XCTest
 
 enum UITestSupport {
@@ -92,6 +93,7 @@ enum UITestSupport {
     /// Browsing avoids relying on Spotlight to have indexed a freshly created file.
     static func selectPreparedArchive(token: String, in app: XCUIApplication) throws {
         _ = try XCTUnwrap(settledFilePickerCancelButton(in: app, timeout: 20))
+        try stagePickerArchive(token: token)
         func reveal(_ row: XCUIElement, _ names: [String]) {
             let found = row.waitForExistence(timeout: 10)
             if !found { attachPickerDiagnostics(in: app, details: "missing row: \(names)") }
@@ -161,36 +163,9 @@ enum UITestSupport {
         }
         reveal(localStorage, localNames)
         localStorage.tap()
-        // Every app named UniPad has a folder here, such as a test build installed under
-        // another bundle identifier, and the order of same-named folders is not fixed.
-        // Open each in turn until one holds this launch's import folder.
-        let appNames = ["UniPad", "unipad"]
-        let appFolders = app.cells.containing(NSPredicate(format: "label IN %@", appNames))
-        let fixtureFolder = app.cells.containing(.staticText, identifier: "00-ReleaseTestImports").firstMatch
-        for index in 0... {
-            let folder = appFolders.element(boundBy: index)
-            guard folder.waitForExistence(timeout: 10) else {
-                attachPickerDiagnostics(in: app, details: "no folder named UniPad after \(index)")
-                XCTFail("none of the \(index) folders named UniPad holds this launch's import folder")
-                return
-            }
-            openFolder(folder, "UniPad")
-            // The list's folders leave the screen once one of them opens.
-            guard appFolders.firstMatch.waitForNonExistence(timeout: 10) else {
-                attachPickerDiagnostics(in: app, details: "UniPad folder \(index + 1) did not open")
-                XCTFail("the file picker did not open a folder named UniPad")
-                return
-            }
-            // A folder lists its items together, and the import folder sorts first, so it
-            // is there soon after the folder shows anything.
-            let contents = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'DOC.browsingRoot'"))
-                .firstMatch.cells.firstMatch
-            if contents.waitForExistence(timeout: 10) && fixtureFolder.waitForExistence(timeout: 3) { break }
-            XCTContext.runActivity(named: "UniPad folder \(index + 1) holds no import folder") { _ in }
-            let back = filePickerBack(in: app)
-            XCTAssertTrue(waitUntilHittable(back, timeout: 5))
-            back.tap()
-        }
+        // The archive waits in a plain folder of its own there (see stagePickerArchive),
+        // which sorts before every other folder.
+        let fixtureFolder = app.cells.containing(.staticText, identifier: pickerFolderName).firstMatch
         openFolder(fixtureFolder, "isolated picker")
         let cell = app.cells.containing(.staticText, identifier: "ReleaseFixture-\(token).zip").firstMatch
         let icon = cell.images.firstMatch
@@ -257,6 +232,120 @@ enum UITestSupport {
         }
         attachPickerDiagnostics(in: app, details: "the picker stayed open after choosing the archive")
         XCTFail("the file picker must close once the prepared archive is chosen")
+    }
+
+    /// The folder under On My iPhone/iPad that holds the archive a picker test chooses.
+    static let pickerFolderName = "00-UniPadPickerTests"
+
+    /// Copies the archive the app prepared for this launch (in its own Documents, see
+    /// ReleaseTestSupport) into a plain folder under On My iPhone/iPad (see placePickerArchive).
+    ///
+    /// iOS 27.2 and 27.3 simulators open no app's own folder under On My iPhone, neither in a
+    /// picker nor in the Files app: the tap logs "Cannot find source for location …
+    /// FILocalAppContainerNode" and the list stays put, while ordinary folders there open.
+    /// A file the user keeps outside the app, such as a download, is also the usual thing
+    /// to import. The test runner shares the simulator's file system with the host, so it
+    /// reaches both places directly.
+    static func stagePickerArchive(token: String) throws {
+        let fm = FileManager.default
+        // <device>/data/Containers/Data/Application/<runner>
+        let containers = URL(fileURLWithPath: NSHomeDirectory())
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        func container(in kind: String, identifier: String) -> URL? {
+            let parent = containers.appendingPathComponent(kind)
+            let children = (try? fm.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ?? []
+            return children.first { child in
+                let plist = child.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
+                guard let data = try? Data(contentsOf: plist),
+                      let metadata = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                        as? [String: Any] else { return false }
+                return metadata["MCMMetadataIdentifier"] as? String == identifier
+            }
+        }
+        let name = "ReleaseFixture-\(token).zip"
+        let appData = try XCTUnwrap(container(in: "Data/Application", identifier: "kim.jisub.unipad"),
+                                    "the app's data folder must be on this simulator under \(containers.path)")
+        let source = appData.appendingPathComponent("Documents/00-ReleaseTestImports/\(name)")
+        XCTAssertTrue(fm.fileExists(atPath: source.path), "the app must have prepared \(source.path)")
+        // The same storage ci/same-name-folder.sh writes to.
+        let storage = try XCTUnwrap(container(in: "Shared/AppGroup", identifier: "group.com.apple.FileProvider.LocalStorage"),
+                                    "On My iPhone/iPad must have its storage under \(containers.path)")
+        try placePickerArchive(source, in: storage.appendingPathComponent("File Provider Storage/\(pickerFolderName)"))
+    }
+
+    /// The hidden file in the picker folder that records the archive these tests put there:
+    /// one line per archive, its SHA-256 in hex, a space and its name. Records written before
+    /// contents were recorded hold the name alone.
+    static let pickerArchiveRecordName = ".unipad-picker-tests"
+
+    /// Puts `source` into `folder` and removes the archive an earlier test put there.
+    ///
+    /// On My iPhone/iPad is the user's storage: a folder of that name may already hold other
+    /// files, and a different file may later take the place of a test archive. An earlier
+    /// archive is removed only while it is a plain file whose name and contents both match
+    /// the folder's record; every other file and folder there is left as it is. A copy is
+    /// recorded only once it is complete and matches its source, and the earlier record is
+    /// removed before any archive it names, so a failed step leaves no record that could later
+    /// point at another file. Anything at the record's path that is not a record these tests
+    /// wrote stops the placement before any file is touched.
+    static func placePickerArchive(_ source: URL, in folder: URL) throws {
+        let fm = FileManager.default
+        // nil for anything but a readable plain file; a link is not followed.
+        func digest(of url: URL) -> String? {
+            guard (try? fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeRegular,
+                  let data = try? Data(contentsOf: url) else { return nil }
+            return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        }
+        func isArchiveName<S: StringProtocol>(_ name: S) -> Bool {
+            name.count > "ReleaseFixture-.zip".count && name.hasPrefix("ReleaseFixture-")
+                && name.hasSuffix(".zip") && !name.contains("/")
+        }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let record = folder.appendingPathComponent(pickerArchiveRecordName)
+        // (SHA-256, name) per recorded archive; nil SHA-256 for a line holding the name alone.
+        var entries: [(digest: String?, name: String)] = []
+        if let kind = try? fm.attributesOfItem(atPath: record.path)[.type] as? FileAttributeType {
+            func foreign(_ why: String) -> CocoaError {
+                CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: record.path,
+                    NSLocalizedDescriptionKey: "\(record.path) \(why), so it is not a record these tests wrote; it is left as it is"])
+            }
+            guard kind == .typeRegular else { throw foreign("is not a plain file") }
+            guard let text = try? String(contentsOf: record, encoding: .utf8) else {
+                throw foreign("cannot be read as UTF-8 text")
+            }
+            let hex = Set("0123456789abcdef")
+            for line in text.split(separator: "\n") {
+                let fields = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
+                if fields.count == 2, fields[0].count == 64, fields[0].allSatisfy(hex.contains), isArchiveName(fields[1]) {
+                    entries.append((String(fields[0]), String(fields[1])))
+                } else if isArchiveName(line) {
+                    entries.append((nil, String(line)))
+                } else {
+                    throw foreign("has a line that names no test archive")
+                }
+            }
+            guard !entries.isEmpty else { throw foreign("names no test archive") }
+        }
+        // The record goes before any archive it names, so it can never name a file these tests
+        // already removed: if a later step fails, nothing is left to remove a file that takes
+        // that name next. The archives it named that stay are no longer recorded.
+        if !entries.isEmpty { try fm.removeItem(at: record) }
+        for entry in entries {
+            let earlier = folder.appendingPathComponent(entry.name)
+            if let recorded = entry.digest, digest(of: earlier) == recorded { try fm.removeItem(at: earlier) }
+        }
+        let name = source.lastPathComponent
+        let destination = folder.appendingPathComponent(name)
+        // Never replace a file of that name the tests did not put there.
+        guard !fm.fileExists(atPath: destination.path) else {
+            throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: destination.path])
+        }
+        try fm.copyItem(at: source, to: destination)
+        guard let copied = digest(of: destination), copied == digest(of: source) else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: destination.path,
+                NSLocalizedDescriptionKey: "the copy at \(destination.path) does not match \(source.path)"])
+        }
+        try "\(copied) \(name)\n".write(to: record, atomically: true, encoding: .utf8)
     }
 
     private static let fullPickerBar = "FullDocumentManagerViewControllerNavigationBar"
