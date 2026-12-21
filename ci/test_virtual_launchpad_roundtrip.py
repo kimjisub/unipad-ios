@@ -2,7 +2,9 @@
 import unittest
 from unittest.mock import patch, Mock
 import argparse
+import json
 from pathlib import Path
+import plistlib
 import signal
 import subprocess
 import sys
@@ -281,5 +283,93 @@ class SafetyTests(unittest.TestCase):
             (library / 'unexpected').rmdir()
             prefs = root / 'Library/Preferences/kim.jisub.unipad.plist'
             prefs.parent.mkdir(parents=True)
-            prefs.write_bytes(b'changed')
+            prefs.write_bytes(plistlib.dumps({'SlideEnabled': True}))
             self.assertNotEqual(before, snapshot(root))
+
+
+class SharedSettingsTests(unittest.TestCase):
+    """The simulator holds an app's last settings for a few seconds before writing the file."""
+    closed = {'SlideEnabled': False, 'ReviewRequestHistory': b'{"hasUnfinishedPlay":true}'}
+    launched = {'SlideEnabled': False, 'ReviewRequestHistory': b'{"hasUnfinishedPlay":false}'}
+
+    def check(self, *, on_disk, held, during_run=None, after_run=None, writes=True):
+        """Runs preflight and cleanup against a shared app whose file lags behind its settings."""
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        container = Path(temporary.name) / 'shared'
+        prefs = container / 'Library/Preferences/kim.jisub.unipad.plist'
+        prefs.parent.mkdir(parents=True)
+        (container / 'Documents/UniPack').mkdir(parents=True)
+        system = {'held': held}
+
+        def write(settings):
+            prefs.write_bytes(plistlib.dumps(settings, fmt=plistlib.FMT_BINARY, sort_keys=False))
+
+        def flush(*_):
+            if writes:
+                write(system['held'])
+
+        def build(*_, **__):
+            # The build takes long enough for the held settings to reach the file.
+            flush()
+            if during_run is not None:
+                system['held'] = during_run
+                write(during_run)
+            if after_run is not None:
+                system['held'] = after_run
+            raise RuntimeError('build failed')
+
+        def external(command, **kwargs):
+            if 'defaults' in command:
+                return Mock(returncode=0, stdout=plistlib.dumps(system['held']), stderr=b'')
+            return Mock(returncode=0, stdout='', stderr='')
+
+        write(on_disk)
+        run = Run(argparse.Namespace(output=Path(temporary.name) / 'result', timeout=30,
+                                     simulator='test-device', derived_data=Path(temporary.name) / 'dd'))
+        clock = iter(range(0, 10_000, 10))
+        with patch.object(run, 'container', side_effect=lambda bundle, required=True:
+                          str(container) if bundle == 'kim.jisub.unipad' else None), \
+                patch.object(run, 'command', side_effect=build), \
+                patch('virtual_launchpad_roundtrip.subprocess.run', side_effect=external), \
+                patch('virtual_launchpad_roundtrip.subprocess.check_output', return_value='test-commit'), \
+                patch('virtual_launchpad_roundtrip.time.monotonic', side_effect=lambda: next(clock)), \
+                patch('virtual_launchpad_roundtrip.time.sleep', side_effect=flush):
+            try:
+                run.execute()
+            except RuntimeError as error:
+                run.report['error'] = str(error)
+            try:
+                run.cleanup()
+            except RuntimeError as error:
+                run.report['cleanup_error'] = str(error)
+        json.dumps(run.report)
+        return run.report
+
+    def test_settings_written_late_by_the_closed_app_are_not_a_change(self):
+        report = self.check(on_disk=self.closed, held=self.launched)
+        self.assertEqual(report['error'], 'build failed')
+        self.assertNotIn('cleanup_error', report)
+        self.assertTrue(report['shared_unchanged'])
+        self.assertIn('hasUnfinishedPlay":false', report['shared_before']['preferences']['ReviewRequestHistory'])
+
+    def test_a_setting_changed_during_the_run_fails_and_is_named(self):
+        report = self.check(on_disk=self.closed, held=self.closed, during_run={**self.closed, 'SlideEnabled': True})
+        self.assertFalse(report['shared_unchanged'])
+        self.assertEqual(report['shared_changes']['preferences'], {'SlideEnabled': {'before': False, 'after': True}})
+        self.assertIn('SlideEnabled', report['cleanup_error'])
+
+    def test_a_change_not_yet_on_disk_when_the_run_ends_still_fails(self):
+        report = self.check(on_disk=self.closed, held=self.closed, after_run=self.launched)
+        self.assertFalse(report.get('shared_unchanged', True))
+        self.assertEqual(list(report['shared_changes']['preferences']), ['ReviewRequestHistory'])
+
+    def test_the_same_settings_in_a_rewritten_file_still_fail(self):
+        report = self.check(on_disk=self.closed, held=self.closed, during_run=dict(reversed(self.closed.items())))
+        self.assertFalse(report['shared_unchanged'])
+        self.assertEqual(list(report['shared_changes']), ['preferences_sha256'])
+
+    def test_settings_that_never_reach_the_file_fail_before_the_build(self):
+        report = self.check(on_disk=self.closed, held=self.launched, writes=False)
+        self.assertIn('not written to disk', report['error'])
+        self.assertNotIn('shared_unchanged', report)
