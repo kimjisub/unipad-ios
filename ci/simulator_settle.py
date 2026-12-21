@@ -12,9 +12,13 @@ simulator's processes cannot be found, the wait falls back to the runner's 1-min
 average staying at least 20% below its peak for 30 seconds.
 
 The wait ends at the earlier of its own limit and a deadline counted from the job's start,
-and never fails the job: at either limit the tests start anyway. The first line printed
-says how long it waited and why it ended; the second names the busiest simulator processes
-at that moment. The trace file keeps every sample.
+and never fails the job: at either limit the tests start anyway. Booting is different: a
+simulator that has not booted by --boot-deadline fails the step, after recording what was
+running (stall_evidence.py), so the job ends with evidence instead of being cut off at its
+time limit with none.
+
+The first line printed says how long it waited and why it ended; the second names the
+busiest simulator processes at that moment. The trace file keeps every sample.
 """
 from __future__ import annotations
 
@@ -28,9 +32,12 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+import limited_run
 import simulator_background
+import stall_evidence
 
 LIMIT_CEILING = 360
+PS_LIMIT = 20
 WINDOW = 30.0
 TOP = 5
 POSTER = re.compile('poster', re.IGNORECASE)
@@ -199,9 +206,13 @@ def cpu_seconds(text):
 
 def read_processes(udid):
     """CPU seconds and executable names of the processes the simulator's launchd_sim
-    started; (None, {}) when no launchd_sim belongs to the simulator."""
-    listing = subprocess.run(['ps', '-axo', 'pid=,ppid=,time=,command='],
-                             check=True, capture_output=True, text=True).stdout
+    started; (None, {}) when no launchd_sim belongs to the simulator, or when the listing
+    itself takes too long."""
+    try:
+        listing = limited_run.run(['ps', '-axo', 'pid=,ppid=,time=,command='],
+                                  timeout=PS_LIMIT, check=True, capture_output=True).stdout
+    except subprocess.TimeoutExpired:
+        return None, {}
     rows = [line.split(None, 3) for line in listing.splitlines()]
     rows = [row for row in rows if len(row) == 4]
     roots = {pid for pid, _, _, command in rows
@@ -216,11 +227,26 @@ def read_processes(udid):
     return cpu, names
 
 
-def boot(udid, reduce_background=False):
-    listing = subprocess.run(
-        ['xcrun', 'simctl', 'list', 'devices', 'available', '--json'],
-        check=True, capture_output=True, text=True,
-    )
+class BootTimeout(Exception):
+    """The simulator had not booted (or its background profile was not confirmed) in time."""
+
+
+def boot(udid, reduce_background=False, left=None, clock=time.monotonic):
+    """Boot the simulator and wait until it reports booted. left: seconds all of it may take
+    (None: no limit); past it, BootTimeout names the command that was still running."""
+    ends = None if left is None else clock() + left
+
+    def remaining():
+        return None if ends is None else max(0.0, ends - clock())
+
+    def run(command, **kwargs):
+        try:
+            return limited_run.run(command, timeout=remaining(), **kwargs)
+        except subprocess.TimeoutExpired as expired:
+            raise BootTimeout(' '.join(command[1:3])) from expired
+
+    listing = run(['xcrun', 'simctl', 'list', 'devices', 'available', '--json'],
+                  check=True, capture_output=True)
     devices = json.loads(listing.stdout)['devices']
     device = next((device for items in devices.values() for device in items
                    if device['udid'] == udid), None)
@@ -231,10 +257,13 @@ def boot(udid, reduce_background=False):
             raise RuntimeError('background profile requires a shut-down disposable CI simulator')
         simulator_background.prepare(udid)
     if device['state'] == 'Shutdown':
-        subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
-    subprocess.run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True)
+        run(['xcrun', 'simctl', 'boot', udid], check=True)
+    run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True)
     if reduce_background:
-        simulator_background.verify(udid)
+        try:
+            simulator_background.verify(udid, remaining())
+        except subprocess.TimeoutExpired as expired:
+            raise BootTimeout('background profile check') from expired
 
 
 def main():
@@ -252,10 +281,26 @@ def main():
     parser.add_argument('--job-limit', type=float, default=660,
                         help='seconds after the job started by which the wait ends')
     parser.add_argument('--interval', type=float, default=5)
+    parser.add_argument('--boot-deadline', type=float,
+                        help='seconds after the job started by which the simulator must have '
+                             'booted; past it the step fails and keeps evidence')
+    parser.add_argument('--evidence', help='directory for evidence when the boot runs late')
     parser.add_argument('--reduce-background-work', action='store_true',
                         help='disable wallpaper previews and widgets on a disposable CI simulator')
     args = parser.parse_args()
-    boot(args.udid, reduce_background=args.reduce_background_work)
+    left = None
+    if args.boot_deadline is not None:
+        if args.job_started is None or not args.evidence:
+            parser.error('--boot-deadline needs --job-started and --evidence')
+        left = max(0.0, args.job_started + args.boot_deadline - time.time())
+    try:
+        boot(args.udid, reduce_background=args.reduce_background_work, left=left)
+    except BootTimeout as timeout:
+        reason = (f'The simulator had not booted {args.boot_deadline / 60:g} min after the job '
+                  f'started ({timeout} was still running)')
+        print(f'{reason}; recording what was running', flush=True)
+        stall_evidence.collect(args.evidence, reason, args.udid)
+        sys.exit(f'{reason}; evidence in {args.evidence}')
     limit, limit_reason = bounded(args.limit, args.job_started, args.job_limit, time.time())
     settle = Settle(args.quiet, args.hold, limit, args.interval, limit_reason)
 

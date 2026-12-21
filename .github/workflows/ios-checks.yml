@@ -85,18 +85,28 @@ jobs:
             COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_LIMIT_SIZE=1500M \
             2>&1 | tee "$RUNNER_TEMP/unit-tests-build.log"
 
+      # Booting and the tests each end by their own deadline, counted from the job's start, so a
+      # simulator that stalls fails the job with evidence of where it was stuck. Cut off at the
+      # job's 30 minutes instead, the job keeps neither its evidence nor its log. The slowest
+      # recent passing tests took 12 minutes and ended 23 minutes after the job started: a boot
+      # still running at 13 minutes leaves them too little time, and tests still running at
+      # 25 minutes leave about 2½ minutes to record the stall and save the evidence.
       - name: Boot the simulator and wait for it to settle
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: |
           python3 ci/simulator_settle.py "$SIMULATOR_UDID" --trace "$RUNNER_TEMP/settle.log" \
             --job-started "$JOB_STARTED_AT" --job-limit 660 --reduce-background-work \
+            --boot-deadline 780 --evidence "$RUNNER_TEMP/stall" \
             2>&1 | tee "$RUNNER_TEMP/simulator-background.log"
 
       - name: Run unit tests without UI tests
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: |
+          python3 ci/bounded_run.py --name 'Unit tests' \
+            --job-started "$JOB_STARTED_AT" --deadline 1500 \
+            --evidence "$RUNNER_TEMP/stall" --simulator "$SIMULATOR_UDID" -- \
           xcodebuild test-without-building -quiet \
             -project unipad.xcodeproj -scheme unipad-ci -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID,arch=arm64" \
@@ -107,13 +117,8 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/UnitTests.xcresult" \
             2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
 
-      - name: Save compilation cache
-        if: always()
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
-          key: ios-test-compilation-cache-${{ env.DEVELOPER_DIR }}-${{ github.sha }}
-
+      # Evidence is saved before the compilation cache: the cache only saves time, and on a
+      # stalled runner whatever comes last may not run.
       - name: Summarize unit test results
         if: always()
         run: |
@@ -135,8 +140,16 @@ jobs:
             ${{ runner.temp }}/unit-tests.log
             ${{ runner.temp }}/test-summary.json
             ${{ runner.temp }}/UnitTests.xcresult
+            ${{ runner.temp }}/stall
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Save compilation cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+          key: ios-test-compilation-cache-${{ env.DEVELOPER_DIR }}-${{ github.sha }}
 
   release-build-and-tool-tests:
     name: Release build and tool tests
