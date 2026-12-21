@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import plistlib
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -31,7 +32,7 @@ class BackgroundTests(unittest.TestCase):
                                  returncode=113)
             raise AssertionError(command)
 
-        with mock.patch.object(background.subprocess, 'run', side_effect=launchctl) as run:
+        with mock.patch.object(background.limited_run, 'run', side_effect=launchctl) as run:
             with self.assertRaises(RuntimeError):
                 background.verify(UDID)
         self.assertTrue(any(c.args[0][-1] == 'user/707/com.apple.PosterBoard'
@@ -79,7 +80,7 @@ class BackgroundTests(unittest.TestCase):
     def test_verifies_disabled_flags_and_that_neither_service_is_loaded(self):
         for state in ('true', 'disabled'):
             with self.subTest(state=state), mock.patch.object(
-                background.subprocess, 'run',
+                background.limited_run, 'run',
                 side_effect=lambda command, **_: self.verification_response(command, state),
             ) as run:
                 background.verify(UDID)
@@ -93,7 +94,7 @@ class BackgroundTests(unittest.TestCase):
     def test_missing_flag_or_loaded_service_fails_verification(self):
         for state, status in [('false', 113), ('enabled', 113), ('true', 0), ('disabled', 0)]:
             with self.subTest(state=state, status=status), mock.patch.object(
-                background.subprocess, 'run',
+                background.limited_run, 'run',
                 side_effect=lambda command, **_: self.verification_response(command, state, status),
             ):
                 with self.assertRaises(RuntimeError):
@@ -116,7 +117,7 @@ class BackgroundTests(unittest.TestCase):
                     return mock.Mock(stdout=stdout, stderr=stderr, returncode=status)
                 return self.verification_response(command)
             with self.subTest(action=action, status=status, stderr=stderr), mock.patch.object(
-                background.subprocess, 'run', side_effect=launchctl,
+                background.limited_run, 'run', side_effect=launchctl,
             ):
                 with self.assertRaises(RuntimeError):
                     background.verify(UDID)
@@ -127,7 +128,7 @@ class BackgroundTests(unittest.TestCase):
         def run(command, **kwargs):
             events.append(command[2])
             return mock.Mock(stdout=listing)
-        with mock.patch.object(simulator_settle.subprocess, 'run', side_effect=run), \
+        with mock.patch.object(simulator_settle.limited_run, 'run', side_effect=run), \
                 mock.patch.object(background, 'prepare', side_effect=lambda _: events.append('prepare')), \
                 mock.patch.object(background, 'verify', side_effect=lambda *_: events.append('verify')):
             simulator_settle.boot(UDID, reduce_background=True)
@@ -135,7 +136,7 @@ class BackgroundTests(unittest.TestCase):
 
     def test_profile_refuses_an_already_booted_simulator(self):
         listing = json.dumps({'devices': {'runtime': [{'udid': UDID, 'state': 'Booted'}]}})
-        with mock.patch.object(simulator_settle.subprocess, 'run', return_value=mock.Mock(stdout=listing)), \
+        with mock.patch.object(simulator_settle.limited_run, 'run', return_value=mock.Mock(stdout=listing)), \
                 mock.patch.object(background, 'prepare') as prepare:
             with self.assertRaises(RuntimeError):
                 simulator_settle.boot(UDID, reduce_background=True)
@@ -154,7 +155,7 @@ class BackgroundTests(unittest.TestCase):
             now[0] += 100
             return mock.Mock(stdout=listing)
 
-        with mock.patch.object(simulator_settle.subprocess, 'run', side_effect=run), \
+        with mock.patch.object(simulator_settle.limited_run, 'run', side_effect=run), \
                 mock.patch.object(background, 'prepare'), \
                 mock.patch.object(background, 'verify') as verify:
             with self.assertRaises(simulator_settle.BootTimeout) as stalled:
@@ -175,9 +176,9 @@ class BackgroundTests(unittest.TestCase):
 
         def verify(udid, left):
             self.assertEqual(left, 300)
-            raise background.subprocess.TimeoutExpired(['launchctl'], left)
+            raise subprocess.TimeoutExpired(['launchctl'], left)
 
-        with mock.patch.object(simulator_settle.subprocess, 'run', side_effect=run), \
+        with mock.patch.object(simulator_settle.limited_run, 'run', side_effect=run), \
                 mock.patch.object(background, 'prepare'), \
                 mock.patch.object(background, 'verify', side_effect=verify):
             with self.assertRaises(simulator_settle.BootTimeout) as stalled:
@@ -186,7 +187,7 @@ class BackgroundTests(unittest.TestCase):
         self.assertEqual(str(stalled.exception), 'background profile check')
 
     def test_verification_queries_end_by_the_time_left(self):
-        with mock.patch.object(background.subprocess, 'run',
+        with mock.patch.object(background.limited_run, 'run',
                                side_effect=lambda command, **kwargs: self.verification_response(command)
                                ) as run, mock.patch.object(background.time, 'monotonic', return_value=50.0):
             background.verify(UDID, 30)

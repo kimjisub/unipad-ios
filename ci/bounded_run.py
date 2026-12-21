@@ -25,11 +25,13 @@ import sys
 import time
 from pathlib import Path
 
+import limited_run
 import stall_evidence
 
 TIMED_OUT = 124
 INTERRUPT_GRACE = 45.0
 TERMINATE_GRACE = 10.0
+KILL_GRACE = 10.0
 RESOURCE_INTERVAL = 60.0
 
 
@@ -37,10 +39,9 @@ def deadline_left(job_started, deadline, now):
     return job_started + deadline - now
 
 
-def resource_line(elapsed, run=subprocess.run):
+def resource_line(elapsed, run=limited_run.run):
     try:
-        swap = run(['sysctl', '-n', 'vm.swapusage'], capture_output=True, text=True,
-                   timeout=5).stdout.strip()
+        swap = run(['sysctl', '-n', 'vm.swapusage'], capture_output=True, timeout=5).stdout.strip()
     except (subprocess.TimeoutExpired, OSError):
         swap = 'not read within 5 s'
     disk = shutil.disk_usage(os.environ.get('RUNNER_TEMP', '/'))
@@ -51,10 +52,11 @@ def resource_line(elapsed, run=subprocess.run):
 
 def stop(process, interrupt_grace=INTERRUPT_GRACE, terminate_grace=TERMINATE_GRACE):
     """Stop the command's whole process group, most gently first. Returns the signal that
-    ended it."""
+    ended it, or None when it did not exit even after SIGKILL: a process stuck inside the
+    kernel cannot be killed, and waiting for it would use up the rest of the job."""
     for signum, grace in ((signal.SIGINT, interrupt_grace),
                           (signal.SIGTERM, terminate_grace),
-                          (signal.SIGKILL, None)):
+                          (signal.SIGKILL, KILL_GRACE)):
         try:
             os.killpg(process.pid, signum)
         except ProcessLookupError:
@@ -64,7 +66,7 @@ def stop(process, interrupt_grace=INTERRUPT_GRACE, terminate_grace=TERMINATE_GRA
             return signum
         except subprocess.TimeoutExpired:
             continue
-    return signal.SIGKILL
+    return None
 
 
 def run(command, left, evidence, reason, udid=None, collect=None, interrupt_grace=None,
@@ -94,8 +96,9 @@ def run(command, left, evidence, reason, udid=None, collect=None, interrupt_grac
     print(f'{reason}; recording what was running, then stopping it', flush=True)
     collect(evidence, reason, udid)
     ended_by = stop(process, interrupt_grace, terminate_grace)
-    print(f'{reason}: stopped with {signal.Signals(ended_by).name}; '
-          f'evidence in {evidence}', flush=True)
+    outcome = (f'stopped with {ended_by.name}' if ended_by is not None
+               else 'still running after SIGKILL, left behind')
+    print(f'{reason}: {outcome}; evidence in {evidence}', flush=True)
     return TIMED_OUT
 
 

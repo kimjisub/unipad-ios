@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 import bounded_run
+import limited_run
 import stall_evidence
 
 # Ignores SIGINT like a test host that no longer answers, and records its own pid.
@@ -103,6 +104,59 @@ class BoundedRunTests(unittest.TestCase):
         self.assertEqual(collect.call_args.args[2], 'UDID')
 
 
+class Unkillable:
+    """A process stuck inside the kernel: signals are sent, but it never exits."""
+    pid = 4242
+
+    def __init__(self, *_, **__):
+        self.waits = []
+
+    def kill(self):
+        pass
+
+    def wait(self, timeout=None):
+        self.waits.append(timeout)
+        if timeout is None:
+            raise AssertionError('waited without a limit for a process that never exits')
+        raise subprocess.TimeoutExpired('stuck', timeout)
+
+
+class UnkillableProcessTests(unittest.TestCase):
+    def test_stopping_gives_up_on_a_process_sigkill_does_not_end(self):
+        process = Unkillable()
+        with mock.patch.object(bounded_run.os, 'killpg') as killpg:
+            self.assertIsNone(bounded_run.stop(process))
+        self.assertEqual([call.args[1] for call in killpg.call_args_list],
+                         [signal.SIGINT, signal.SIGTERM, signal.SIGKILL])
+        self.assertEqual(process.waits, [45, 10, 10])
+
+    def test_a_limited_command_is_left_behind_when_it_cannot_be_killed(self):
+        process = Unkillable()
+        with mock.patch.object(limited_run.subprocess, 'Popen', return_value=process):
+            with self.assertRaises(subprocess.TimeoutExpired) as expired:
+                limited_run.run(['simctl', 'bootstatus'], timeout=30)
+        self.assertEqual(expired.exception.timeout, 30)
+        self.assertEqual(process.waits, [30, limited_run.REAP_SECONDS])
+
+
+class LimitedRunTests(unittest.TestCase):
+    def test_returns_output_and_status_like_subprocess_run(self):
+        command = [sys.executable, '-c',
+                   'import sys; print("out"); print("err", file=sys.stderr); sys.exit(3)']
+        result = limited_run.run(command, timeout=30, capture_output=True)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (3, 'out\n', 'err\n'))
+        with self.assertRaises(subprocess.CalledProcessError):
+            limited_run.run(command, timeout=30, check=True, capture_output=True)
+
+    def test_a_grandchild_holding_the_output_does_not_extend_the_limit(self):
+        script = 'echo started; sleep 20 & sleep 20'
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired) as expired:
+            limited_run.run(['/bin/sh', '-c', script], timeout=1, capture_output=True)
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertEqual(expired.exception.output, 'started\n')
+
+
 class StallEvidenceTests(unittest.TestCase):
     def test_samples_the_processes_that_drive_the_tests(self):
         listing = '\n'.join([
@@ -126,7 +180,7 @@ class StallEvidenceTests(unittest.TestCase):
         def run(command, **kwargs):
             ran.append(command[0])
             if command[0] == 'vm_stat':
-                raise subprocess.TimeoutExpired(command, kwargs['timeout'], output=b'partial')
+                raise subprocess.TimeoutExpired(command, kwargs['timeout'], output='partial')
             stdout = '  7 /x/xcodebuild test\n' if command[:2] == ['ps', '-axo'] else 'ok'
             return mock.Mock(stdout=stdout, stderr='', returncode=0)
 

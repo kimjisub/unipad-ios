@@ -32,10 +32,12 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+import limited_run
 import simulator_background
 import stall_evidence
 
 LIMIT_CEILING = 360
+PS_LIMIT = 20
 WINDOW = 30.0
 TOP = 5
 POSTER = re.compile('poster', re.IGNORECASE)
@@ -204,9 +206,13 @@ def cpu_seconds(text):
 
 def read_processes(udid):
     """CPU seconds and executable names of the processes the simulator's launchd_sim
-    started; (None, {}) when no launchd_sim belongs to the simulator."""
-    listing = subprocess.run(['ps', '-axo', 'pid=,ppid=,time=,command='],
-                             check=True, capture_output=True, text=True).stdout
+    started; (None, {}) when no launchd_sim belongs to the simulator, or when the listing
+    itself takes too long."""
+    try:
+        listing = limited_run.run(['ps', '-axo', 'pid=,ppid=,time=,command='],
+                                  timeout=PS_LIMIT, check=True, capture_output=True).stdout
+    except subprocess.TimeoutExpired:
+        return None, {}
     rows = [line.split(None, 3) for line in listing.splitlines()]
     rows = [row for row in rows if len(row) == 4]
     roots = {pid for pid, _, _, command in rows
@@ -235,12 +241,12 @@ def boot(udid, reduce_background=False, left=None, clock=time.monotonic):
 
     def run(command, **kwargs):
         try:
-            return subprocess.run(command, timeout=remaining(), **kwargs)
+            return limited_run.run(command, timeout=remaining(), **kwargs)
         except subprocess.TimeoutExpired as expired:
             raise BootTimeout(' '.join(command[1:3])) from expired
 
     listing = run(['xcrun', 'simctl', 'list', 'devices', 'available', '--json'],
-                  check=True, capture_output=True, text=True)
+                  check=True, capture_output=True)
     devices = json.loads(listing.stdout)['devices']
     device = next((device for items in devices.values() for device in items
                    if device['udid'] == udid), None)

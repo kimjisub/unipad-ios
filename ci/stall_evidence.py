@@ -19,6 +19,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import limited_run
+
 BUDGET = 90.0
 SAMPLE_SECONDS = 3
 SAMPLE_LIMIT = 6
@@ -35,7 +37,7 @@ SIMULATOR_LOG = ('process == "runningboardd" OR process == "testmanagerd" OR pro
 class Collector:
     """Runs evidence commands into files under one shared time budget."""
 
-    def __init__(self, directory, budget=BUDGET, run=subprocess.run, clock=time.monotonic):
+    def __init__(self, directory, budget=BUDGET, run=limited_run.run, clock=time.monotonic):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         self.run = run
@@ -55,11 +57,9 @@ class Collector:
         limit = min(limit, left)
         started = self.clock()
         try:
-            result = self.run(command, capture_output=True, text=True, timeout=limit)
+            result = self.run(command, capture_output=True, timeout=limit)
         except subprocess.TimeoutExpired as expired:
-            output = expired.stdout or ''
-            output = output.decode(errors='replace') if isinstance(output, bytes) else output
-            (self.directory / name).write_text(output)
+            (self.directory / name).write_text(expired.stdout or '')
             self.note(f'{name}: did not finish within {limit:.0f} s: {" ".join(command)}')
             return None
         except OSError as error:
@@ -85,7 +85,7 @@ def stuck_processes(listing, own_pid=os.getpid()):
     return found[:SAMPLE_LIMIT]
 
 
-def collect(directory, reason, udid=None, budget=BUDGET, run=subprocess.run,
+def collect(directory, reason, udid=None, budget=BUDGET, run=limited_run.run,
             clock=time.monotonic):
     """Write the evidence files and return the directory."""
     collector = Collector(directory, budget, run, clock)

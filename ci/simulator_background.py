@@ -9,10 +9,10 @@ from pathlib import Path
 import os
 import plistlib
 import re
-import subprocess
 import time
 from uuid import UUID
 
+import limited_run
 
 SERVICES = ('com.apple.PosterBoard', 'com.apple.chronod')
 STORE = Path('/private/var/tmp')
@@ -46,8 +46,8 @@ def verify(udid, left=None):
 
     def query(*arguments):
         timeout = None if ends is None else max(0.0, ends - time.monotonic())
-        result = subprocess.run(command + list(arguments), capture_output=True, text=True,
-                                timeout=timeout)
+        result = limited_run.run(command + list(arguments), capture_output=True,
+                                 timeout=timeout)
         print(f'launchctl {" ".join(arguments)}: exit {result.returncode}\n'
               f'{result.stdout}{result.stderr}', flush=True)
         return result

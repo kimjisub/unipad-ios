@@ -130,7 +130,8 @@ class SimulatorBootWorkflowTests(unittest.TestCase):
         # Deadline, then at most the evidence budget and the stop, then saving: within 30 min.
         import bounded_run
         import stall_evidence
-        stopped = 1500 + stall_evidence.BUDGET + bounded_run.INTERRUPT_GRACE + bounded_run.TERMINATE_GRACE
+        stopped = (1500 + stall_evidence.BUDGET + bounded_run.INTERRUPT_GRACE
+                   + bounded_run.TERMINATE_GRACE + bounded_run.KILL_GRACE)
         self.assertLessEqual(stopped, 30 * 60 - 120)
 
     def test_evidence_is_saved_before_the_compilation_cache(self):
