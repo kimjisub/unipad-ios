@@ -21,23 +21,29 @@ struct MidiConnectionHelpTests {
 
     private static let waiting = MidiConnectionStatus.waiting(device: "LPX MIDI", longWait: false)
 
+    @Test func statusNamesHaveNoDeviceNameOrExplanation() {
+        let korean = Bundle.main.preferredLocalizations.first == "ko"
+        #expect(MidiConnectionStatus.noDevice.title == (korean ? "런치패드 없음" : "No Launchpad"))
+        #expect(Self.waiting.title == (korean ? "연결됨" : "Connected"))
+        #expect(MidiConnectionStatus.padReceived(device: "LPX MIDI").title == (korean ? "신호 받음" : "Pad signal"))
+        #expect(MidiConnectionStatus.unknownModel(device: "USB MIDI Device").title == (korean ? "기종 모름" : "Unknown model"))
+    }
+
     // MARK: - Automatic confirmation
 
-    @Test func openingAndClosingHelpPermanentlyCancelsAutorun() {
+    @Test func openingWebGuidePermanentlyCancelsAutorun() {
         var state = MidiSelectState()
         state.detectedModel(3)
         let started = state.startAutorun(for: Self.waiting)
         #expect(started)
         let notDue = state.tickAutorun()
         #expect(!notDue)
-        state.openHelp()
+        state.openWebGuide()
         #expect(state.remainingSeconds == nil)
-        #expect(state.isHelpPresented)
         for _ in 0..<6 {
             let due = state.tickAutorun()
             #expect(!due)
         }
-        state.isHelpPresented = false
         let restarted = state.startAutorun(for: Self.waiting)
         #expect(!restarted)
         #expect(state.remainingSeconds == nil)
@@ -126,14 +132,13 @@ struct MidiConnectionHelpTests {
         #expect(state.selectedIndex == 4)
     }
 
-    @MainActor @Test func readingHelpKeepsSelectionPreferencesAndDriver() {
+    @MainActor @Test func openingWebGuideKeepsSelectionPreferencesAndDriver() {
         let saved = PreferenceManager.shared.launchpadConnectMethod
         let driver = MidiManager.shared.driver
         let log = MidiManager.shared.debugLog
         var state = MidiSelectState()
         state.selectModel(4)
-        state.openHelp()
-        state.isHelpPresented = false
+        state.openWebGuide()
         #expect(state.selectedIndex == 4)
         #expect(state.modelSource == .manual)
         #expect(PreferenceManager.shared.launchpadConnectMethod == saved)
@@ -227,89 +232,38 @@ struct MidiConnectionHelpTests {
         #expect(MidiConnectionStatus.disconnected.announcement != nil)
     }
 
-    /// The help covers the status box, and its "press any pad" step points at the signal, so the
-    /// help repeats it while a pad press is what the status waits for.
-    @Test func helpRepeatsThePadSignalWhileOneIsAwaitedOrReceived() {
-        #expect(Self.waiting.padSignal == MidiHelpText.text("midi_help_status_wait_next"))
-        #expect(MidiConnectionStatus.waiting(device: "x", longWait: true).padSignal
-                == MidiHelpText.text("midi_help_status_wait_long_next"))
-        #expect(MidiConnectionStatus.padReceived(device: "x").padSignal == MidiHelpText.text("midi_help_status_input_next"))
-        for status: MidiConnectionStatus in [.noDevice, .openFailed(device: "x"), .unknownModel(device: "x"), .disconnected] {
-            #expect(status.padSignal == nil)
-        }
-    }
-
-    @Test func firmwareIsMarkedOnlyWhileItsDeviceIsConnected() {
-        #expect(Self.waiting.tags(customFirmware: .coreFW) == [String(format: MidiHelpText.text("midi_help_tag_custom_firmware"), "CoreFW")])
-        #expect(Self.waiting.tags(customFirmware: .launchpadOpen).first?.hasSuffix("Launchpad Open") == true)
-        #expect(MidiConnectionStatus.disconnected.tags(customFirmware: .coreFW).isEmpty)
-        #expect(MidiConnectionStatus.noDevice.tags(customFirmware: nil).isEmpty)
-        #expect(MidiConnectionStatus.unknownModel(device: "x").tags(customFirmware: nil)
-                == [MidiHelpText.text("midi_help_tag_model_unknown")])
-    }
-
-    @Test func helpOpensTheQuestionForTheStatus() {
-        let cases: [(MidiConnectionStatus, MidiConnectionReport.CustomFirmware?, MidiHelpQuestion)] = [
-            (.noDevice, nil, .notFound), (.openFailed(device: "x"), nil, .notFound), (.disconnected, .coreFW, .notFound),
-            (.unknownModel(device: "x"), nil, .noResponse), (Self.waiting, nil, .noResponse),
-            (.waiting(device: "x", longWait: true), nil, .noResponse), (.padReceived(device: "x"), nil, .noLights),
-            (.padReceived(device: "x"), .launchpadOpen, .customFirmware), (Self.waiting, .coreFW, .customFirmware),
-        ]
-        for (status, firmware, question) in cases {
-            #expect(status.firstHelpQuestion(customFirmware: firmware) == question, "\(status)")
-        }
-    }
-
-    @Test func questionsKeepTheirApprovedOrderAndIPhoneLines() {
-        #expect(MidiHelpQuestion.allCases.map(\.rawValue) == Array(1...7))
-        #expect(MidiHelpQuestion.noResponse.lines.map(\.key)
-                == ["midi_help_q2_1", "midi_help_q2_2", "midi_help_q2_2_ios", "midi_help_q2_3"])
-        #expect(MidiHelpQuestion.noResponse.lines.filter(\.continuation).map(\.key) == ["midi_help_q2_2_ios"])
-        #expect(MidiHelpQuestion.chains.lines.first?.key == "midi_help_q5_intro")
+    @Test func statusHasOnlyItsNextActionAndKeepsTheDeviceInItsSpokenName() {
+        #expect(MidiConnectionStatus.noDevice.action == .reconnect)
+        #expect(MidiConnectionStatus.openFailed(device: "x").action == .reconnect)
+        #expect(MidiConnectionStatus.disconnected.action == .reconnect)
+        #expect(MidiConnectionStatus.unknownModel(device: "x").action == .chooseModel)
+        #expect(Self.waiting.action == nil)
+        #expect(MidiConnectionStatus.padReceived(device: "x").action == nil)
+        #expect(MidiConnectionStatus.noDevice.tone == .disconnected)
+        #expect(MidiConnectionStatus.openFailed(device: "x").tone == .attention)
+        #expect(Self.waiting.tone == .neutral)
+        #expect(Self.waiting.accessibilityLabel == Self.waiting.title + ", LPX MIDI")
+        #expect(MidiConnectionStatus.padReceived(device: "LPX MIDI").announcement
+                == MidiConnectionStatus.padReceived(device: "LPX MIDI").title + ", LPX MIDI")
         #expect(MidiHelpLinks.guide.absoluteString == "https://unipad.io/docs/guide#launchpad")
-        #expect(MidiHelpLinks.customFirmware.absoluteString == "https://unipad.io/docs/guide#custom-firmware")
     }
-
-    // MARK: - Texts
 
     @Test(arguments: ["en", "ko"])
-    func everyKeyTheScreenUsesIsTranslated(_ language: String) throws {
+    func everyConnectionLabelIsTranslatedWithoutHelpParagraphs(_ language: String) throws {
         let table = try #require(LocalizationBundleTests.strings(for: language))
-        var keys = ["midi_help_title", "midi_help_close", "midi_help_now", "midi_help_selected_model",
-                    "midi_help_web", "midi_help_cfw_link", "midi_help_link_failed",
-                    "midi_help_tag_model_unknown", "midi_help_tag_custom_firmware",
-                    "midi_help_source_auto", "midi_help_source_manual"]
-        keys += ["none_title", "none_next", "openfail_title", "openfail_next", "connected_title", "unknown_next",
-                 "wait_next", "wait_long_next", "input_next", "disc_title", "disc_next"].map { "midi_help_status_" + $0 }
-        for question in MidiHelpQuestion.allCases {
-            keys.append(question.titleKey)
-            keys += question.lines.map(\.key)
+        let names = language == "ko"
+            ? ["런치패드 없음", "열지 못함", "기종 모름", "연결됨", "신호 받음", "연결 끊김"]
+            : ["No Launchpad", "Can't open", "Unknown model", "Connected", "Pad signal", "Disconnected"]
+        for (key, name) in zip(["none", "openfail", "unknown", "connected", "input", "disc"], names) {
+            #expect(table["midi_help_status_" + key + "_title"] == name)
         }
-        let help = table.filter { $0.key.hasPrefix("midi_help_") }
-        #expect(Set(help.keys) == Set(keys), "unused or missing help texts")
-        #expect(help.values.allSatisfy { !$0.isEmpty })
+        let keys = ["none", "openfail", "unknown", "connected", "input", "disc"].map { "midi_help_status_" + $0 + "_title" }
+            + ["midi_help_reconnect", "midi_help_choose_model", "midi_help_web", "midi_help_link_failed"]
+        #expect(Set(table.keys.filter { $0.hasPrefix("midi_help_") }) == Set(keys))
+        #expect(table["midi_help_reconnect"] == (language == "ko" ? "다시 연결" : "Reconnect"))
+        #expect(table["midi_help_choose_model"] == (language == "ko" ? "기종 고르기" : "Choose model"))
+        #expect(table["midi_help_web"] == (language == "ko" ? "웹 안내" : "Web guide"))
         #expect(table["settings_ok"] == (language == "ko" ? "확인" : "OK"))
-        #expect(table["midiDevicesNotDetected"] == nil)
-    }
-
-    @Test(arguments: [
-        ("ko", "midi_help_title", "연결이 안 되나요?"), ("en", "midi_help_title", "Not connecting?"),
-        ("ko", "midi_help_status_none_title", "런치패드를 찾지 못했어요"), ("en", "midi_help_status_none_title", "No Launchpad found"),
-        ("ko", "midi_help_source_manual", "직접 고름 · 다시 꽂으면 자동으로 돌아가요"),
-        ("en", "midi_help_status_unknown_next",
-         "UniPad didn't recognise the model, so it connected it as a keyboard. If it's a Launchpad, tap “Not connecting?”."),
-    ])
-    func approvedTextIsUnchanged(_ language: String, _ key: String, _ expected: String) throws {
-        let table = try #require(LocalizationBundleTests.strings(for: language))
-        #expect(table[key] == expected)
-    }
-
-    @Test func manufacturerSettingsLinkIsGone() throws {
-        for language in ["en", "ko"] {
-            let table = try #require(LocalizationBundleTests.strings(for: language))
-            #expect(!table.values.contains { $0.contains("novationmusic.com") })
-            #expect(table["midi_help_manufacturer"] == nil)
-        }
     }
 
     @Test func proCustomFirmwareCardHasTheSameNameInEveryLanguage() throws {

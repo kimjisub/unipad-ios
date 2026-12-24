@@ -30,7 +30,8 @@ struct ReleaseTestSoundLoadGateTests {
         #expect(ReleaseTestSoundLoadGate.configured(defaults: defaults) == nil)
     }
 
-    @Test func theWorkerWaitsForHelpAndOnlyACoveredFailureCompletesTheHandshake() async throws {
+    @Test(arguments: [true, false])
+    func theWorkerWaitsForBothScreenEventsInEitherOrder(connectionAppearsFirst: Bool) async throws {
         let gate = ReleaseTestSoundLoadGate()
         defer { gate.cancel() }
         let completion = WorkerCompletion()
@@ -38,13 +39,23 @@ struct ReleaseTestSoundLoadGateTests {
             gate.observe(.loadStarted)
             completion.markReturned()
         }
-        defer { gate.connectionHelpAppeared() }
         try await PlayUsageScenario.waitWhile(timeout: 5) { gate.status != "holding" }
         try #require(gate.status == "holding")
-        #expect(!completion.hasReturned, "the worker read before help opened")
-        gate.connectionHelpAppeared()
+        #expect(!completion.hasReturned)
+        if connectionAppearsFirst {
+            gate.connectionScreenAppeared()
+        } else {
+            gate.playScreenCovered()
+        }
+        #expect(gate.status == "holding", "one lifecycle event cannot release the sound load")
+        #expect(!completion.hasReturned)
+        if connectionAppearsFirst {
+            gate.playScreenCovered()
+        } else {
+            gate.connectionScreenAppeared()
+        }
         await worker.value
-        #expect(gate.status == "released-under-help")
+        #expect(gate.status == "released-under-screen")
         gate.completed(failed: true, covered: true)
         #expect(gate.status == "failed-under-cover")
     }
@@ -56,15 +67,17 @@ struct ReleaseTestSoundLoadGateTests {
         let worker = Task.detached { gate.observe(.loadStarted) }
         try await PlayUsageScenario.waitWhile(timeout: 5) { gate.status != "holding" }
         try #require(gate.status == "holding")
-        gate.connectionHelpAppeared()
+        gate.connectionScreenAppeared()
+        gate.playScreenCovered()
         await worker.value
         gate.completed(failed: failed, covered: covered)
         #expect(gate.status == "unexpected-completion")
     }
 
-    @Test func aFailureBeforeHelpCannotCountAsACoveredLoad() {
+    @Test func aFailureBeforeTheScreenOpensCannotCountAsACoveredLoad() {
         let gate = ReleaseTestSoundLoadGate()
-        gate.connectionHelpAppeared()
+        gate.connectionScreenAppeared()
+        gate.playScreenCovered()
         gate.observe(.loadStarted)
         gate.completed(failed: true, covered: true)
         #expect(gate.status == "unexpected-completion")

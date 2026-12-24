@@ -1,3 +1,4 @@
+import Combine
 import CoreMIDI
 import Foundation
 import Testing
@@ -37,6 +38,48 @@ extension PlayUsageRecordTests {
             manager.listener = events
             manager.start()
             try await body(tool, events)
+        }
+
+        @Test func reconnectPreservesEveryExistingConnectionIncludingTheKeyboardFallback() async throws {
+            for name in ["Test Keyboard", "Launchpad MK2"] {
+                try await withDevices([name]) { _, events in
+                    let manager = MidiManager.shared
+                    try #require(manager.isConnected)
+                    #expect(name == "Test Keyboard" ? manager.driver is MasterKeyboardDriver : manager.driver is LaunchpadMK2Driver)
+                    let driver = manager.driver
+                    let report = manager.connectionReport
+                    manager.reconnect()
+                    #expect(manager.driver === driver)
+                    #expect(manager.connectionReport == report)
+                    #expect(manager.isConnected)
+                    #expect(events.disconnections == 0)
+                }
+            }
+        }
+
+        @Test func explicitRetryWithNoEndpointsKeepsThePreviousReport() async throws {
+            try await withDevices([]) { _, _ in
+                let manager = MidiManager.shared
+                let previous = manager.connectionReport
+                manager.reconnect()
+                #expect(manager.connectionReport == previous)
+                #expect(!manager.isConnected)
+            }
+        }
+
+        @Test func everyPadPressNotifiesTheScreenWithoutReplacingTheFirstInputReport() async throws {
+            try await withDevices(["Launchpad MK2"]) { _, _ in
+                let manager = MidiManager.shared
+                try #require(manager.isConnected && manager.driver is LaunchpadMK2Driver)
+                var signals = 0
+                let subscription = manager.padPresses.sink { signals += 1 }
+                manager.notePadPress()
+                let first = manager.connectionReport
+                manager.notePadPress()
+                #expect(signals == 2)
+                #expect(manager.connectionReport == first)
+                withExtendedLifetime(subscription) {}
+            }
         }
 
         private func endpointNames(sources: Bool) -> [String] {

@@ -155,21 +155,15 @@ log, `UITests.xcresult` and `summary.json` are kept in `build/ui-tests` (set
 - Each test launch gets its own library and generates the packs it needs
   (`unipad/App/ReleaseTestSupport.swift`, compiled out of Release builds), so
   packs already on the simulator are neither used nor changed.
-- Help checks that need a real Escape key or VoiceOver run through
-  `ci/host-keys.sh`, which the script uses. It presses keys through the
-  simulator's HID input with a pinned, checksum-verified AXe release. VoiceOver
-  checks need Xcode 27 and iOS 27. The English and Korean help checks share
-  one VoiceOver session while relaunching the app in each language, including
-  successful test repetitions. Failed tests and suite teardown clean up the
-  enabled service. The injected test probe accepts an opt-in local notification
-  to activate only the Settings, reconnect and help buttons through their public
-  accessibility actions. This keeps setup within MIDI selection's five-second
-  automatic confirmation window while VoiceOver stays on. Escape continues to
-  use the simulator's hardware input and the app's own event handling.
-  `host-keys.sh` saves the simulator's VoiceOver automation events in
-  `voiceover-automation.log` beside the result bundle (or beside derived data
-  when no bundle is specified), even when the tests fail. Collection errors
-  and the collection exit code are saved in `voiceover-automation-collection.log`.
+- Connection checks that use VoiceOver run through `ci/host-keys.sh`, which the
+  script uses. VoiceOver checks need Xcode 27 and iOS 27. The English and Korean
+  checks share one VoiceOver session while relaunching the app in each language.
+  They read the connection state, its next action and the web guide as separate
+  targets. A test-only probe activates the Settings and reconnect buttons through
+  their public accessibility actions while VoiceOver stays on. Failed tests and
+  suite teardown disable VoiceOver. `host-keys.sh` saves the simulator's automation
+  events in `voiceover-automation.log` beside the result bundle, and collection
+  errors and its exit code in `voiceover-automation-collection.log`.
 - The script leaves out, by name, the checks it cannot set up, and lists why in
   `ci/ui-tests.sh`: the virtual MIDI round trip (`ci/virtual_launchpad_roundtrip.py`),
   the notification permission round trip
