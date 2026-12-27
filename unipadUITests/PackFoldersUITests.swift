@@ -1,0 +1,336 @@
+//
+//  PackFoldersUITests.swift
+//  unipadUITests
+//
+//  Folders on the home list, over an isolated library of eight generated packs: making one, moving
+//  one pack and several, searching inside it, renaming, deleting with undo, and what is shown while
+//  the folder record cannot be written or read. Failures are real ones: the test takes away the
+//  permission on the record in the app's own container.
+//
+
+import XCTest
+
+final class PackFoldersUITests: XCTestCase {
+
+    private var app: XCUIApplication!
+    private let token = UUID().uuidString
+    private var record: URL!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch()
+    }
+
+    override func tearDownWithError() throws {
+        try? setPermissions(folder: 0o755, file: 0o644)
+        app.terminate()
+    }
+
+    private func launch() {
+        app = XCUIApplication()
+        app.launchArguments = UITestSupport.englishLaunchArguments(library: "folders", token: token)
+        app.launch()
+        UITestSupport.dismissSystemAlerts()
+        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30), "home never appeared")
+    }
+
+    // MARK: - Elements
+
+    private func row(_ title: String) -> XCUIElement {
+        app.scrollViews["main.packList"].staticTexts[title].firstMatch
+    }
+
+    private func button(_ identifier: String) -> XCUIElement { app.buttons[identifier].firstMatch }
+
+    private func folderRow(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'main.folders.folder' AND label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func choice(_ title: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'main.choice' AND label BEGINSWITH %@", title)).firstMatch
+    }
+
+    private func destination(_ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'main.destination' AND label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func tap(_ element: XCUIElement, _ what: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "no \(what)")
+        XCTAssertTrue(UITestSupport.waitUntilHittable(element, timeout: 10), "\(what) is covered")
+        element.tap()
+    }
+
+    /// A row of the pack list, which may be below the fold.
+    private func tapInList(_ element: XCUIElement, _ what: String) {
+        let list = app.scrollViews["main.packList"]
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "no pack list")
+        reveal(element, in: list, what)
+        element.tap()
+    }
+
+    /// The list is lazy, so a row further down is not there until it is scrolled to.
+    private func reveal(_ element: XCUIElement, in list: XCUIElement, _ what: String) {
+        for _ in 0..<6 where !element.exists { list.swipeUp(velocity: .slow) }
+        for _ in 0..<6 where !element.exists { list.swipeDown(velocity: .slow) }
+        XCTAssertTrue(element.exists, "\(what) is not in the list")
+        XCTAssertTrue(UITestSupport.scrollIntoView(element, in: list, app: app), "\(what) never scrolled into view")
+    }
+
+    private func expectTitle(_ title: String) {
+        let shown = expectation(for: NSPredicate(format: "label == %@", title), evaluatedWith: app.staticTexts["main.folder.title"])
+        wait(for: [shown], timeout: 10)
+    }
+
+    private func expectNotice(_ text: String) {
+        let shown = expectation(for: NSPredicate(format: "label == %@", text), evaluatedWith: app.staticTexts["main.folder.notice"])
+        wait(for: [shown], timeout: 5)
+    }
+
+    private func expectDialog(_ title: String) {
+        let shown = expectation(for: NSPredicate(format: "label == %@", title), evaluatedWith: app.staticTexts["main.dialog.title"])
+        wait(for: [shown], timeout: 10)
+    }
+
+    private func expectNoDialog() {
+        XCTAssertTrue(app.staticTexts["main.dialog.title"].waitForNonExistence(timeout: 5), "a dialog stayed open")
+    }
+
+    /// Exactly these packs, of the fixture's eight, are in the list shown.
+    private func expectPacks(_ titles: [String], _ step: String) {
+        for title in titles { XCTAssertTrue(row(title).waitForExistence(timeout: 10), "\(step): \(title) is missing") }
+        for title in Self.packs where !titles.contains(title) {
+            XCTAssertFalse(row(title).exists, "\(step): \(title) should not be listed")
+        }
+        UITestSupport.attachScreenshot(step, to: self)
+    }
+
+    private static let packs = ["Pulse Study", "Night Session", "Warm Up", "Quiet Pattern", "Morning Loop",
+                                "Soft Steps", "Blue Hour", "First Set"]
+
+    // MARK: - Steps
+
+    private func openFolders() {
+        tap(button("main.folder.back"), "way back to the folders")
+        XCTAssertTrue(button("main.folders.create").waitForExistence(timeout: 10), "the folders never opened")
+    }
+
+    private func createFolder(_ name: String) {
+        tap(button("main.folders.create"), "create button")
+        expectDialog("Create folder")
+        app.textFields["main.dialog.name"].typeText(name)
+        tap(button("main.dialog.confirm"), "Create")
+        expectNoDialog()
+        expectTitle(name)
+    }
+
+    private func move(_ titles: [String], to name: String) {
+        tap(button("main.folder.choose"), "Select packs")
+        for title in titles { tapInList(choice(title), title) }
+        XCTAssertEqual(app.staticTexts["main.choice.count"].label, "\(titles.count) selected")
+        tap(button("main.choice.move"), "Move to folder")
+        tap(destination(name), name)
+        tap(button("main.dialog.confirm"), "Move")
+    }
+
+    // MARK: - Tests
+
+    /// The largest of these controls has to be within reach of a finger, whatever is on screen.
+    private func expectTouchable(_ identifiers: [String]) {
+        for identifier in identifiers {
+            let frame = button(identifier).frame
+            XCTAssertGreaterThanOrEqual(frame.width, 44, "\(identifier) is too narrow")
+            XCTAssertGreaterThanOrEqual(frame.height, 44, "\(identifier) is too short")
+        }
+    }
+
+    @MainActor
+    func testFolderLifecycleSurvivesRelaunch() throws {
+        expectTitle("All packs")
+        XCTAssertTrue(app.scrollViews["main.packList"].buttons.firstMatch.waitForExistence(timeout: 30))
+        expectTouchable(["main.folder.back", "main.folder.choose"])
+        openFolders()
+        createFolder("Practice")
+        XCTAssertTrue(app.staticTexts["No packs yet"].exists)
+        XCTAssertFalse(button("main.pack.play").exists)
+        openFolders()
+        createFolder("Live set")
+
+        // An empty folder offers every pack, with itself as the destination.
+        tap(button("main.folder.fill"), "Choose packs")
+        tapInList(choice("Quiet Pattern"), "Quiet Pattern")
+        tap(button("main.choice.move"), "Move to folder")
+        tap(button("main.dialog.confirm"), "Move")
+        expectNotice("Moved 1 pack to Live set")
+        expectPacks(["Quiet Pattern"], "one-moved")
+
+        openFolders()
+        tap(button("main.folders.unfiled"), "Unfiled")
+        move(["Pulse Study", "Night Session"], to: "Practice")
+        expectNotice("Moved 2 packs to Practice")
+        XCTAssertFalse(row("Pulse Study").exists)
+
+        // One pack, from its own menu.
+        tapInList(row("Warm Up"), "Warm Up")
+        tap(button("main.pack.more"), "the pack's menu")
+        tap(button("main.pack.move"), "Move to folder")
+        tap(destination("Practice"), "Practice")
+        tap(button("main.dialog.confirm"), "Move")
+        expectNotice("Moved 1 pack to Practice")
+
+        openFolders()
+        XCTAssertEqual(folderRow("Practice").label, "Practice, 3 packs")
+        XCTAssertEqual(folderRow("Live set").label, "Live set, 1 pack")
+        UITestSupport.attachScreenshot("folders", to: self)
+        tap(folderRow("Practice"), "Practice")
+        expectPacks(["Pulse Study", "Night Session", "Warm Up"], "practice")
+
+        // Search looks inside the folder only.
+        tap(button("magnifyingglass"), "search")
+        app.textFields.firstMatch.tap()
+        app.textFields.firstMatch.typeText("s\n")
+        expectPacks(["Pulse Study", "Night Session"], "search-in-folder")
+        tap(button("magnifyingglass"), "search")
+
+        // A taken name is said while typing; another one is saved.
+        tap(button("main.folder.menu"), "Folder menu")
+        tap(button("main.folder.rename"), "Rename folder")
+        let field = app.textFields["main.dialog.name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        replaceText(of: field, with: "LIVE SET")
+        XCTAssertTrue(app.staticTexts["main.dialog.nameTaken"].waitForExistence(timeout: 5))
+        XCTAssertFalse(button("main.dialog.confirm").isEnabled)
+        UITestSupport.attachScreenshot("name-taken", to: self)
+        replaceText(of: field, with: "Weekend practice")
+        XCTAssertFalse(app.staticTexts["main.dialog.nameTaken"].exists)
+        tap(button("main.dialog.confirm"), "Save")
+        expectNoDialog()
+        expectTitle("Weekend practice")
+
+        app.terminate()
+        launch()
+        openFolders()
+        XCTAssertEqual(folderRow("Weekend practice").label, "Weekend practice, 3 packs")
+        tap(folderRow("Weekend practice"), "the renamed folder")
+        expectPacks(["Pulse Study", "Night Session", "Warm Up"], "after-relaunch")
+
+        // A pack in a folder still plays.
+        tapInList(row("Pulse Study"), "Pulse Study")
+        tap(button("main.pack.play"), "Play")
+        XCTAssertTrue(app.otherElements["playPadGrid"].waitForExistence(timeout: 30))
+        UITestSupport.attachScreenshot("play", to: self)
+        tap(button("line.3.horizontal"), "the play menu")
+        tap(button("rectangle.portrait.and.arrow.right"), "quit")
+        expectTitle("Weekend practice")
+    }
+
+    @MainActor
+    func testDeletedFolderComesBackWithUndo() throws {
+        openFolders()
+        createFolder("Practice")
+        openFolders()
+        tap(button("main.folders.unfiled"), "Unfiled")
+        move(["Pulse Study", "Night Session"], to: "Practice")
+        openFolders()
+        tap(folderRow("Practice"), "Practice")
+
+        tap(button("main.folder.menu"), "Folder menu")
+        tap(button("main.folder.delete"), "Delete folder only")
+        expectDialog("Delete folder only")
+        UITestSupport.attachScreenshot("delete", to: self)
+        tap(button("main.dialog.confirm"), "Delete folder only")
+        expectTitle("Unfiled")
+        expectNotice("Folder deleted · 2 packs kept in Unfiled")
+        UITestSupport.attachScreenshot("deleted", to: self)
+
+        tap(button("main.folder.notice.action"), "Undo")
+        expectTitle("Practice")
+        expectNotice("Restored 2 packs")
+        expectPacks(["Pulse Study", "Night Session"], "restored")
+
+        // Leaving ends the offer.
+        move(["Pulse Study"], to: "Unfiled")
+        expectNotice("Moved 1 pack to Unfiled")
+        openFolders()
+        XCTAssertFalse(app.staticTexts["main.folder.notice"].exists)
+        tap(folderRow("Practice"), "Practice")
+        XCTAssertFalse(app.staticTexts["main.folder.notice"].exists)
+        expectPacks(["Night Session"], "undo-gone")
+    }
+
+    @MainActor
+    func testFailedSaveAndUnreadableRecordKeepEverything() throws {
+        openFolders()
+        createFolder("Practice")
+        openFolders()
+        tap(button("main.folders.unfiled"), "Unfiled")
+        let saved = try Data(contentsOf: recordURL())
+
+        try setPermissions(folder: 0o555, file: 0o444)
+        move(["Pulse Study", "Night Session"], to: "Practice")
+        expectDialog("Couldn't save folder changes")
+        UITestSupport.attachScreenshot("not-saved", to: self)
+        tap(button("main.failure.secondary"), "Close")
+        expectDialog("Move to folder")
+        XCTAssertTrue(destination("Practice").isSelected, "the destination was not kept")
+        tap(button("main.dialog.confirm"), "Move")
+        expectDialog("Couldn't save folder changes")
+        XCTAssertEqual(try Data(contentsOf: recordURL()), saved)
+        try setPermissions(folder: 0o755, file: 0o644)
+        tap(button("main.failure.primary"), "Try again")
+        expectNoDialog()
+        expectNotice("Moved 2 packs to Practice")
+
+        // The record cannot be read at the next launch: no empty folders, and every pack opens.
+        app.terminate()
+        let kept = try Data(contentsOf: recordURL())
+        try setPermissions(folder: 0o755, file: 0o000)
+        launch()
+        expectTitle("All packs")
+        tap(button("main.folder.back"), "way back to the folders")
+        expectDialog("Can't read folder organization")
+        XCTAssertFalse(button("main.folders.unfiled").exists, "Unfiled is listed although nothing was read")
+        UITestSupport.attachScreenshot("unreadable", to: self)
+        tap(button("main.failure.secondary"), "Try again")
+        expectDialog("Can't read folder organization")
+        tap(button("main.failure.primary"), "Show all packs")
+        expectNoDialog()
+        UITestSupport.attachScreenshot("unreadable-all", to: self)
+        tapInList(row("Pulse Study"), "Pulse Study")
+        tap(button("main.pack.play"), "Play")
+        XCTAssertTrue(app.otherElements["playPadGrid"].waitForExistence(timeout: 30))
+        tap(button("line.3.horizontal"), "the play menu")
+        tap(button("rectangle.portrait.and.arrow.right"), "quit")
+
+        try setPermissions(folder: 0o755, file: 0o644)
+        XCTAssertEqual(try Data(contentsOf: recordURL()), kept, "the unreadable record was written over")
+        tap(button("main.folder.back"), "way back to the folders")
+        XCTAssertTrue(folderRow("Practice").waitForExistence(timeout: 10))
+        XCTAssertEqual(folderRow("Practice").label, "Practice, 2 packs")
+    }
+
+    // MARK: - Help
+
+    private func replaceText(of field: XCUIElement, with text: String) {
+        let current = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+    }
+
+    /// The simulator's file system is the host's, so the test reaches the app's container directly.
+    private func recordURL() throws -> URL {
+        if let record { return record }
+        // <device>/data/Containers/Data/Application/<runner>
+        let containers = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let candidates = try FileManager.default.contentsOfDirectory(at: containers, includingPropertiesForKeys: nil)
+            .map { $0.appendingPathComponent("Documents/ReleaseTests/\(token)/PackFolders/organization.json") }
+        record = try XCTUnwrap(candidates.first { FileManager.default.fileExists(atPath: $0.path) },
+                               "the app has saved no folder record")
+        return record
+    }
+
+    private func setPermissions(folder: Int, file: Int) throws {
+        let url = try recordURL()
+        try FileManager.default.setAttributes([.posixPermissions: file], ofItemAtPath: url.path)
+        try FileManager.default.setAttributes([.posixPermissions: folder], ofItemAtPath: url.deletingLastPathComponent().path)
+    }
+}

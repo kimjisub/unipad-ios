@@ -367,7 +367,7 @@ private struct StorePackPanel: View {
             iconButton("music.note.list", String(localized: "store_show_in_library"),
                        identifier: "store.pack.showInLibrary", action: onShowInLibrary)
         } else if item.downloadFailed && !item.downloading {
-            iconButton("folder", String(localized: "guide_import_external"),
+            iconButton("square.and.arrow.down", String(localized: "guide_import_external"),
                        identifier: "store.pack.import", action: onImport)
         }
     }
