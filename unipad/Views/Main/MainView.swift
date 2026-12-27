@@ -62,7 +62,8 @@ struct MainView: View {
                 // Every tab stays built, so each keeps its scroll position and selection.
                 ZStack {
                     content(layout, size: geometry.size, bottomInset: geometry.safeAreaInsets.bottom)
-                        .homeTabLayer(.library, router: router, reduceMotion: reduceMotion)
+                        .homeTabLayer(.library, router: router, reduceMotion: reduceMotion,
+                                      isCovered: vm.folders.isCovering)
                     StoreTabView(
                         vm: store,
                         layout: layout,
@@ -412,15 +413,10 @@ struct MainView: View {
                     { vm.folders.choosePacks(for: folder) }
                 })
             } else {
-                packList(bottomInset: vm.folders.notice == nil && vm.folders.selection == nil ? bottomInset : 0)
+                packList(bottomInset: bottomInset)
             }
             // Under the list, never over its last row.
-            if vm.folders.selection != nil {
-                PackChoiceBar(folders: vm.folders)
-            } else if let notice = vm.folders.notice {
-                PackFolderNoticeView(folders: vm.folders, notice: notice)
-                    .id(notice.id)
-            }
+            PackListFooter(folders: vm.folders)
         }
         .frame(maxWidth: .infinity)
     }
@@ -829,8 +825,10 @@ extension MainView {
 private extension View {
     /// One tab's content in the area beside the rail. The tab being left fades out; the one coming
     /// in fades in a moment later, settling a few points from the side of the rail it sits on.
-    func homeTabLayer(_ tab: HomeTab, router: AppRouter, reduceMotion: Bool) -> some View {
-        modifier(HomeTabLayer(tab: tab, selected: router.homeTab, reduceMotion: reduceMotion))
+    /// A dialog over the tab takes it out of the accessibility tree too, or its rows would answer
+    /// for the dialog in front of them.
+    func homeTabLayer(_ tab: HomeTab, router: AppRouter, reduceMotion: Bool, isCovered: Bool = false) -> some View {
+        modifier(HomeTabLayer(tab: tab, selected: router.homeTab, reduceMotion: reduceMotion, isCovered: isCovered))
     }
 }
 
@@ -838,6 +836,7 @@ private struct HomeTabLayer: ViewModifier {
     let tab: HomeTab
     let selected: HomeTab
     let reduceMotion: Bool
+    let isCovered: Bool
 
     private var isShown: Bool { tab == selected }
 
@@ -859,8 +858,8 @@ private struct HomeTabLayer: ViewModifier {
             }
             .allowsHitTesting(isShown)
             // Hiding alone leaves a hidden tab's scroll views and labelled values in the tree.
-            .accessibilityElement(children: isShown ? .contain : .ignore)
-            .accessibilityHidden(!isShown)
+            .accessibilityElement(children: isShown && !isCovered ? .contain : .ignore)
+            .accessibilityHidden(!isShown || isCovered)
             .zIndex(isShown ? 1 : 0)
     }
 }

@@ -290,6 +290,27 @@ struct PackFolderEmptyView: View {
     }
 }
 
+// MARK: - Under the list
+
+/// What to do with the ticked packs, or what just happened. A view of its own, so that a notice
+/// running out redraws nothing else: a menu open at that moment would miss a tap.
+struct PackListFooter: View {
+    let folders: PackFolderBrowser
+
+    var body: some View {
+        Group {
+            if folders.selection != nil {
+                PackChoiceBar(folders: folders)
+            } else if let notice = folders.notice {
+                PackFolderNoticeView(folders: folders, notice: notice)
+                    .id(notice.id)
+            }
+        }
+        // Over the shade the list draws under its lower edge.
+        .background(AppColors.background1)
+    }
+}
+
 // MARK: - Choosing packs
 
 struct PackChoiceRow: View {
@@ -330,7 +351,7 @@ struct PackChoiceRow: View {
 }
 
 /// How many are ticked, and the one thing to do with them.
-struct PackChoiceBar: View {
+private struct PackChoiceBar: View {
     let folders: PackFolderBrowser
 
     private var count: Int { folders.selection?.itemIDs.count ?? 0 }
@@ -360,7 +381,7 @@ struct PackChoiceBar: View {
 // MARK: - Notices
 
 /// What just happened, with the one thing that can still be done about it.
-struct PackFolderNoticeView: View {
+private struct PackFolderNoticeView: View {
     let folders: PackFolderBrowser
     let notice: PackFolderBrowser.Notice
 
