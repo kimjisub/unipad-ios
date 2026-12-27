@@ -48,8 +48,9 @@ struct PlayOptionThemeTests {
             let stage = [playBackground, playBackground, playBackground]
             let board = drawn(colors.board, on: drawn(colors.scrim, on: stage))
             let fill = drawn(colors.fill, on: board)
-            // On a mid grey no colour reaches the full ratio over both backgrounds; the stronger extreme is kept.
-            let isMidGrey = window == "#808080"
+            // On a mid grey, or a board that lets the play screen through, no colour reaches the full ratio
+            // over both backgrounds; the stronger extreme is kept.
+            let isMidGrey = window == "#808080" || window == "#20161E2B"
             #expect(contrast(colors.text, on: board) >= (isMidGrey ? 3.5 : 4.5))
             #expect(contrast(colors.muted, on: board) >= (isMidGrey ? 3.5 : 4.5))
             #expect(contrast(colors.onFill, on: fill) >= (isMidGrey ? 3 : 4.5))

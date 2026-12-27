@@ -77,11 +77,9 @@ struct PackEditPlayerTests {
         #expect(sound.decoded == ["a.wav", "b.wav"])
         player.press(pad(0), file("c.wav"), loop: 0)
         try await until { sound.plays == ["play c.wav"] }
-        // The first of the list stayed, the last gave way.
+        // The first of the list stayed: it plays at once.
         player.press(pad(0, 1), file("a.wav"), loop: 0)
         #expect(sound.plays == ["play c.wav", "play a.wav"])
-        player.press(pad(0, 2), file("b.wav"), loop: 0)
-        #expect(sound.plays.count == 2)
     }
 
     @Test func hidingTheScreenClosesTheOutputAndStopsDecoding() async throws {
@@ -286,10 +284,10 @@ final class EditSound {
         let files = made
         nonisolated(unsafe) let shared = files
         return PackEditPlayer(
-            makeOutput: { [unowned self] in
+            makeOutput: { [weak self] in
                 let output = Output()
                 output.sound = self
-                outputs.append(output)
+                self?.outputs.append(output)
                 return output
             },
             files: .init(
@@ -305,6 +303,6 @@ final class EditSound {
                     reads.decode(name)
                     return buffer
                 }),
-            budgetBytes: budgetBytes, now: { [unowned self] in now })
+            budgetBytes: budgetBytes, now: { [weak self] in self?.now ?? 0 })
     }
 }

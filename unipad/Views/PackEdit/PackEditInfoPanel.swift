@@ -3,21 +3,38 @@ import SwiftUI
 struct PackEditInfoPanel: View {
     let vm: PackEditViewModel
 
+    @FocusState private var focus: InfoField?
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                PackEditTitle(title: String(localized: "pack_edit_tab_info"))
-                PackEditInfoField(vm: vm, field: .title, label: String(localized: "title"))
-                PackEditInfoField(vm: vm, field: .producer, label: String(localized: "producerName"))
-                PackEditInfoField(vm: vm, field: .website, label: String(localized: "website"))
-                VStack(spacing: 0) {
-                    fact("square.grid.3x3", String(localized: "MPP_padSize"), "\(vm.grid.rows) × \(vm.grid.columns)")
-                    fact("link", String(localized: "MPP_chain"), "\(vm.grid.chains)")
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    PackEditTitle(title: String(localized: "pack_edit_tab_info"))
+                    field(.title, String(localized: "title"))
+                    field(.producer, String(localized: "producerName"))
+                    field(.website, String(localized: "website"))
+                    VStack(spacing: 0) {
+                        fact("square.grid.3x3", String(localized: "MPP_padSize"), "\(vm.grid.rows) × \(vm.grid.columns)")
+                        fact("link", String(localized: "MPP_chain"), "\(vm.grid.chains)")
+                    }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            // The panel is cut to what the keyboard leaves; the field typed in stays in view.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in show(focus, proxy) }
+            .onChange(of: focus) { _, field in show(field, proxy) }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func show(_ field: InfoField?, _ proxy: ScrollViewProxy) {
+        guard let field else { return }
+        withAnimation { proxy.scrollTo(field, anchor: .bottom) }
+    }
+
+    private func field(_ field: InfoField, _ label: String) -> some View {
+        PackEditInfoField(vm: vm, field: field, label: label, focus: $focus)
+            .id(field)
     }
 
     private func fact(_ icon: String, _ name: String, _ value: String) -> some View {
@@ -32,13 +49,14 @@ private struct PackEditInfoField: View {
     let vm: PackEditViewModel
     let field: InfoField
     let label: String
+    var focus: FocusState<InfoField?>.Binding
 
     /// What is being typed may end in a space the file will not keep; an undo shows through as soon as
     /// the values differ.
     @State private var typed = ""
-    @FocusState private var isFocused: Bool
 
     private var value: String { vm.draft?.info[field] ?? "" }
+    private var isFocused: Bool { focus.wrappedValue == field }
     private var isWrong: Bool { !vm.accepts(field) }
 
     var body: some View {
@@ -60,7 +78,7 @@ private struct PackEditInfoField: View {
                     vm.setInfo(field, new)
                 }
             ))
-            .focused($isFocused)
+            .focused(focus, equals: field)
             .font(.subheadline)
             .foregroundStyle(AppColors.white)
             .tint(AppColors.logoCyan)
@@ -77,7 +95,7 @@ private struct PackEditInfoField: View {
                 }
             }
             .contentShape(Rectangle())
-            .onTapGesture { isFocused = true }
+            .onTapGesture { focus.wrappedValue = field }
             .accessibilityLabel(Text(label))
             .accessibilityIdentifier("editInfo.\(field.rawValue)")
         }

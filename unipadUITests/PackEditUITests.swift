@@ -37,6 +37,13 @@ final class PackEditUITests: XCTestCase {
         XCTAssertTrue(app.buttons["editSave"].waitForNonExistence(timeout: 10), "the editor did not close")
     }
 
+    /// The first keyboard after a boot comes late, and moves what is on screen when it does. A simulator
+    /// with a hardware keyboard shows none.
+    private func waitForKeyboard() {
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        sleep(1)
+    }
+
     // MARK: - Autoplay
 
     @MainActor
@@ -146,6 +153,7 @@ final class PackEditUITests: XCTestCase {
         times.tap()
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        waitForKeyboard()
         field.typeText(XCUIKeyboardKey.delete.rawValue + "3")
         shot("repeat")
         app.buttons["Apply"].tap()
@@ -191,6 +199,7 @@ final class PackEditUITests: XCTestCase {
         let website = app.textFields["editInfo.website"]
         XCTAssertTrue(website.waitForExistence(timeout: 5))
         website.tap()
+        waitForKeyboard()
         website.typeText("javascript:x")
         XCTAssertTrue(app.staticTexts["editInfoError"].waitForExistence(timeout: 5))
         shot("info-keyboard")
@@ -213,6 +222,11 @@ final class PackEditUITests: XCTestCase {
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
         walkWindow("full")
         guard UITestSupport.isPad else { return }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        walkWindow("upright")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
         let screen = UITestSupport.screenSize
         defer { UITestSupport.fillScreen(of: app) }
         // Shapes of a tall window, half and two thirds of the screen, and a home button phone in landscape.

@@ -33,8 +33,8 @@ struct PackEditScreen: View {
     let vm: PackEditViewModel
     let onClose: () -> Void
 
-    /// How much of the bottom the keyboard takes.
-    @State private var keyboardHeight: CGFloat = 0
+    /// The height the keyboard leaves, all of it without one.
+    @State private var heightAboveKeyboard = CGFloat.infinity
 
     var body: some View {
         ZStack {
@@ -87,6 +87,14 @@ struct PackEditScreen: View {
     }
 
     private var editor: some View {
+        ZStack(alignment: .top) {
+            // Only this gives way to the keyboard, which tells how much of the bottom it takes.
+            Color.clear.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heightAboveKeyboard = $0 }
+            parts.ignoresSafeArea(.keyboard)
+        }
+    }
+
+    private var parts: some View {
         GeometryReader { geometry in
             let layout = PackEditLayout(size: geometry.size, grid: vm.grid)
             let panel = panelRect(layout, height: geometry.size.height)
@@ -104,27 +112,12 @@ struct PackEditScreen: View {
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
         }
-        .ignoresSafeArea(.keyboard)
-        .background {
-            // This copy does give way to the keyboard, which tells how much of the bottom it takes.
-            GeometryReader { outer in
-                Color.clear
-                    .ignoresSafeArea(.keyboard)
-                    .overlay {
-                        GeometryReader { full in
-                            Color.clear.onChange(of: full.size.height - outer.size.height, initial: true) { _, height in
-                                keyboardHeight = max(0, height)
-                            }
-                        }
-                    }
-            }
-        }
     }
 
     /// The keyboard takes the bottom of the window: the panel moves above it, over the pads if it must.
     private func panelRect(_ layout: PackEditLayout, height: CGFloat) -> CGRect {
-        guard keyboardHeight > 0, vm.tab == .info else { return layout.panel }
-        let room = max(height - keyboardHeight, PackEditLayout.touch)
+        guard heightAboveKeyboard < height - 1, vm.tab == .info else { return layout.panel }
+        let room = max(heightAboveKeyboard, PackEditLayout.touch)
         let panelHeight = min(layout.panel.height, room)
         return CGRect(x: layout.panel.minX, y: min(layout.panel.minY, room - panelHeight), width: layout.panel.width, height: panelHeight)
     }
