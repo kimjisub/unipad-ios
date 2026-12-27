@@ -135,12 +135,9 @@ final class FirstPackGuideTests: XCTestCase {
         XCTAssertTrue(UITestSupport.waitForSettledFrame(timeout: 10,
             waitForArrival: { address.waitForExistence(timeout: $0) },
             frame: { UITestSupport.currentFrame(of: address) }), "Safari address control did not settle before focusing")
-        // Focusing the address exposes the path and query that Safari normally abbreviates.
-        address.tap()
-        let field = safari.textFields.firstMatch
-        XCTAssertTrue(UITestSupport.waitForSettledFrame(timeout: 10,
-            waitForArrival: { field.waitForExistence(timeout: $0) },
-            frame: { UITestSupport.currentFrame(of: field) }), "Safari did not expose a settled full address")
+        // Editing the address exposes the path and query that Safari normally abbreviates.
+        let field = try XCTUnwrap(editAddress(address, in: safari),
+                                  "Safari did not start editing its address, so only the shortened address was visible")
         // Safari can expose only the host as its accessibility value even while
         // drawing the full URL. Read the rendered text inside the address field;
         // text elsewhere on the page must not satisfy the URL assertions.
@@ -165,7 +162,9 @@ final class FirstPackGuideTests: XCTestCase {
         screenshot.name = marked ? "guide-address-marked" : "guide-address-ordinary"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        let reading = XCTAttachment(string: "Accessibility: \(field.value as? String ?? "")\nScreen: \(screen)\nField: \(fieldFrame)\nImage: \(image.image.size)\nRecognized: \(lines.joined(separator: "\n"))")
+        let editing = field.descendants(matching: .any).matching(Self.keyboardFocus).firstMatch
+        let reading = XCTAttachment(string: "Accessibility: \(field.value as? String ?? "")\n" +
+                                    "Editing: \(editing.exists ? editing.value as? String ?? "" : "(no focused text)")\nScreen: \(screen)\nField: \(fieldFrame)\nImage: \(image.image.size)\nRecognized: \(lines.joined(separator: "\n"))")
         reading.name = "guide-address-recognition"
         reading.lifetime = .keepAlways
         add(reading)
@@ -181,6 +180,48 @@ final class FirstPackGuideTests: XCTestCase {
         app.activate()
         XCTAssertTrue(home.waitForExistence(timeout: 10), "coming back from Safari never reached home")
         XCTAssertTrue(text(language.title).exists, "the guide went away after coming back from Safari")
+    }
+
+    /// Taps Safari's address and returns its text field once Safari is editing it.
+    ///
+    /// Safari keeps the address text field in the tree while it shows only the host, so
+    /// a field that exists and holds still is not yet the full address. Editing is the
+    /// field's text view holding keyboard focus with the keyboard up. A tap that Safari drops leaves
+    /// the shortened address in place: its state is attached and the address is tapped
+    /// once more within the same overall wait. Returns nil when editing never starts.
+    private func editAddress(_ address: XCUIElement, in safari: XCUIApplication) -> XCUIElement? {
+        let editor = safari.textFields.containing(Self.keyboardFocus).firstMatch
+        let keyboard = safari.keyboards.firstMatch
+        for attempt in 1...2 {
+            address.tap()
+            // Two attempts of 5 s each keep the 10 s the single tap used to have.
+            let editing = UITestSupport.waitForSettledFrame(timeout: 5,
+                waitForArrival: { editor.waitForExistence(timeout: $0) },
+                frame: { keyboard.exists ? UITestSupport.currentFrame(of: editor) : nil })
+            if editing { return editor }
+            attachAddressState("guide-address-not-editing-\(attempt)", in: safari)
+        }
+        return nil
+    }
+
+    private static let keyboardFocus = NSPredicate(format: "hasKeyboardFocus == true")
+
+    /// Records what Safari showed when its address did not enter editing: every text
+    /// field with its value and frame, what has keyboard focus, whether a keyboard
+    /// was up, Safari's element tree and the screen.
+    private func attachAddressState(_ name: String, in safari: XCUIApplication) {
+        let fields = safari.textFields.allElementsBoundByIndex.map { field in
+            "\(field.identifier) value=\(field.value as? String ?? "") frame=\(UITestSupport.currentFrame(of: field) ?? .null)"
+        }
+        let focused = safari.descendants(matching: .any).matching(Self.keyboardFocus)
+            .allElementsBoundByIndex.map { "type \($0.elementType.rawValue) \($0.identifier) value=\($0.value as? String ?? "")" }
+        let state = XCTAttachment(string: "Keyboard shown: \(safari.keyboards.firstMatch.exists)\n" +
+                                  "Keyboard focus: \(focused)\n" +
+                                  "Text fields:\n\(fields.joined(separator: "\n"))\n\n\(safari.debugDescription)")
+        state.name = name
+        state.lifetime = .keepAlways
+        add(state)
+        UITestSupport.attachScreenshot(name, to: self)
     }
 
     /// The heading of unipad.io/docs/get-started in each language the site serves.

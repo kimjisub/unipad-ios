@@ -50,6 +50,17 @@ struct RecognizedAddressTests {
         #expect(host != "unipad.io")
     }
 
+    /// Before its address is being edited, Safari shows only the host. Recognition then
+    /// reads "unipad.io", with the page menu button beside it on its own line or as "=".
+    /// Such a reading never has the guide's path or visit marker, so it cannot pass.
+    @Test(arguments: ["unipad.io", "= unipad.io", "\u{200E}unipad.io"])
+    func hostOnlyReadingIsNotTheGuide(line: String) throws {
+        let value = try #require(RecognizedAddress.address(in: line, host: "unipad.io"))
+        let components = URLComponents(string: value)
+        #expect(components?.path.hasSuffix("/docs/get-started") != true)
+        #expect(components?.queryItems?.contains { $0.name == "no_analytics" } != true)
+    }
+
     @Test
     func ignoresALineWithoutTheHost() {
         #expect(RecognizedAddress.address(in: "Q Search or enter website name", host: "unipad.io") == nil)

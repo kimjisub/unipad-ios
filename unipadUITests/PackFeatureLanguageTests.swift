@@ -26,9 +26,15 @@ final class PackFeatureLanguageTests: XCTestCase {
         UITestSupport.attachScreenshot("\(prefix)-home", to: self)
 
         let store = UITestSupport.openStore(in: app, testCase: self)
-        let row = UITestSupport.storeRows(in: store).containing(.staticText, identifier: "Downloaded Fixture").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        XCTAssertTrue(row.staticTexts["\(autoplay) ●"].exists, "store rows must translate the shared indicator")
+        let rows = store.buttons.matching(identifier: "store.row")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Downloaded Fixture, "))
+        let row = rows.firstMatch
+        guard row.waitForExistence(timeout: 10) else {
+            XCTFail("the downloaded fixture must have a store row button")
+            return
+        }
+        XCTAssertEqual(rows.count, 1, "the fixture must identify exactly one store row")
+        XCTAssertTrue(row.label.hasSuffix(", \(autoplay)"), "the fixture row must name autoplay in the selected language")
         UITestSupport.attachScreenshot("\(prefix)-store-list", to: self)
 
         row.tap()

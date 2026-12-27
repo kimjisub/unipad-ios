@@ -7,7 +7,9 @@ The caller must acquire/release UDID through its device harness. Runs in the
 foreground; all children are owned, bounded, and stopped by recorded PID on exit.
 Installs a separate test app, uses an isolated fixture library, then uninstalls it.
 Closes the normal app first so it cannot react to the injected MIDI notes.
-The normal app's Documents/UniPack and preferences are compared before/after.
+The normal app's Documents/UniPack and preferences are compared before/after, each
+read once the simulator has written that app's last settings to disk; result.json
+keeps the values and, under shared_changes, whatever differs.
 
 Does NOT verify physical USB, real hardware latency, or models other than MK2.
 No production Firebase configuration: Debug + -UniPadFirebaseLocalOnly YES selects
@@ -19,6 +21,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import signal
 import subprocess
@@ -112,15 +115,51 @@ def assess(log, sent, received, order, controller='mk2'):
             raise ValueError(f'waiting for nonzero light after note={note}')
 
 
+SHARED_APP = 'kim.jisub.unipad'
+
+
+def preferences_file(container):
+    return Path(container) / f'Library/Preferences/{SHARED_APP}.plist'
+
+
+def readable(value):
+    """A setting as result.json can hold it, still different whenever the setting is."""
+    if isinstance(value, dict):
+        return {str(key): readable(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [readable(item) for item in value]
+    if isinstance(value, (str, int, float, bool)):
+        return value
+    return repr(value)
+
+
 def snapshot(container):
     if container is None:
         return {'installed': False}
-    root = Path(container)
-    library = root / 'Documents/UniPack'
+    library = Path(container) / 'Documents/UniPack'
     listing = sorted(p.relative_to(library).as_posix() for p in library.rglob('*'))
-    prefs = root / 'Library/Preferences/kim.jisub.unipad.plist'
+    prefs = preferences_file(container)
+    stored = prefs.read_bytes() if prefs.exists() else None
     return {'installed': True, 'library_exists': library.exists(), 'library': listing,
-            'preferences_sha256': hashlib.sha256(prefs.read_bytes()).hexdigest() if prefs.exists() else None}
+            'preferences': None if stored is None else readable(plistlib.loads(stored)),
+            'preferences_sha256': None if stored is None else hashlib.sha256(stored).hexdigest()}
+
+
+def differences(before, after):
+    """Every entry that differs, settings by name, so a failure says what changed."""
+    changed = {key: {'before': before.get(key), 'after': after.get(key)}
+               for key in sorted(before.keys() | after.keys())
+               if key not in ('library', 'preferences') and before.get(key) != after.get(key)}
+    packs, packs_after = set(before.get('library') or []), set(after.get('library') or [])
+    if packs != packs_after:
+        changed['library'] = {'removed': sorted(packs - packs_after), 'added': sorted(packs_after - packs)}
+    old, new = before.get('preferences') or {}, after.get('preferences') or {}
+    settings = {key: {'before': old.get(key), 'after': new.get(key)}
+                for key in sorted(old.keys() | new.keys())
+                if key not in old or key not in new or old[key] != new[key]}
+    if settings:
+        changed['preferences'] = settings
+    return changed
 
 
 def fixture(root):
@@ -231,24 +270,49 @@ class Run:
             raise RuntimeError(proc.stderr)
         return proc.stdout.strip()
 
+    def current_preferences(self, container):
+        """The settings the simulator holds for the app, including any not on disk yet."""
+        proc = subprocess.run(self.sim + ['spawn', self.args.simulator, 'defaults', 'export',
+                                          str(preferences_file(container).with_suffix('')), '-'],
+                              capture_output=True, timeout=30)
+        if proc.returncode:
+            raise RuntimeError(f'could not read the shared app settings: {proc.stderr!r}')
+        return plistlib.loads(proc.stdout)
+
+    def shared_snapshot(self, container, seconds=30):
+        """The simulator writes an app's last settings to disk seconds after the app closes.
+        Read before that, the file is the old one and its later write looks like a change."""
+        if container is None:
+            return snapshot(None)
+        prefs = preferences_file(container)
+        deadline = time.monotonic() + seconds
+        while True:
+            stored = plistlib.loads(prefs.read_bytes()) if prefs.exists() else {}
+            # Encoded, so that a 1 that becomes a true counts as a difference too.
+            if plistlib.dumps(stored) == plistlib.dumps(self.current_preferences(container)):
+                return snapshot(container)
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f'the shared app settings were not written to disk within {seconds}s')
+            time.sleep(0.2)
+
     def execute(self):
         self.report['commit'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         for bundle in [self.bundle, self.bundle + '.xctrunner']:
             if self.container(bundle, required=False) is not None:
                 raise RuntimeError(f'{bundle} already installed; refusing to replace its data. A run stopped '
                                    f'by force leaves it: xcrun simctl uninstall {self.args.simulator} {bundle}')
-        self.shared = self.container('kim.jisub.unipad', required=False)
+        self.shared = self.container(SHARED_APP, required=False)
         if self.shared is not None:
-            command = self.sim + ['terminate', self.args.simulator, 'kim.jisub.unipad']
+            command = self.sim + ['terminate', self.args.simulator, SHARED_APP]
             stopped = subprocess.run(command, capture_output=True, text=True, timeout=30)
             self.report['close_shared_app'] = {'command': command, 'exit_code': stopped.returncode,
                                                 'stderr': stopped.stderr}
             if stopped.returncode and not any(message in stopped.stderr.lower()
                                               for message in ['not running', 'nothing to terminate']):
                 raise RuntimeError('could not close the shared app before injecting MIDI: ' + stopped.stderr)
-            self.shared = self.container('kim.jisub.unipad', required=False)
+            self.shared = self.container(SHARED_APP, required=False)
         self.report['shared_container_before'] = self.shared
-        self.before = snapshot(self.shared)
+        self.before = self.shared_snapshot(self.shared)
         self.report['shared_before'] = self.before
         base = ['xcodebuild', '-project', 'unipad.xcodeproj', '-scheme', 'unipad',
                 '-configuration', 'Debug', '-destination', f'platform=iOS Simulator,id={self.args.simulator},arch=arm64',
@@ -395,12 +459,14 @@ class Run:
         if getattr(self, 'before', None) is not None:
             # The shared app's container path can migrate too; compare its current data,
             # not a now-missing former location.
-            shared_after = self.container('kim.jisub.unipad', required=False)
+            shared_after = self.container(SHARED_APP, required=False)
             self.report['shared_container_after'] = shared_after
-            self.report['shared_after'] = snapshot(shared_after)
+            self.report['shared_after'] = self.shared_snapshot(shared_after)
             self.report['shared_unchanged'] = self.before == self.report['shared_after']
             if not self.report['shared_unchanged']:
-                raise RuntimeError('shared UniPack listing or preferences changed')
+                self.report['shared_changes'] = differences(self.before, self.report['shared_after'])
+                raise RuntimeError('shared UniPack listing or preferences changed: '
+                                   + json.dumps(self.report['shared_changes']))
         self.report['process_exit_codes'] = {str(c.pid): c.poll() for c in self.children}
         for handle in self.handles:
             handle.close()

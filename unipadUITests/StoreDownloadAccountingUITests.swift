@@ -40,14 +40,32 @@ final class StoreDownloadAccountingUITests: XCTestCase {
         // Keep the transfer running long enough to stop it before publication.
         launch(arguments: ["-UniPadReleaseSlowDownload", "YES", "-UniPadReleaseSlowDownloadMB", "24"])
         let row = try startDownload("Downloaded Fixture")
-        let progress = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "%", "MB")).firstMatch
-        XCTAssertTrue(progress.waitForExistence(timeout: 15))
+        // The selected pack's progress is split between its list row and detail panel.
+        let progress = row.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[1-9][0-9]?%"))
+            .firstMatch
+        let title = app.staticTexts["store.pack.title"]
+        let status = app.descendants(matching: .any).matching(identifier: "store.pack.status").firstMatch
+        let amounts = try NSRegularExpression(pattern: #"([0-9]+\.[0-9]+) MB / ([0-9]+\.[0-9]+) MB"#)
+        let transferring = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard progress.exists, title.label == "Downloaded Fixture", status.exists, status.isHittable
+            else { return false }
+            let label = status.label
+            guard let match = amounts.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)),
+                  let receivedRange = Range(match.range(at: 1), in: label),
+                  let totalRange = Range(match.range(at: 2), in: label),
+                  let received = Double(label[receivedRange]),
+                  let total = Double(label[totalRange]) else { return false }
+            return received > 0 && received < total && label.contains("Downloading")
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [transferring], timeout: 15), .completed,
+                       "the selected pack must show 1–99% and received/total MB while transferring")
         XCTAssertFalse(row.staticTexts["Downloaded"].exists)
+        print("Transfer before termination: Downloaded Fixture; \(progress.label); \(status.label)")
         UITestSupport.attachScreenshot("accounting-terminated-during-transfer", to: self)
         app.terminate()
         try await Task.sleep(for: .seconds(6))
         let beforeRelaunch = try await count("saved")
+        print("Saved count after termination: \(beforeRelaunch), expected 100")
         XCTAssertEqual(beforeRelaunch, 100)
         // Reuse the same launch arguments and library, without starting a new download.
         app.launch()
@@ -55,7 +73,16 @@ final class StoreDownloadAccountingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
         try await Task.sleep(for: .seconds(6))
         let afterRelaunch = try await count("saved")
+        print("Saved count after relaunch: \(afterRelaunch), expected 100")
         XCTAssertEqual(afterRelaunch, 100)
+        XCTAssertTrue(UITestSupport.showLibrary(in: app))
+        let library = app.scrollViews["main.packList"]
+        XCTAssertTrue(library.waitForExistence(timeout: 10))
+        XCTAssertTrue(library.staticTexts["Release Fixture - Tests"].waitForExistence(timeout: 10),
+                      "the original library must load before checking for an unfinished pack")
+        XCTAssertFalse(library.staticTexts["Downloaded Fixture"].exists,
+                       "a terminated transfer must not publish a pack in the library")
+        print("Downloaded Fixture is absent from the library after relaunch")
         UITestSupport.attachScreenshot("accounting-relaunched-without-completion", to: self)
     }
 

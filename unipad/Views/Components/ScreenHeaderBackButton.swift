@@ -52,19 +52,12 @@ extension View {
 }
 
 @available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
-private enum WindowControlsCorner {
-    /// A window without controls reports its rounded corner, a few points wide, unless it stands
-    /// upright; only the controls reach this.
-    static let smallestControlsWidth: CGFloat = 20
-}
-
-@available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
 private struct WindowControlsClearanceBelow: ViewModifier {
     @Environment(\.windowFillsScreen) private var windowFillsScreen
     @State private var corner = CGSize.zero
 
     private var clearance: CGFloat {
-        !windowFillsScreen && corner.width >= WindowControlsCorner.smallestControlsWidth ? corner.height : 0
+        !windowFillsScreen && corner.width >= BorderedCorner.smallestControlsWidth ? corner.height : 0
     }
 
     func body(content: Content) -> some View {
@@ -85,16 +78,34 @@ private struct WindowControlsAvoidance: ViewModifier {
     private static let touchMargin: CGFloat = 8
 
     @Environment(\.windowFillsScreen) private var windowFillsScreen
-    @State private var cornerWidth: CGFloat = 0
+    @State private var corner = BorderedCorner()
 
     func body(content: Content) -> some View {
         content
-            .padding(.leading, !windowFillsScreen && cornerWidth >= WindowControlsCorner.smallestControlsWidth ? Self.touchMargin : 0)
+            .padding(.leading, !windowFillsScreen && corner.bordersControls ? Self.touchMargin : 0)
             .containerCornerOffset(windowFillsScreen ? [] : .leading, sizeToFit: true)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.containerCornerInsets.topLeading.width
-            } action: { width in
-                cornerWidth = width
+            .onGeometryChange(for: BorderedCorner.self) { proxy in
+                BorderedCorner(width: proxy.containerCornerInsets.topLeading.width,
+                               leading: proxy.frame(in: .global).minX)
+            } action: { measured in
+                corner = measured
             }
+    }
+}
+
+/// The part of the window's top leading corner a view reaches into, and where the view starts in
+/// its window. A header beside the rail starts past most of the controls and reaches into only
+/// their last few points, so the controls are told from a rounded corner by where the reported
+/// corner ends in the window, not by how much of it the view covers.
+nonisolated struct BorderedCorner: Equatable, Sendable {
+    /// A window without controls reports its rounded corner, a few points wide, unless it stands
+    /// upright; only the controls reach this.
+    static let smallestControlsWidth: CGFloat = 20
+
+    var width: CGFloat = 0
+    var leading: CGFloat = 0
+
+    var bordersControls: Bool {
+        width > 0 && leading + width >= Self.smallestControlsWidth
     }
 }
