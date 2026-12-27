@@ -8,6 +8,10 @@ import Testing
 /// and only packs that were read completely reach the list.
 @MainActor
 struct MainListReadTests {
+    /// How long a test waits for a step, and a held read for its release, before giving up. It only
+    /// ends a wait that would never end: a hosted runner can stand still for more than 30 seconds.
+    nonisolated private static let patience: TimeInterval = 60
+
     /// Sits in the folder listing and in every pack read, records where they ran, and can hold them.
     /// A read that has to wait for `requiredTicks` main-actor ticks times out when it runs on the main actor itself.
     final class ListProbe: @unchecked Sendable {
@@ -80,7 +84,7 @@ struct MainListReadTests {
             state.withLock {
                 detailReads += 1
                 if Thread.isMainThread { detailReadsOnMain += 1 }
-                let deadline = Date().addingTimeInterval(1.5)
+                let deadline = Date().addingTimeInterval(MainListReadTests.patience)
                 while heldDetails.contains(folderName) {
                     if !state.wait(until: deadline) {
                         timeouts += 1
@@ -106,7 +110,7 @@ struct MainListReadTests {
         }
 
         private func pause() {
-            let deadline = Date().addingTimeInterval(1.5)
+            let deadline = Date().addingTimeInterval(MainListReadTests.patience)
             while held || ticks < requiredTicks {
                 if !state.wait(until: deadline) {
                     timeouts += 1
@@ -196,13 +200,12 @@ struct MainListReadTests {
     private func waitUntil(
         _ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
     ) async throws {
-        var polls = 0
+        let deadline = Date().addingTimeInterval(Self.patience)
         while !condition() {
-            guard polls < 400 else {
-                Issue.record("the condition did not come true within 2 seconds", sourceLocation: sourceLocation)
+            guard Date() < deadline else {
+                Issue.record("the condition did not come true within \(Int(Self.patience)) seconds", sourceLocation: sourceLocation)
                 return
             }
-            polls += 1
             try await Task.sleep(for: .milliseconds(5))
         }
     }
