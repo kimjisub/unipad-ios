@@ -370,6 +370,7 @@ struct PackFolderNoticeView: View {
                 .font(.subheadline)
                 .foregroundStyle(AppColors.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 8)
                 .accessibilityIdentifier("main.folder.notice")
             action
         }
@@ -588,6 +589,7 @@ private struct PackDialog<Content: View, Footer: View>: View {
     @ViewBuilder let footer: Footer
 
     @State private var contentHeight: CGFloat = 0
+    @State private var hasMoreBelow = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -603,12 +605,32 @@ private struct PackDialog<Content: View, Footer: View>: View {
                     .padding(EdgeInsets(top: isShort ? 10 : 20, leading: 24, bottom: isShort ? 6 : 12, trailing: 24))
                 ScrollView {
                     content
+                        .environment(\.isShortDialog, isShort)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 2)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            guard let visible = proxy.bounds(of: .scrollView) else { return false }
+                            return visible.maxY < proxy.size.height - 8
+                        } action: { hasMoreBelow = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxHeight: contentHeight)
+                // A row can end exactly at the edge, as in the pack's panel.
+                .overlay(alignment: .bottom) {
+                    if hasMoreBelow {
+                        LinearGradient(colors: [AppColors.darkSurface.opacity(0), AppColors.darkSurface],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: 16)
+                            .overlay {
+                                Image(systemName: "chevron.compact.down")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(AppColors.textPrimary)
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     footer
@@ -626,21 +648,39 @@ private struct PackDialog<Content: View, Footer: View>: View {
     }
 }
 
+private extension EnvironmentValues {
+    /// The dialog has only the few lines above a phone's keyboard.
+    @Entry var isShortDialog = false
+}
+
 private struct PackFolderNameField: View {
     let name: String
     let isTaken: Bool
     let onType: (String) -> Void
     let onSubmit: () -> Void
 
+    @Environment(\.isShortDialog) private var isShort
     @FocusState private var isFocused: Bool
     @State private var text = ""
 
+    private var error: some View {
+        Text(String(localized: "folder_name_taken"))
+            .font(.footnote)
+            .foregroundStyle(AppColors.red)
+            .accessibilityIdentifier("main.dialog.nameTaken")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "folder_name"))
-                .font(.footnote)
-                .foregroundStyle(AppColors.textPrimary)
-                .accessibilityHidden(true)
+            // Below the field it would be out of sight where the dialog is short.
+            if isTaken && isShort {
+                error
+            } else {
+                Text(String(localized: "folder_name"))
+                    .font(.footnote)
+                    .foregroundStyle(AppColors.textPrimary)
+                    .accessibilityHidden(true)
+            }
             TextField("", text: $text)
                 .font(.subheadline)
                 .foregroundStyle(AppColors.white)
@@ -656,12 +696,7 @@ private struct PackFolderNameField: View {
                 }
                 .accessibilityLabel(String(localized: "folder_name"))
                 .accessibilityIdentifier("main.dialog.name")
-            if isTaken {
-                Text(String(localized: "folder_name_taken"))
-                    .font(.footnote)
-                    .foregroundStyle(AppColors.red)
-                    .accessibilityIdentifier("main.dialog.nameTaken")
-            }
+            if isTaken && !isShort { error }
         }
         .onAppear {
             text = name

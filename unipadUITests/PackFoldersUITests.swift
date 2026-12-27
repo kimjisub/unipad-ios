@@ -29,7 +29,8 @@ final class PackFoldersUITests: XCTestCase {
 
     private func launch() {
         app = XCUIApplication()
-        app.launchArguments = UITestSupport.englishLaunchArguments(library: "folders", token: token)
+        app.launchArguments = UITestSupport.englishLaunchArguments(library: "folders", token: token,
+                                                                   file: name.contains("Import"))
         app.launch()
         UITestSupport.dismissSystemAlerts()
         XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30), "home never appeared")
@@ -198,7 +199,11 @@ final class PackFoldersUITests: XCTestCase {
         let field = app.textFields["main.dialog.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         replaceText(of: field, with: "LIVE SET")
-        XCTAssertTrue(app.staticTexts["main.dialog.nameTaken"].waitForExistence(timeout: 5))
+        let taken = app.staticTexts["main.dialog.nameTaken"]
+        XCTAssertTrue(taken.waitForExistence(timeout: 5))
+        let shownAbove = min(app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : .infinity,
+                             button("main.dialog.confirm").frame.minY)
+        XCTAssertLessThanOrEqual(taken.frame.maxY, shownAbove, "the reason is out of sight")
         XCTAssertFalse(button("main.dialog.confirm").isEnabled)
         UITestSupport.attachScreenshot("name-taken", to: self)
         replaceText(of: field, with: "Weekend practice")
@@ -307,6 +312,29 @@ final class PackFoldersUITests: XCTestCase {
         tap(button("main.folder.back"), "way back to the folders")
         XCTAssertTrue(folderRow("Practice").waitForExistence(timeout: 10))
         XCTAssertEqual(folderRow("Practice").label, "Practice, 2 packs")
+    }
+
+    /// An import made while a folder is open lands in Unfiled, which then shows it and offers the move.
+    @MainActor
+    func testImportLandsInUnfiled() throws {
+        openFolders()
+        createFolder("Practice")
+        tap(button("main.rail.import"), "import")
+        try UITestSupport.selectPreparedArchive(token: token, in: app)
+        let ok = button("main.importResult.ok")
+        XCTAssertTrue(ok.waitForExistence(timeout: 60), "the import never finished")
+        ok.tap()
+
+        expectTitle("Unfiled")
+        expectNotice("Imported Downloaded Fixture")
+        XCTAssertEqual(app.staticTexts["main.pack.title"].label, "Downloaded Fixture")
+        UITestSupport.attachScreenshot("imported", to: self)
+        tap(button("main.folder.notice.action"), "Move to folder")
+        tap(destination("Practice"), "Practice")
+        tap(button("main.dialog.confirm"), "Move")
+        expectNotice("Moved 1 pack to Practice")
+        openFolders()
+        XCTAssertEqual(folderRow("Practice").label, "Practice, 1 pack")
     }
 
     // MARK: - Help
