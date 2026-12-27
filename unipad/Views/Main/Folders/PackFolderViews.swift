@@ -702,10 +702,12 @@ private struct PackFolderNameField: View {
             text = name
             isFocused = true
         }
-        .onChange(of: text) { _, typed in onType(typed) }
-        // Only what was cut away comes back: writing back every letter would break composing Hangul.
-        .onChange(of: name) { _, kept in
-            if kept != text { text = kept }
+        // Written back only when something was cut away, and from what was just typed: a kept copy
+        // comes back late and takes away the letters typed since.
+        .onChange(of: text) { _, typed in
+            let kept = PackFolderName.limited(typed)
+            if kept != typed { text = kept }
+            onType(kept)
         }
     }
 }

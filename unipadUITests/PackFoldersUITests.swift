@@ -119,7 +119,9 @@ final class PackFoldersUITests: XCTestCase {
     private func createFolder(_ name: String) {
         tap(button("main.folders.create"), "create button")
         expectDialog("Create folder")
-        app.textFields["main.dialog.name"].typeText(name)
+        let field = app.textFields["main.dialog.name"]
+        field.typeText(name)
+        XCTAssertEqual(field.value as? String, name, "typed letters were lost")
         tap(button("main.dialog.confirm"), "Create")
         expectNoDialog()
         expectTitle(name)

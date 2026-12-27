@@ -194,6 +194,15 @@ final class StoreBackButtonStatusBarTests: XCTestCase {
     /// Every control of the home screen, each touched where a finger would and
     /// put back the way it was.
     private func touchHomeTopControls(_ name: String) throws {
+        let folders = app.buttons["main.folder.back"]
+        let createFolder = app.buttons["main.folders.create"]
+        touch(folders, "\(name)-folders", responds: { createFolder.waitForExistence(timeout: 5) })
+        app.buttons["main.folders.all"].tap()
+        let count = app.staticTexts["main.choice.count"]
+        let choose = app.buttons["main.folder.choose"]
+        touch(choose, "\(name)-choose", responds: { count.waitForExistence(timeout: 5) })
+        touch(choose, "\(name)-choose-end", responds: { count.waitForNonExistence(timeout: 5) })
+
         let search = app.buttons["magnifyingglass"]
         let field = app.textFields.firstMatch
         touch(search, "\(name)-search-open", responds: { field.waitForExistence(timeout: 5) })
