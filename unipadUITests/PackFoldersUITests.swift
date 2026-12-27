@@ -138,12 +138,13 @@ final class PackFoldersUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The largest of these controls has to be within reach of a finger, whatever is on screen.
+    /// Large enough for a finger.
     private func expectTouchable(_ identifiers: [String]) {
         for identifier in identifiers {
             let frame = button(identifier).frame
-            XCTAssertGreaterThanOrEqual(frame.width, 44, "\(identifier) is too narrow")
-            XCTAssertGreaterThanOrEqual(frame.height, 44, "\(identifier) is too short")
+            // 44 points can read as a hair less where a view starts at a fraction.
+            XCTAssertGreaterThanOrEqual(frame.width, 44 - 1e-9, "\(identifier) is too narrow")
+            XCTAssertGreaterThanOrEqual(frame.height, 44 - 1e-9, "\(identifier) is too short")
         }
     }
 
