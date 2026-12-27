@@ -78,7 +78,6 @@ struct MainView: View {
                 }
             }
         }
-        .accessibilityHidden(vm.folders.isCovering)
         .background(AppColors.background1)
         .overlay { PackFolderDialogs(folders: vm.folders) }
         .platformNavigationBarHidden(true)
