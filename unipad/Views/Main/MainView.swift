@@ -456,14 +456,9 @@ struct MainView: View {
                     unipackCapacity: vm.unipackCapacity,
                     themeName: vm.currentThemeName,
                     updateAvailable: vm.updateAvailable,
-                    recentPacks: MainRecentPacks.select(
-                        from: vm.folders.location == .overview ? vm.loadedItems : vm.unipackItems),
+                    recentPacks: vm.recentPacks,
                     isNarrow: layout.isNarrow,
-                    onRecentPackClick: { item in
-                        if vm.folders.location == .overview { vm.folders.open(.all) }
-                        vm.toggleSelection(item)
-                        vm.scrollToItemId = item.id
-                    },
+                    onRecentPackClick: vm.selectRecentPack,
                     onUpdateClick: openAppStore
                 )
                 .transition(.opacity)

@@ -147,11 +147,20 @@ struct PackFolderBrowserTests {
         #expect(folders.dialogs.isEmpty)
     }
 
+    /// Hears the pack for sure: whether choosing it starts that by itself depends on the volume.
+    private func listen(to title: String) throws {
+        let item = try #require(vm.loadedItems.first { $0.unipack.title == title })
+        if vm.preview.listeningPackID == nil { vm.togglePreview(item) }
+        #expect(vm.preview.listeningPackID == item.id)
+    }
+
     @Test func anotherListStopsThePreviewAndTheController() async throws {
         defer { cleanUp() }
-        try await library("A", "B", "C")
+        try "on 1 1\ndelay 5000\n".write(to: install("B").appending(path: "autoPlay"), atomically: true, encoding: .utf8)
+        try await library("A", "C")
         vm.selectByIndex(1)
         #expect(vm.currentClick()?.unipack.title == "B")
+        try listen(to: "B")
 
         // The controller stays on its pack while another one leaves the list before it.
         folders.open(.unfiled)
@@ -168,6 +177,73 @@ struct PackFolderBrowserTests {
         folders.open(.overview)
         vm.navigateNext()
         #expect(vm.currentClick() == nil)
+    }
+
+    @Test func controllerLeavesTheListAloneBehindADialog() async throws {
+        defer { cleanUp() }
+        try await library("A", "B", "C")
+        vm.selectByIndex(1)
+
+        folders.askWhereToMove([try itemID("B")])
+        vm.navigateNext()
+        vm.navigatePrev()
+        #expect(vm.selectedItem?.unipack.title == "B")
+        #expect(vm.currentClick() == nil, "the play key opens a pack behind the dialog")
+        folders.closeDialog()
+        #expect(vm.currentClick()?.unipack.title == "B")
+
+        disk.readFails = true
+        store.reload()
+        folders.askForNewFolder()
+        #expect(folders.failure == .unreadable)
+        vm.navigateNext()
+        #expect(vm.selectedItem?.unipack.title == "B")
+        #expect(vm.currentClick() == nil)
+        folders.closeFailure()
+        vm.navigateNext()
+        #expect(vm.currentClick()?.unipack.title == "C")
+    }
+
+    @Test func choosingPacksKeepsTheSearch() async throws {
+        defer { cleanUp() }
+        try await library("Alpha", "Beta", "Bravo")
+        vm.updateSearchQuery("b")
+        vm.selectByIndex(0)
+
+        folders.choosePacks()
+        #expect(vm.searchQuery == "b")
+        #expect(titles == ["Beta", "Bravo"])
+        #expect(vm.selectedItem == nil)
+        folders.toggle(try itemID("Beta"))
+        folders.endChoosing()
+        #expect(titles == ["Beta", "Bravo"])
+    }
+
+    @Test func recentPacksAreTheLibrarysInEveryList() async throws {
+        defer { cleanUp() }
+        try await library("Alpha", "Beta", "Gamma")
+        for title in ["Alpha", "Beta"] { vm.recordOpen(try #require(vm.loadedItems.first { $0.unipack.title == title })) }
+        try await reload()
+        let live = try createFolder("Live")
+        try move("Beta", to: .folder(live))
+        let recent = { vm.recentPacks.map(\.unipack.title) }
+
+        for place in [PackListLocation.overview, .all, .unfiled, .folder(live.id)] {
+            folders.open(place)
+            #expect(recent() == ["Beta", "Alpha"], "\(place)")
+        }
+        vm.updateSearchQuery("alp")
+        #expect(recent() == ["Alpha"])
+
+        // One that is in another list is shown where every pack is.
+        vm.selectRecentPack(try #require(vm.recentPacks.first))
+        #expect(folders.location == .all)
+        #expect(vm.selectedItem?.unipack.title == "Alpha")
+        #expect(vm.unipackItems.contains { $0.unipack.title == "Alpha" })
+        folders.open(.folder(live.id))
+        vm.selectRecentPack(try #require(vm.recentPacks.first))
+        #expect(folders.location == .folder(live.id))
+        #expect(vm.selectedItem?.unipack.title == "Beta")
     }
 
     // MARK: - Installs
@@ -262,6 +338,49 @@ struct PackFolderBrowserTests {
 
         #expect(folders.notice == nil)
         #expect(folders.folder(of: try itemID("A")) == live)
+    }
+
+    @Test func failedUndoIsTriedAgainInItsTime() async throws {
+        defer { cleanUp() }
+        try await library("A")
+        let live = try createFolder("Live")
+        try move("A", to: .folder(live))
+        disk.writeFails = true
+        folders.undo()
+        folders.retry()
+        #expect(folders.failure == .notSaved)
+        #expect(folders.canRetry)
+
+        disk.writeFails = false
+        folders.retry()
+        #expect(folders.failure == nil)
+        #expect(folders.folder(of: try itemID("A")) == nil)
+        #expect(folders.notice?.content == .restored(count: 1, kept: 0))
+    }
+
+    @Test(arguments: [true, false])
+    func failedUndoIsNotTriedAgainOnceItsOfferEnded(byLeaving: Bool) async throws {
+        defer { cleanUp() }
+        try await library("A")
+        let live = try createFolder("Live")
+        try move("A", to: .folder(live))
+        disk.writeFails = true
+        folders.undo()
+        #expect(folders.failure == .notSaved)
+        disk.writeFails = false
+
+        if byLeaving { folders.leave() }
+        while folders.notice != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!folders.canRetry)
+        folders.retry()
+
+        #expect(folders.folder(of: try itemID("A")) == live)
+        folders.closeFailure()
+        #expect(folders.failure == nil)
+        // Another change that fails can be tried again as ever.
+        disk.writeFails = true
+        try move("A", to: .unfiled)
+        #expect(folders.canRetry)
     }
 
     @Test func deletedFolderComesBackWithItsPacks() async throws {

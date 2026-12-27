@@ -317,6 +317,61 @@ final class PackFoldersUITests: XCTestCase {
         XCTAssertEqual(folderRow("Practice").label, "Practice, 2 packs")
     }
 
+    /// The name field is whole above a phone's keyboard at the largest text size, also where the
+    /// reason under a taken name needs two lines.
+    @MainActor
+    func testNameFieldIsWholeAtTheLargestTextSize() throws {
+        for (language, locale) in [("en", "en_US"), ("de", "de_DE")] {
+            app.terminate()
+            app.launchArguments = UITestSupport.launchArguments(language: language, locale: locale, library: "folders",
+                                                                token: UUID().uuidString)
+                + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+            app.launch()
+            UITestSupport.dismissSystemAlerts()
+            openFolders()
+            tap(button("main.folders.create"), "create button")
+            app.textFields["main.dialog.name"].typeText("Live")
+            expectWholeNameField("\(language)-large-create")
+            tap(button("main.dialog.confirm"), "Create")
+            expectNoDialog()
+            openFolders()
+            tap(button("main.folders.create"), "create button")
+            app.textFields["main.dialog.name"].typeText("live")
+            XCTAssertTrue(app.staticTexts["main.dialog.nameTaken"].waitForExistence(timeout: 5))
+            expectWholeNameField("\(language)-large-taken")
+            tap(button("main.dialog.cancel"), "Cancel")
+        }
+    }
+
+    @MainActor
+    private func expectWholeNameField(_ state: String) {
+        let field = app.textFields["main.dialog.name"]
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(UITestSupport.waitForSettledFrame(
+            timeout: 10,
+            waitForArrival: { timeout in
+                let risen = NSPredicate { [app] _, _ in
+                    UITestSupport.currentFrame(of: app!.keyboards.firstMatch).map { $0.maxY <= screen.maxY + 1 } ?? false
+                }
+                return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: risen, object: nil)], timeout: timeout) == .completed
+            },
+            frame: { UITestSupport.currentFrame(of: field) }), "\(state): the keyboard never came up")
+        UITestSupport.attachScreenshot(state, to: self)
+        let content = app.scrollViews.containing(.textField, identifier: "main.dialog.name").firstMatch.frame
+        var parts = [("field", field.frame)]
+        let taken = app.staticTexts["main.dialog.nameTaken"]
+        if taken.exists { parts.append(("reason", taken.frame)) }
+        for (name, frame) in parts {
+            XCTAssertGreaterThanOrEqual(frame.minY, content.minY - 0.5, "\(state): the \(name) is cut at the top")
+            XCTAssertLessThanOrEqual(frame.maxY, content.maxY + 0.5, "\(state): the \(name) is cut at the bottom")
+        }
+        XCTAssertGreaterThanOrEqual(field.frame.height, 44 - 1e-9, "\(state): the field is too short")
+        let keyboard = app.keyboards.firstMatch
+        for name in ["main.dialog.cancel", "main.dialog.confirm"] {
+            XCTAssertLessThanOrEqual(button(name).frame.maxY, keyboard.frame.minY, "\(state): \(name) is behind the keyboard")
+        }
+    }
+
     /// An import made while a folder is open lands in Unfiled, which then shows it and offers the move.
     @MainActor
     func testImportLandsInUnfiled() throws {

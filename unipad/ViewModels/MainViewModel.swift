@@ -48,6 +48,17 @@ final class MainViewModel {
     var isRefreshing = false
     var searchQuery = ""
 
+    /// The last packs played, of the whole library in every folder. A search narrows them too.
+    var recentPacks: [UniPackItem] {
+        MainRecentPacks.select(from: searched(loadedItems))
+    }
+
+    func selectRecentPack(_ item: UniPackItem) {
+        if !folders.shows(item.id) { folders.open(.all) }
+        toggleSelection(item)
+        scrollToItemId = item.id
+    }
+
     // MARK: - Stats
 
     var unipackCount: Int?
@@ -155,8 +166,13 @@ final class MainViewModel {
         lastPlayIndex > 0
     }
 
+    /// Not while packs are being ticked, nor behind a folder dialog.
+    private var controllerHasList: Bool {
+        folders.selection == nil && !folders.isCovering
+    }
+
     func selectByIndex(_ index: Int) {
-        guard index >= 0 && index < unipackItems.count, folders.selection == nil else { return }
+        guard index >= 0 && index < unipackItems.count, controllerHasList else { return }
         lastPlayIndex = index
         selectedItem = unipackItems[index]
         startPreview(unipackItems[index], delayMs: Self.steppingDelayMs)
@@ -177,7 +193,7 @@ final class MainViewModel {
     }
 
     func currentClick() -> UniPackItem? {
-        if haveNow(), folders.selection == nil {
+        if haveNow(), controllerHasList {
             return unipackItems[lastPlayIndex]
         }
         return nil
@@ -341,11 +357,11 @@ final class MainViewModel {
     }
 
     private func folderListChanged(wentElsewhere: Bool) {
-        if wentElsewhere {
+        if wentElsewhere || folders.selection != nil {
             selectedItem = nil
             lastPlayIndex = -1
-            searchQuery = ""
         }
+        if wentElsewhere { searchQuery = "" }
         applyListFilter()
         if midiControllerAdapter != nil { showSelectLPUI() }
     }
@@ -431,7 +447,10 @@ final class MainViewModel {
     }
 
     private func filterItems(_ allItems: [UniPackItem]) -> [UniPackItem] {
-        let items = folders.location == .all ? allItems : allItems.filter { folders.shows($0.id) }
+        searched(folders.location == .all ? allItems : allItems.filter { folders.shows($0.id) })
+    }
+
+    private func searched(_ items: [UniPackItem]) -> [UniPackItem] {
         guard !searchQuery.isEmpty else { return items }
         let query = searchQuery.lowercased()
         return items.filter {

@@ -86,6 +86,11 @@ final class PackFolderBrowser {
         var canUndo: Bool { undo != nil }
     }
 
+    private struct UnsavedChange {
+        let isUndo: Bool
+        let make: () throws -> Void
+    }
+
     let store: Store
     private(set) var location: PackListLocation = .all
     private(set) var selection: Selection?
@@ -101,7 +106,8 @@ final class PackFolderBrowser {
     @ObservationIgnored var onOutdated: (() -> Void)?
 
     private var packs: [Pack] = []
-    @ObservationIgnored private var unsavedChange: (() throws -> Void)?
+    /// The change that could not be saved, to try again.
+    private var unsavedChange: UnsavedChange?
     @ObservationIgnored private var noticeTimer: Task<Void, Never>?
     @ObservationIgnored private let noticeTime: Duration
 
@@ -212,7 +218,8 @@ final class PackFolderBrowser {
         guard checkReadable() else { return }
         clearNotice()
         selection = Selection(itemIDs: itemID.map { [$0] } ?? [], destination: folder?.id)
-        onListChange?(true)
+        // The packs to tick are the ones listed, search included, except from an empty folder.
+        onListChange?(folder != nil)
     }
 
     func toggle(_ itemID: String) {
@@ -334,13 +341,13 @@ final class PackFolderBrowser {
         }
     }
 
-    private func attempt(_ change: @escaping () throws -> Void) {
+    private func attempt(isUndo: Bool = false, _ change: @escaping () throws -> Void) {
         failure = nil
         unsavedChange = nil
         do {
             try change()
         } catch Store.Failure.notSaved {
-            unsavedChange = change
+            unsavedChange = UnsavedChange(isUndo: isUndo, make: change)
             fail(.notSaved)
         } catch Store.Failure.unreadable {
             fail(.unreadable)
@@ -406,8 +413,14 @@ final class PackFolderBrowser {
 
     /// Takes the last move or deletion back, for the packs that were not moved or deleted since.
     func undo() {
-        guard let notice, let undo = notice.undo, let deadline = notice.deadline, ContinuousClock.now < deadline else { return }
-        attempt { try self.takeBack(undo) }
+        guard isUndoOffered, let undo = notice?.undo else { return }
+        attempt(isUndo: true) { try self.takeBack(undo) }
+    }
+
+    /// For its time, and until the list is left.
+    private var isUndoOffered: Bool {
+        guard let notice, notice.canUndo, let deadline = notice.deadline else { return false }
+        return ContinuousClock.now < deadline
     }
 
     private func takeBack(_ undo: Store.Undo) throws {
@@ -423,10 +436,13 @@ final class PackFolderBrowser {
 
     // MARK: - After a failure
 
+    /// An undo that could not be saved is tried again only while it is still offered.
+    var canRetry: Bool { unsavedChange?.isUndo != true || isUndoOffered }
+
     func retry() {
         switch failure {
         case .notSaved:
-            if let unsavedChange { attempt(unsavedChange) }
+            if canRetry, let unsavedChange { attempt(isUndo: unsavedChange.isUndo, unsavedChange.make) }
         case .unreadable:
             store.reload()
             if store.isReadable {

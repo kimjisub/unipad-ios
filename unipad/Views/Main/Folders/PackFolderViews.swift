@@ -572,7 +572,7 @@ struct PackFolderDialogs: View {
         switch failure {
         case .notSaved:
             failureDialog(String(localized: "folder_not_saved_title"), String(localized: "folder_not_saved_body"),
-                          primary: String(localized: "retry"), folders.retry,
+                          primary: String(localized: "retry"), folders.retry, canDoPrimary: folders.canRetry,
                           secondary: String(localized: "close"), folders.closeFailure)
         case .unreadable:
             failureDialog(String(localized: "folder_unreadable_title"), String(localized: "folder_unreadable_body"),
@@ -586,7 +586,7 @@ struct PackFolderDialogs: View {
     }
 
     private func failureDialog(_ title: String, _ message: String,
-                               primary: String, _ onPrimary: @escaping () -> Void,
+                               primary: String, _ onPrimary: @escaping () -> Void, canDoPrimary: Bool = true,
                                secondary: String, _ onSecondary: @escaping () -> Void) -> some View {
         PackDialog(title: title) {
             Text(message)
@@ -596,7 +596,7 @@ struct PackFolderDialogs: View {
         } footer: {
             PlainAction(title: secondary, action: onSecondary)
                 .accessibilityIdentifier("main.failure.secondary")
-            PrimaryAction(title: primary, action: onPrimary)
+            PrimaryAction(title: primary, isEnabled: canDoPrimary, action: onPrimary)
                 .accessibilityIdentifier("main.failure.primary")
         }
     }
@@ -609,6 +609,7 @@ private struct PackDialog<Content: View, Footer: View>: View {
     @ViewBuilder let content: Content
     @ViewBuilder let footer: Footer
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var contentHeight: CGFloat = 0
     @State private var hasMoreBelow = false
 
@@ -617,13 +618,24 @@ private struct PackDialog<Content: View, Footer: View>: View {
             // Above the keyboard of a phone on its side.
             let isShort = proxy.size.height < 260
             let margin: CGFloat = isShort ? 4 : 16
+            // Larger text leaves no height there for a row of answers, so they go beside the title.
+            let answersOnTop = isShort && dynamicTypeSize > .large
             VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(isShort ? .headline : .title3.weight(.medium))
-                    .foregroundStyle(AppColors.white)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("main.dialog.title")
-                    .padding(EdgeInsets(top: isShort ? 10 : 20, leading: 24, bottom: isShort ? 6 : 12, trailing: 24))
+                HStack(spacing: 8) {
+                    Text(title)
+                        .font(isShort ? .headline : .title3.weight(.medium))
+                        .foregroundStyle(AppColors.white)
+                        .lineLimit(answersOnTop ? 1 : nil)
+                        .minimumScaleFactor(answersOnTop ? 0.7 : 1)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("main.dialog.title")
+                    if answersOnTop {
+                        Spacer(minLength: 0)
+                        footer.layoutPriority(1)
+                    }
+                }
+                .padding(EdgeInsets(top: answersOnTop ? 6 : isShort ? 10 : 20, leading: 24,
+                                    bottom: isShort ? 6 : 12, trailing: 24))
                 ScrollView {
                     content
                         .environment(\.isShortDialog, isShort)
@@ -652,12 +664,15 @@ private struct PackDialog<Content: View, Footer: View>: View {
                             .accessibilityHidden(true)
                     }
                 }
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    footer
+                if !answersOnTop {
+                    HStack(spacing: 8) {
+                        Spacer(minLength: 0)
+                        footer
+                    }
+                    .padding(EdgeInsets(top: isShort ? 4 : 12, leading: 24, bottom: isShort ? 6 : 16, trailing: 24))
                 }
-                .padding(EdgeInsets(top: isShort ? 4 : 12, leading: 24, bottom: isShort ? 6 : 16, trailing: 24))
             }
+            .padding(.bottom, answersOnTop ? 8 : 0)
             .frame(maxWidth: 520)
             .background(AppColors.darkSurface, in: RoundedRectangle(cornerRadius: 12))
             .padding(margin)
