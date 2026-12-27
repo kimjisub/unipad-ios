@@ -7,12 +7,22 @@ final class AutoPlayRelaunchUITests: XCTestCase {
         try withPlayScreen(library: "wormhole-mapping", title: "Wormhole Song Time Fixture",
                            launchArguments: ["-SelectedTheme", "default"]) { app, grid, idle in
             openOptions(in: app)
-            app.buttons["autoMapping"].tap()
-            let question = app.alerts["Fit autoplay to sound lengths?"]
-            XCTAssertTrue(question.waitForExistence(timeout: 5))
-            question.buttons["Fit"].tap()
-            XCTAssertTrue(app.staticTexts["Autoplay fitted"].waitForExistence(timeout: 20))
-            app.buttons["Autoplay"].firstMatch.tap()
+            app.buttons["rectangle.portrait.and.arrow.right"].tap()
+            UITestSupport.openPackEditor(titled: "Wormhole Song Time Fixture", in: app)
+            app.buttons["editTab.autoPlay"].tap()
+            let fit = app.buttons["editFit"]
+            XCTAssertTrue(fit.waitForExistence(timeout: 5))
+            fit.tap()
+            let fitted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: fit)
+            XCTAssertEqual(XCTWaiter().wait(for: [fitted], timeout: 20), .completed)
+            app.buttons["editSave"].tap()
+            XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 20))
+            app.buttons["editBack"].tap()
+            let play = app.buttons["Play"].firstMatch
+            XCTAssertTrue(play.waitForExistence(timeout: 10))
+            play.tap()
+            waitForPadComparison(in: app, grid: grid)
+            choose("Autoplay", app: app)
             waitForTransportToGo(app, timeout: 15, "The mapped wormhole fixture must finish")
             UITestSupport.attachScreenshot("mapping-wormhole-press-page", to: self)
             XCTAssertEqual(try PadPixels.settled(grid).changedPads(comparedWith: idle), ["1,4"],

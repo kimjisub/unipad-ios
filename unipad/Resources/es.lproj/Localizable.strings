@@ -83,10 +83,6 @@
 "hideUI" = "Ocultar UI";
 "watermark" = "Marca de agua";
 "proLightMode" = "Modo Pro Light";
-"play_section_play_mode" = "Modo de juego";
-"play_section_performance" = "Interpretación";
-"play_section_display" = "Pantalla";
-"play_section_tools" = "Herramientas";
 
 /* Version */
 "update_available" = "Actualización disponible";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "No se pudo iniciar el pack\npor las especificaciones del dispositivo.\nInténtalo de nuevo.";
-"remapDone" = "La reasignación de AutoPlay se completó con éxito.";
-"remapFail" = "AutoPlay no existe.";
 "newVersionFound" = "Nueva versión detectada.";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "Líneas y puntos";
 "trace_clear_all" = "Borrar todos los trazos";
 
-"autoMappingConfirmTitle" = "¿Ajustar la reproducción automática a la duración de los sonidos?";
-"autoMappingApply" = "Ajustar";
-"autoMappingSaved" = "Reproducción automática ajustada";
-"autoMappingFailed" = "No se pudo ajustar la reproducción automática";
 "autoPlayRestore" = "Restaurar reproducción automática anterior";
-"autoPlayRestoreConfirmTitle" = "¿Restaurar la reproducción automática anterior?";
-"autoPlayRestoreApply" = "Restaurar";
-"autoPlayRestored" = "Reproducción automática anterior restaurada";
-"autoPlayRestoreFailed" = "No se pudo restaurar la reproducción automática";
-"autoPlayUndo" = "Deshacer";
 "sound_load_too_large %lld" = "No se reproducirán %lld sonidos demasiado largos o grandes";
 "sound_load_unreadable %lld" = "No se pueden leer los archivos de %lld sonidos";
 "sound_load_undecodable %lld" = "No se pueden reproducir %lld sonidos";
@@ -337,3 +322,58 @@
 "main_tab_library" = "Biblioteca";
 "retry" = "Reintentar";
 "store_show_in_library" = "Ver en la biblioteca";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Tocar libremente";
+"play_menu_pro_light" = "Luz Pro";
+"pack_edit_open" = "Editar pack";
+"pack_edit_tab_sound" = "Sonidos";
+"pack_edit_tab_info" = "Información del pack";
+"pack_edit_undo" = "Deshacer";
+"pack_edit_redo" = "Rehacer";
+"pack_edit_save" = "Guardar";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Cadena %1$lld, un sonido por toque";
+"pack_edit_seconds %@" = "%1$@ s";
+"pack_edit_add_sound" = "Añadir sonido";
+"pack_edit_from_device" = "De este dispositivo";
+"pack_edit_from_pack" = "De este pack";
+"pack_edit_repeat" = "Repetir";
+"pack_edit_repeat_times %lld" = "%1$lld×";
+"pack_edit_repeat_held" = "Mientras se mantiene";
+"pack_edit_then_chain" = "Ir después a la cadena";
+"pack_edit_stay" = "No cambiar";
+"pack_edit_remove_sound" = "Quitar sonido";
+"pack_edit_listen %@" = "Escuchar %1$@";
+"pack_edit_move_up" = "Mover arriba";
+"pack_edit_move_down" = "Mover abajo";
+"pack_edit_no_sound" = "Sin sonido";
+"pack_edit_no_auto_play" = "Aún no hay reproducción automática";
+"pack_edit_record" = "Grabar tocando";
+"pack_edit_stop_record" = "Terminar grabación";
+"pack_edit_play_from" = "Reproducir desde aquí";
+"pack_edit_stop" = "Detener";
+"pack_edit_shorter" = "10 ms menos";
+"pack_edit_longer" = "10 ms más";
+"pack_edit_remove_step" = "Eliminar paso";
+"pack_edit_gap" = "Espera hasta el siguiente";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, antes %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "Paso %1$lld, pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "¿Reemplazar la reproducción automática actual?";
+"pack_edit_leave_title" = "¿Salir sin guardar?";
+"pack_edit_discard" = "Descartar";
+"pack_edit_keep" = "Seguir editando";
+"pack_edit_saved" = "Guardado";
+"pack_edit_read_only" = "No se puede modificar la carpeta de este pack";
+"pack_edit_no_space" = "No hay espacio suficiente";
+"pack_edit_changed_outside" = "El pack se modificó en otro lugar. Ábrelo de nuevo.";
+"pack_edit_save_failed" = "No se pudo guardar. El pack no ha cambiado.";
+"pack_edit_website_bad" = "No es una dirección web";
+"pack_edit_chain %lld" = "Cadena %1$lld";
+"pack_edit_sound_missing" = "Falta un archivo de sonido";
+"pack_edit_value_missing" = "Falta un valor";
+"pack_edit_cannot_open_file" = "No se puede abrir este archivo";
+"pack_edit_cannot_open" = "No se puede abrir este pack";
+"pack_edit_back" = "Atrás";
+"pack_edit_sound_count %lld" = "%1$lld sonidos";
+"pack_edit_press_count %lld" = "%1$lld toques";

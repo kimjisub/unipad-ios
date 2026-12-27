@@ -83,10 +83,6 @@
 "hideUI" = "Sembunyikan UI";
 "watermark" = "Tera Air";
 "proLightMode" = "Mod Pro Light";
-"play_section_play_mode" = "Mod Bermain";
-"play_section_performance" = "Persembahan";
-"play_section_display" = "Paparan";
-"play_section_tools" = "Alatan";
 
 /* Version */
 "update_available" = "Kemas kini tersedia";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "Tidak dapat memulakan pack\nkerana spesifikasi peranti.\nCuba lagi.";
-"remapDone" = "Pemetaan semula AutoPlay telah berjaya diselesaikan.";
-"remapFail" = "AutoPlay tidak wujud.";
 "newVersionFound" = "Versi baharu dikesan.";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "Garisan dan titik";
 "trace_clear_all" = "Padam semua jejak";
 
-"autoMappingConfirmTitle" = "Laraskan main automatik dengan panjang bunyi?";
-"autoMappingApply" = "Laraskan";
-"autoMappingSaved" = "Main automatik dilaraskan";
-"autoMappingFailed" = "Tidak dapat melaraskan main automatik";
 "autoPlayRestore" = "Pulihkan main automatik sebelumnya";
-"autoPlayRestoreConfirmTitle" = "Pulihkan main automatik sebelumnya?";
-"autoPlayRestoreApply" = "Pulihkan";
-"autoPlayRestored" = "Main automatik sebelumnya dipulihkan";
-"autoPlayRestoreFailed" = "Tidak dapat memulihkan main automatik";
-"autoPlayUndo" = "Buat asal";
 "sound_load_too_large %lld" = "%lld bunyi yang terlalu panjang atau besar tidak akan dimainkan";
 "sound_load_unreadable %lld" = "Tidak dapat membaca fail %lld bunyi";
 "sound_load_undecodable %lld" = "Tidak dapat memainkan %lld bunyi";
@@ -337,3 +322,58 @@
 "main_tab_library" = "Pustaka";
 "retry" = "Cuba lagi";
 "store_show_in_library" = "Lihat dalam Pustaka";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Main bebas";
+"play_menu_pro_light" = "Lampu Pro";
+"pack_edit_open" = "Edit pek";
+"pack_edit_tab_sound" = "Bunyi";
+"pack_edit_tab_info" = "Maklumat pek";
+"pack_edit_undo" = "Buat asal";
+"pack_edit_redo" = "Buat semula";
+"pack_edit_save" = "Simpan";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Rantai %1$lld, satu bunyi setiap tekan";
+"pack_edit_seconds %@" = "%1$@ saat";
+"pack_edit_add_sound" = "Tambah bunyi";
+"pack_edit_from_device" = "Dari peranti ini";
+"pack_edit_from_pack" = "Dari pek ini";
+"pack_edit_repeat" = "Ulangan";
+"pack_edit_repeat_times %lld" = "%1$lld×";
+"pack_edit_repeat_held" = "Semasa ditahan";
+"pack_edit_then_chain" = "Kemudian ke rantai";
+"pack_edit_stay" = "Kekal";
+"pack_edit_remove_sound" = "Buang bunyi";
+"pack_edit_listen %@" = "Dengar %1$@";
+"pack_edit_move_up" = "Alih ke atas";
+"pack_edit_move_down" = "Alih ke bawah";
+"pack_edit_no_sound" = "Tiada bunyi";
+"pack_edit_no_auto_play" = "Belum ada main auto";
+"pack_edit_record" = "Ketik untuk rakam";
+"pack_edit_stop_record" = "Tamat rakaman";
+"pack_edit_play_from" = "Main dari sini";
+"pack_edit_stop" = "Hentikan";
+"pack_edit_shorter" = "10 ms lebih pendek";
+"pack_edit_longer" = "10 ms lebih panjang";
+"pack_edit_remove_step" = "Padam langkah";
+"pack_edit_gap" = "Tunggu hingga seterusnya";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, sebelumnya %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "Langkah %1$lld, pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "Gantikan main auto semasa?";
+"pack_edit_leave_title" = "Keluar tanpa menyimpan?";
+"pack_edit_discard" = "Buang perubahan";
+"pack_edit_keep" = "Terus mengedit";
+"pack_edit_saved" = "Disimpan";
+"pack_edit_read_only" = "Folder pek ini tidak boleh diubah";
+"pack_edit_no_space" = "Ruang storan tidak mencukupi";
+"pack_edit_changed_outside" = "Pek telah diubah di tempat lain. Buka semula.";
+"pack_edit_save_failed" = "Tidak dapat menyimpan. Pek tidak berubah.";
+"pack_edit_website_bad" = "Bukan alamat web";
+"pack_edit_chain %lld" = "Rantai %1$lld";
+"pack_edit_sound_missing" = "Fail bunyi tidak ditemui";
+"pack_edit_value_missing" = "Nilai tiada";
+"pack_edit_cannot_open_file" = "Fail ini tidak dapat dibuka";
+"pack_edit_cannot_open" = "Pek ini tidak dapat dibuka";
+"pack_edit_back" = "Kembali";
+"pack_edit_sound_count %lld" = "%1$lld bunyi";
+"pack_edit_press_count %lld" = "%1$lld tekan";

@@ -19,6 +19,8 @@ struct PackPreviewTests {
             if !closed { played.append(pad) }
         }
         func release(x: Int, y: Int) {}
+        func stop(_ pad: PackPreviewPlan.Pad) {}
+        func stopAll() {}
         func close() {
             closed = true
             isOpen = false

@@ -6,7 +6,7 @@ nonisolated struct AutoPlay {
     /// so it must not turn a sound's derived switch into an explicit, cancelling chain command.
     var sourceElements: [Element]? = nil
 
-    enum Element {
+    enum Element: Equatable {
         case on(x: Int, y: Int, currChain: Int, num: Int)
         case off(x: Int, y: Int, currChain: Int)
         case chain(c: Int)

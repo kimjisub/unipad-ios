@@ -83,10 +83,6 @@
 "hideUI" = "Hide UI";
 "watermark" = "Watermark";
 "proLightMode" = "Pro Light Mode";
-"play_section_play_mode" = "Play Mode";
-"play_section_performance" = "Performance";
-"play_section_display" = "Display";
-"play_section_tools" = "Tools";
 
 /* Version */
 "update_available" = "Update available";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "Couldn't start pack\nbecause of device specifications.\nTry again.";
-"remapDone" = "AutoPlay remapping has been completed successfully.";
-"remapFail" = "AutoPlay does not exist.";
 "newVersionFound" = "New version detected.";
 
 /* Additional */
@@ -348,16 +342,7 @@
 "trace_lines" = "Lines and dots";
 "trace_clear_all" = "Clear all traces";
 
-"autoMappingConfirmTitle" = "Fit autoplay to sound lengths?";
-"autoMappingApply" = "Fit";
-"autoMappingSaved" = "Autoplay fitted";
-"autoMappingFailed" = "Couldn't fit autoplay";
 "autoPlayRestore" = "Restore previous autoplay";
-"autoPlayRestoreConfirmTitle" = "Restore previous autoplay?";
-"autoPlayRestoreApply" = "Restore";
-"autoPlayRestored" = "Previous autoplay restored";
-"autoPlayRestoreFailed" = "Couldn't restore autoplay";
-"autoPlayUndo" = "Undo";
 "sound_load_too_large %lld" = "%lld sounds that are too long or too large won't play";
 "sound_load_unreadable %lld" = "Can't read the files of %lld sounds";
 "sound_load_undecodable %lld" = "Can't play %lld sounds";
@@ -395,3 +380,58 @@
 "main_tab_library" = "Library";
 "retry" = "Try again";
 "store_show_in_library" = "Show in Library";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Free play";
+"play_menu_pro_light" = "Pro Light";
+"pack_edit_open" = "Edit pack";
+"pack_edit_tab_sound" = "Sounds";
+"pack_edit_tab_info" = "Pack info";
+"pack_edit_undo" = "Undo";
+"pack_edit_redo" = "Redo";
+"pack_edit_save" = "Save";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Chain %1$lld, one sound per press";
+"pack_edit_seconds %@" = "%1$@ s";
+"pack_edit_add_sound" = "Add sound";
+"pack_edit_from_device" = "From this device";
+"pack_edit_from_pack" = "From this pack";
+"pack_edit_repeat" = "Repeat";
+"pack_edit_repeat_times %lld" = "%1$lld×";
+"pack_edit_repeat_held" = "While held";
+"pack_edit_then_chain" = "Then go to chain";
+"pack_edit_stay" = "Stay";
+"pack_edit_remove_sound" = "Remove sound";
+"pack_edit_listen %@" = "Listen to %1$@";
+"pack_edit_move_up" = "Move up";
+"pack_edit_move_down" = "Move down";
+"pack_edit_no_sound" = "No sound";
+"pack_edit_no_auto_play" = "No autoplay yet";
+"pack_edit_record" = "Tap to record";
+"pack_edit_stop_record" = "Stop recording";
+"pack_edit_play_from" = "Play from here";
+"pack_edit_stop" = "Stop";
+"pack_edit_shorter" = "10 ms shorter";
+"pack_edit_longer" = "10 ms longer";
+"pack_edit_remove_step" = "Remove step";
+"pack_edit_gap" = "Wait until next";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, was %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "Step %1$lld, pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "Replace the current autoplay?";
+"pack_edit_leave_title" = "Leave without saving?";
+"pack_edit_discard" = "Discard";
+"pack_edit_keep" = "Keep editing";
+"pack_edit_saved" = "Saved";
+"pack_edit_read_only" = "This pack's folder can't be changed";
+"pack_edit_no_space" = "Not enough storage space";
+"pack_edit_changed_outside" = "The pack was changed elsewhere. Open it again.";
+"pack_edit_save_failed" = "Couldn't save. The pack is unchanged.";
+"pack_edit_website_bad" = "Not a web address";
+"pack_edit_chain %lld" = "Chain %1$lld";
+"pack_edit_sound_missing" = "Missing sound file";
+"pack_edit_value_missing" = "Missing value";
+"pack_edit_cannot_open_file" = "Can't open this file";
+"pack_edit_cannot_open" = "Can't open this pack";
+"pack_edit_back" = "Back";
+"pack_edit_sound_count %lld" = "%1$lld sounds";
+"pack_edit_press_count %lld" = "%1$lld presses";

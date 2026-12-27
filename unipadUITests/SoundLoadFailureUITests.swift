@@ -48,7 +48,7 @@ final class SoundLoadFailureUITests: XCTestCase {
         UITestSupport.attachScreenshot("01-playing-with-failure", to: self)
         checkDetails(in: app, step: "02")
         app.buttons["soundLoadDetailsBack"].tap()
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.closePlayMenu(in: app)
         XCTAssertTrue(app.buttons["line.3.horizontal"].waitForExistence(timeout: 10))
         XCTAssertTrue(element("soundPreparationFailure", in: app).exists, "file failures persist after details close")
         XCTAssertTrue(app.otherElements["playPadGrid"].exists)

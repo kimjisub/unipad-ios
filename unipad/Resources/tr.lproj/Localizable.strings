@@ -83,10 +83,6 @@
 "hideUI" = "Arayüzü Gizle";
 "watermark" = "Filigran";
 "proLightMode" = "Pro Işık Modu";
-"play_section_play_mode" = "Çalma Modu";
-"play_section_performance" = "Performans";
-"play_section_display" = "Görünüm";
-"play_section_tools" = "Araçlar";
 
 /* Version */
 "update_available" = "Güncelleme mevcut";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "Cihaz özellikleri nedeniyle\npak başlatılamadı.\nTekrar deneyin.";
-"remapDone" = "AutoPlay yeniden eşleme başarıyla tamamlandı.";
-"remapFail" = "AutoPlay mevcut değil.";
 "newVersionFound" = "Yeni sürüm tespit edildi.";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "Çizgiler ve noktalar";
 "trace_clear_all" = "Tüm izleri temizle";
 
-"autoMappingConfirmTitle" = "Otomatik çalma ses uzunluklarına göre ayarlansın mı?";
-"autoMappingApply" = "Ayarla";
-"autoMappingSaved" = "Otomatik çalma ayarlandı";
-"autoMappingFailed" = "Otomatik çalma ayarlanamadı";
 "autoPlayRestore" = "Önceki otomatik çalmayı geri yükle";
-"autoPlayRestoreConfirmTitle" = "Önceki otomatik çalma geri yüklensin mi?";
-"autoPlayRestoreApply" = "Geri yükle";
-"autoPlayRestored" = "Önceki otomatik çalma geri yüklendi";
-"autoPlayRestoreFailed" = "Otomatik çalma geri yüklenemedi";
-"autoPlayUndo" = "Geri al";
 "sound_load_too_large %lld" = "Çok uzun veya çok büyük %lld ses çalınmayacak";
 "sound_load_unreadable %lld" = "%lld sesin dosyaları okunamıyor";
 "sound_load_undecodable %lld" = "%lld ses çalınamıyor";
@@ -337,3 +322,58 @@
 "main_tab_library" = "Kitaplık";
 "retry" = "Tekrar dene";
 "store_show_in_library" = "Kitaplıkta göster";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Serbest çalma";
+"play_menu_pro_light" = "Pro Işık";
+"pack_edit_open" = "Paketi düzenle";
+"pack_edit_tab_sound" = "Sesler";
+"pack_edit_tab_info" = "Paket bilgisi";
+"pack_edit_undo" = "Geri al";
+"pack_edit_redo" = "Yinele";
+"pack_edit_save" = "Kaydet";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Zincir %1$lld, her basışta bir ses";
+"pack_edit_seconds %@" = "%1$@ sn";
+"pack_edit_add_sound" = "Ses ekle";
+"pack_edit_from_device" = "Bu cihazdan";
+"pack_edit_from_pack" = "Bu paketten";
+"pack_edit_repeat" = "Tekrar";
+"pack_edit_repeat_times %lld" = "%1$lld×";
+"pack_edit_repeat_held" = "Basılı tutulurken";
+"pack_edit_then_chain" = "Sonra geçilecek zincir";
+"pack_edit_stay" = "Aynı kalsın";
+"pack_edit_remove_sound" = "Sesi çıkar";
+"pack_edit_listen %@" = "%1$@ dinle";
+"pack_edit_move_up" = "Yukarı taşı";
+"pack_edit_move_down" = "Aşağı taşı";
+"pack_edit_no_sound" = "Ses yok";
+"pack_edit_no_auto_play" = "Henüz otomatik oynatma yok";
+"pack_edit_record" = "Çalarak kaydet";
+"pack_edit_stop_record" = "Kaydı bitir";
+"pack_edit_play_from" = "Buradan çal";
+"pack_edit_stop" = "Durdur";
+"pack_edit_shorter" = "10 ms kısalt";
+"pack_edit_longer" = "10 ms uzat";
+"pack_edit_remove_step" = "Adımı sil";
+"pack_edit_gap" = "Sonrakine kadar bekleme";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, önceden %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "Adım %1$lld, pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "Geçerli otomatik oynatma değiştirilsin mi?";
+"pack_edit_leave_title" = "Kaydetmeden çıkılsın mı?";
+"pack_edit_discard" = "Vazgeç ve çık";
+"pack_edit_keep" = "Düzenlemeye devam et";
+"pack_edit_saved" = "Kaydedildi";
+"pack_edit_read_only" = "Bu paketin klasörü değiştirilemiyor";
+"pack_edit_no_space" = "Yeterli depolama alanı yok";
+"pack_edit_changed_outside" = "Paket başka bir yerde değiştirildi. Yeniden açın.";
+"pack_edit_save_failed" = "Kaydedilemedi. Paket değişmedi.";
+"pack_edit_website_bad" = "Web adresi değil";
+"pack_edit_chain %lld" = "Zincir %1$lld";
+"pack_edit_sound_missing" = "Ses dosyası bulunamadı";
+"pack_edit_value_missing" = "Eksik değer";
+"pack_edit_cannot_open_file" = "Bu dosya açılamıyor";
+"pack_edit_cannot_open" = "Bu paket açılamıyor";
+"pack_edit_back" = "Geri";
+"pack_edit_sound_count %lld" = "%1$lld ses";
+"pack_edit_press_count %lld" = "%1$lld basış";

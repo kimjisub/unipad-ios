@@ -65,7 +65,7 @@ final class PackWarningUITests: XCTestCase {
         menu.tap()
         UITestSupport.setPlayOption("Feedback light", on: true, in: app)
         UITestSupport.setPlayOption("Trace Log", on: true, in: app)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.closePlayMenu(in: app)
 
         // All three staged samples have a centred square grid, three columns and four rows.
         let cell = min(grid.frame.width / 3, grid.frame.height / 4)

@@ -75,7 +75,7 @@ final class PlayThemeLayoutTests: XCTestCase {
             menu.tap()
             XCTAssertTrue(app.buttons["rectangle.portrait.and.arrow.right"].waitForExistence(timeout: 5), "\(label) option panel never opened")
             UITestSupport.setPlayOption("Pro Light Mode", on: true, in: app)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+            UITestSupport.closePlayMenu(in: app)
             XCTAssertTrue(menu.waitForExistence(timeout: 5), "\(label) option panel never closed")
         }
         sleep(1)

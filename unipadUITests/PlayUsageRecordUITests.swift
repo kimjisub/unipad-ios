@@ -97,7 +97,7 @@ final class PlayUsageRecordUITests: XCTestCase {
 
     private func closeMenu() {
         mark("close menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.closePlayMenu(in: app)
         XCTAssertTrue(app.buttons["line.3.horizontal"].waitForExistence(timeout: 5), "option panel never closed")
     }
 

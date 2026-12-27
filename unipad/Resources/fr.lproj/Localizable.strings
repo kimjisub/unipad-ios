@@ -83,10 +83,6 @@
 "hideUI" = "Masquer l'interface";
 "watermark" = "Filigrane";
 "proLightMode" = "Mode Pro Light";
-"play_section_play_mode" = "Mode de jeu";
-"play_section_performance" = "Performance";
-"play_section_display" = "Affichage";
-"play_section_tools" = "Outils";
 
 /* Version */
 "update_available" = "Mise à jour disponible";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "Impossible de lancer le pack\nen raison des spécifications de l'appareil.\nRéessayez.";
-"remapDone" = "Le remappage AutoPlay est terminé avec succès.";
-"remapFail" = "AutoPlay n'existe pas.";
 "newVersionFound" = "Nouvelle version détectée.";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "Lignes et points";
 "trace_clear_all" = "Effacer tous les tracés";
 
-"autoMappingConfirmTitle" = "Ajuster la lecture automatique à la durée des sons ?";
-"autoMappingApply" = "Ajuster";
-"autoMappingSaved" = "Lecture automatique ajustée";
-"autoMappingFailed" = "Impossible d'ajuster la lecture automatique";
 "autoPlayRestore" = "Restaurer la lecture automatique précédente";
-"autoPlayRestoreConfirmTitle" = "Restaurer la lecture automatique précédente ?";
-"autoPlayRestoreApply" = "Restaurer";
-"autoPlayRestored" = "Lecture automatique précédente restaurée";
-"autoPlayRestoreFailed" = "Impossible de restaurer la lecture automatique";
-"autoPlayUndo" = "Annuler";
 "sound_load_too_large %lld" = "%lld sons trop longs ou trop volumineux ne seront pas lus";
 "sound_load_unreadable %lld" = "Impossible de lire les fichiers de %lld sons";
 "sound_load_undecodable %lld" = "Impossible de lire %lld sons";
@@ -337,3 +322,58 @@
 "main_tab_library" = "Bibliothèque";
 "retry" = "Réessayer";
 "store_show_in_library" = "Voir dans la bibliothèque";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Jeu libre";
+"play_menu_pro_light" = "Lumière Pro";
+"pack_edit_open" = "Modifier le pack";
+"pack_edit_tab_sound" = "Sons";
+"pack_edit_tab_info" = "Infos du pack";
+"pack_edit_undo" = "Annuler l'action";
+"pack_edit_redo" = "Rétablir";
+"pack_edit_save" = "Enregistrer";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Chaîne %1$lld, un son par appui";
+"pack_edit_seconds %@" = "%1$@ s";
+"pack_edit_add_sound" = "Ajouter un son";
+"pack_edit_from_device" = "Depuis cet appareil";
+"pack_edit_from_pack" = "Depuis ce pack";
+"pack_edit_repeat" = "Répéter";
+"pack_edit_repeat_times %lld" = "%1$lld×";
+"pack_edit_repeat_held" = "Tant que maintenu";
+"pack_edit_then_chain" = "Puis aller à la chaîne";
+"pack_edit_stay" = "Rester";
+"pack_edit_remove_sound" = "Retirer le son";
+"pack_edit_listen %@" = "Écouter %1$@";
+"pack_edit_move_up" = "Monter";
+"pack_edit_move_down" = "Descendre";
+"pack_edit_no_sound" = "Aucun son";
+"pack_edit_no_auto_play" = "Pas encore de lecture automatique";
+"pack_edit_record" = "Jouer pour enregistrer";
+"pack_edit_stop_record" = "Terminer l'enregistrement";
+"pack_edit_play_from" = "Lire à partir d'ici";
+"pack_edit_stop" = "Arrêter";
+"pack_edit_shorter" = "10 ms de moins";
+"pack_edit_longer" = "10 ms de plus";
+"pack_edit_remove_step" = "Supprimer l'étape";
+"pack_edit_gap" = "Attente avant la suivante";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, avant %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "Étape %1$lld, pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "Remplacer la lecture automatique actuelle ?";
+"pack_edit_leave_title" = "Quitter sans enregistrer ?";
+"pack_edit_discard" = "Abandonner";
+"pack_edit_keep" = "Continuer";
+"pack_edit_saved" = "Enregistré";
+"pack_edit_read_only" = "Le dossier de ce pack ne peut pas être modifié";
+"pack_edit_no_space" = "Espace de stockage insuffisant";
+"pack_edit_changed_outside" = "Le pack a été modifié ailleurs. Rouvrez-le.";
+"pack_edit_save_failed" = "Enregistrement impossible. Le pack est inchangé.";
+"pack_edit_website_bad" = "Ce n'est pas une adresse web";
+"pack_edit_chain %lld" = "Chaîne %1$lld";
+"pack_edit_sound_missing" = "Fichier audio manquant";
+"pack_edit_value_missing" = "Valeur manquante";
+"pack_edit_cannot_open_file" = "Impossible d'ouvrir ce fichier";
+"pack_edit_cannot_open" = "Impossible d’ouvrir ce pack";
+"pack_edit_back" = "Retour";
+"pack_edit_sound_count %lld" = "%1$lld sons";
+"pack_edit_press_count %lld" = "%1$lld appuis";

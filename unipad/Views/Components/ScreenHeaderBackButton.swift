@@ -51,6 +51,36 @@ extension View {
     }
 }
 
+extension View {
+    /// Tells how far the window controls of a resized window reach down from this view's top leading
+    /// corner, 0 without them. For content that lays itself out in absolute places.
+    @ViewBuilder
+    func reportingWindowControlsHeight(_ action: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
+            modifier(WindowControlsHeightReader(action: action))
+        } else {
+            self
+        }
+    }
+}
+
+@available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
+private struct WindowControlsHeightReader: ViewModifier {
+    let action: (CGFloat) -> Void
+    @Environment(\.windowFillsScreen) private var windowFillsScreen
+    @State private var corner = CGSize.zero
+
+    private var height: CGFloat {
+        !windowFillsScreen && corner.width >= BorderedCorner.smallestControlsWidth ? corner.height : 0
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGSize.self) { $0.containerCornerInsets.topLeading } action: { corner = $0 }
+            .onChange(of: height, initial: true) { action(height) }
+    }
+}
+
 @available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
 private struct WindowControlsClearanceBelow: ViewModifier {
     @Environment(\.windowFillsScreen) private var windowFillsScreen

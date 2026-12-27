@@ -66,5 +66,37 @@
 			<string>%lld sounds</string>
 		</dict>
 	</dict>
+	<key>pack_edit_sound_count %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld sound</string>
+			<key>other</key>
+			<string>%lld sounds</string>
+		</dict>
+	</dict>
+	<key>pack_edit_press_count %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld press</string>
+			<key>other</key>
+			<string>%lld presses</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

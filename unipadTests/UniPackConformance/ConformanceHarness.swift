@@ -213,18 +213,8 @@ enum ConformanceHarness {
 
     // MARK: - Auto mapping
 
-    private final class AutoMapOutcome: UniPackAutoMapperListener {
-        var failure: Error?
-        var finished = false
-        func onStart() {}
-        func onGetWorkSize(_ size: Int) {}
-        func onProgress(_ progress: Int) {}
-        func onDone() { finished = true }
-        func onException(_ error: Error) { failure = error }
-    }
-
     /// Runs the app's mapper with the case's sound lengths in place of reading the audio, then
-    /// reads what it saved back from disk the way the next launch does.
+    /// reads the result back from disk the way the next launch does.
     @MainActor
     private static func autoMapResult(_ conformanceCase: ConformanceCase, pack: UniPack, root: URL, corpus: ConformanceCorpus, deps: ConformanceDeps) async throws -> ConformanceActual {
         guard let folder = pack as? UniPackFolder else { throw ConformanceError.harness("the mapper needs a pack folder") }
@@ -234,10 +224,10 @@ enum ConformanceHarness {
         else { throw ConformanceError.harness("\(conformanceCase.id) has no sound lengths") }
         let lengths = durations.compactMapValues { $0 as? Double }
 
-        let outcome = AutoMapOutcome()
-        await UniPackAutoMapper(unipack: folder, listener: outcome, soundLength: { lengths[$0.lastPathComponent] }).start().value
-        if let failure = outcome.failure { return .failed("auto mapping failed: \(failure)") }
-        guard outcome.finished else { return .failed("auto mapping never finished") }
+        do {
+            guard let autoPlayFile = folder.autoPlayFile else { return .failed("the pack has no autoPlay") }
+            try await folder.fitted { lengths[$0.lastPathComponent] }.write(to: autoPlayFile, atomically: true, encoding: .utf8)
+        } catch { return .failed("auto mapping failed: \(error)") }
 
         guard let elements = deps.load(root).autoPlayTable?.elements else { return .failed("the mapped autoPlay was not read back") }
         return .value(["events": .array(autoMapEvents(elements))])

@@ -165,8 +165,8 @@ class ResultTests(unittest.TestCase):
 
     def test_release_plans_require_the_theme_option_screens(self):
         expected = {"PlayOptionThemeUITests/" + method + "()" for method in (
-            "testDefaultThemeKeepsOrange", "testThemeWithoutOptionAccentKeepsOrange",
-            "testExplicitOptionAccentColorsEnabledSwitch")}
+            "testDefaultThemeIsDarkWithCyanAndWhite", "testThemeWithoutOptionAccentIsDarkWithCyanAndWhite",
+            "testExplicitOptionAccentColorsTheMenu")}
         for plan in ("ReleaseFeatures", "IPadReleaseFeatures"):
             required = required_ui_tests(plan)
             with self.subTest(plan=plan):

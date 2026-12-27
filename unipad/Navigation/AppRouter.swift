@@ -76,6 +76,11 @@ final class AppRouter {
         routeStack.contains { if case .play = $0 { true } else { false } }
     }
 
+    /// The pack editor is open, on top or under another screen.
+    var isPackEditOpen: Bool {
+        routeStack.contains { if case .edit = $0 { true } else { false } }
+    }
+
     func navigate(to route: Route) {
         routeStack.append(route)
         path.append(route)

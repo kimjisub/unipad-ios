@@ -231,6 +231,20 @@ nonisolated enum ReleaseTestSupport {
                 ] {
                     try contents.write(to: pack.appendingPathComponent(name), atomically: true, encoding: .utf8)
                 }
+            case "editor":
+                // Two sounds taking turns on the first pad, a sound that moves the chain, and presses
+                // whose waits differ from the sounds' lengths.
+                let pack = library.appendingPathComponent("Editor")
+                try makePack(at: pack, title: "Editor Fixture", chains: 6)
+                try fm.removeItem(at: pack.appendingPathComponent("sounds/silence.wav"))
+                for (name, ms) in [("kick", 400), ("snare", 250), ("hat", 90), ("lead_long_name", 1_200), ("bass", 640)] {
+                    try writeSilence(to: pack.appendingPathComponent("sounds/\(name).wav"), frames: AVAudioFrameCount(ms * 48))
+                }
+                try ("1 1 1 kick.wav\n1 1 1 snare.wav\n1 1 2 hat.wav\n1 1 3 lead_long_name.wav\n1 2 2 bass.wav 0\n1 2 3 gone.wav\n"
+                    + "1 8 8 kick.wav 1 2\n2 1 1 snare.wav\n2 4 4 bass.wav\n")
+                    .write(to: pack.appendingPathComponent("keySound"), atomically: true, encoding: .utf8)
+                try "t 1 1\nd 120\nt 1 2\nd 130\nt 1 1\nd 80\nt 1 3\nd 60000\nt 2 2\nd 100\nt 8 8\n"
+                    .write(to: pack.appendingPathComponent("autoPlay"), atomically: true, encoding: .utf8)
             case "deletion":
                 try makePack(at: library.appendingPathComponent("Deletion"), title: "UI Test Pack")
                 // The list, and with it the totals panel, stays after the first pack is deleted.
@@ -444,12 +458,12 @@ nonisolated enum ReleaseTestSupport {
         try writeSilence(to: root.appendingPathComponent("sounds/a.wav"))
     }
 
-    /// 10 ms of silence, so fixture packs never make sound.
-    private static func writeSilence(to url: URL) throws {
+    /// Silence, 10 ms unless asked for more, so fixture packs never make sound.
+    private static func writeSilence(to url: URL, frames: AVAudioFrameCount = 480) throws {
         let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
         let file = try AVAudioFile(forWriting: url, settings: format.settings)
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
-        buffer.frameLength = 480
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+        buffer.frameLength = frames
         for channel in 0..<Int(format.channelCount) {
             for frame in 0..<Int(buffer.frameLength) { buffer.floatChannelData![channel][frame] = 0 }
         }

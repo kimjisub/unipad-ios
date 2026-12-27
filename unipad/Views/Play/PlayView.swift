@@ -16,12 +16,15 @@ struct PlayView: View {
 
     private var theme: ThemeResourcesProtocol { ThemeManager.shared.activeResources }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// How far a resized iPad window's controls reach down over the menu's title.
+    @State private var windowControlsHeight: CGFloat = 0
+
     private let chromeStripWidth: CGFloat = 56
 
     var body: some View {
         ZStack {
             playContent
-            optionWindowOverlay
             loadingOverlay
             errorOverlay
         }
@@ -59,18 +62,20 @@ struct PlayView: View {
         }
         .overlay {
             // In the corner left of the pads, where the preparation status also sits, so a notice
-            // and its undo never cover a pad.
+            // never covers a pad. The open menu has its controls there; the pads are not in use then.
             GeometryReader { geometry in
                 if let toast = vm.toast {
                     let layout = playLayout(for: vm.unipack, in: geometry)
+                    let isMenuOpen = vm.isOptionWindowVisible
                     toastView(toast)
-                        .frame(maxWidth: layout.preparationWidth, alignment: .leading)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .frame(maxWidth: isMenuOpen ? 260 : layout.preparationWidth, alignment: isMenuOpen ? .center : .leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isMenuOpen ? .center : .bottomLeading)
+                        .allowsHitTesting(false)
                         .padding(PlayLayout.preparationInset)
                         .transition(.opacity)
-                        // Keyed by the notice, so a new one (an undo's own notice) gets its full time.
+                        // Keyed by the notice, so a new one gets its full time.
                         .task(id: toast) {
-                            try? await Task.sleep(for: toast.offersUndo ? .seconds(4) : .seconds(2))
+                            try? await Task.sleep(for: .seconds(2))
                             guard !Task.isCancelled else { return }
                             withAnimation { vm.toast = nil }
                         }
@@ -174,7 +179,13 @@ struct PlayView: View {
             }
             if vm.startReady, let unipack = vm.unipack {
                 let padLeft = layout.padCenterX - layout.gridWidth / 2
-                playContentGrid(unipack: unipack, layout: layout, centerX: layout.padCenterX, centerY: layout.padCenterY, padLeft: padLeft, showAllSides: showAllSides)
+                let menu = vm.isOptionWindowVisible ? openMenu(unipack: unipack, layout: layout, in: geometry) : nil
+                let shift = menu?.stageShift ?? .none
+                ZStack {
+                    playContentGrid(unipack: unipack, layout: layout, centerX: layout.padCenterX, centerY: layout.padCenterY, padLeft: padLeft, showAllSides: showAllSides)
+                }
+                .scaleEffect(shift.scale, anchor: .topLeading)
+                .offset(shift.offset)
                 playContentRightColumn(layout: layout, viewWidth: geometry.size.width, viewHeight: geometry.size.height, centerY: geometry.size.height / 2)
                 let showsPreparation = vm.preparationNotice.progressVisible
                     || !vm.preparationNotice.preparation.report.entries.isEmpty || vm.soundStopReason != nil
@@ -190,8 +201,65 @@ struct PlayView: View {
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: showsPreparation)
+                if let menu {
+                    // Whatever the menu leaves in view, the pads included, closes it.
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .ignoresSafeArea()
+                        .onTapGesture { vm.toggleOptionWindow(false) }
+                        .accessibilityHidden(true)
+                    playMenu(menu, in: geometry)
+                        .transition(.opacity)
+                }
             }
         }
+        .reportingWindowControlsHeight { windowControlsHeight = $0 }
+    }
+
+    // MARK: - Menu
+
+    private struct OpenMenu {
+        let content: PlayMenuContent
+        let fonts: PlayMenuFonts
+        let needs: PlayMenuLayout.Needs
+        let layout: PlayMenuLayout
+        let stageShift: StageShift
+    }
+
+    /// Where the pads are drawn while the menu is open, from where they are with it closed.
+    private struct StageShift {
+        var scale: CGFloat = 1
+        var offset = CGSize.zero
+        static let none = StageShift()
+    }
+
+    private func openMenu(unipack: UniPack, layout: PlayLayout, in geometry: GeometryProxy) -> OpenMenu {
+        let content = PlayMenuContent(vm: vm, slideEnabled: $slideEnabled)
+        let fonts = PlayMenuFonts(min(dynamicTypeSize, TextSizeCap.largest))
+        let needs = content.needs(fonts)
+        let visible = visibleChainIndices(chainCount: unipack.chain, proLightModeEnabled: vm.scbProLightMode.checked)
+        let stage = layout.stage(top: !visible.isDisjoint(with: topIndices), right: !visible.isDisjoint(with: rightIndices),
+                                 bottom: !visible.isDisjoint(with: bottomIndices), left: !visible.isDisjoint(with: leftIndices))
+        let bounds = CGRect(x: 0, y: windowControlsHeight, width: geometry.size.width, height: max(0, geometry.size.height - windowControlsHeight))
+        let menu = PlayMenuLayout.choose(in: bounds, stage: stage, needs: needs)
+        var shift = StageShift.none
+        if let target = menu.stage, target != stage, stage.width > 0 {
+            shift.scale = target.width / stage.width
+            shift.offset = CGSize(width: target.minX - stage.minX * shift.scale, height: target.minY - stage.minY * shift.scale)
+        }
+        return OpenMenu(content: content, fonts: fonts, needs: needs, layout: menu, stageShift: shift)
+    }
+
+    private func playMenu(_ menu: OpenMenu, in geometry: GeometryProxy) -> some View {
+        PlayMenu(
+            content: menu.content, needs: menu.needs, layout: menu.layout, fonts: menu.fonts, colors: PlayMenuColors(theme: theme),
+            size: geometry.size, safeAreaInsets: geometry.safeAreaInsets,
+            soundReport: vm.preparationNotice.preparation.report,
+            onClearTraces: { vm.clearTraceLog() },
+            onClose: { vm.toggleOptionWindow(false) },
+            onQuit: { leave(.person) },
+            onReload: { retryLoad() }
+        )
     }
 
     /// Lays out `unipack`'s pads, or an 8x8 pack's until the pack has been read.
@@ -414,39 +482,6 @@ struct PlayView: View {
         .animation(.easeInOut(duration: 0.2), value: showTransport)
     }
 
-    // MARK: - Menu & Option Overlays
-
-    @ViewBuilder
-    private var optionWindowOverlay: some View {
-        if vm.isOptionWindowVisible {
-            optionOverlay
-        }
-    }
-
-    private var optionOverlay: some View {
-        ZStack(alignment: .trailing) {
-            Color.black.opacity(0.5)
-                .ignoresSafeArea()
-                .transition(.asymmetric(
-                    insertion: .opacity.animation(.easeIn(duration: 0.2)),
-                    removal: .opacity.animation(.easeOut(duration: 0.3))
-                ))
-                .onTapGesture {
-                    vm.toggleOptionWindow(false)
-                }
-            PlayOptionPanel(
-                vm: vm,
-                theme: theme,
-                onQuit: { leave(.person) },
-                onReload: { retryLoad() }
-            )
-            .transition(.asymmetric(
-                insertion: .move(edge: .trailing).animation(.easeOut(duration: 0.3)),
-                removal: .move(edge: .trailing).animation(.easeIn(duration: 0.25))
-            ))
-        }
-    }
-
     // MARK: - Toast
 
     private func toastView(_ toast: PlayToast) -> some View {
@@ -454,31 +489,11 @@ struct PlayView: View {
             .font(.system(size: 13))
             .foregroundStyle(.white)
             .fixedSize(horizontal: false, vertical: true)
-        let undo = Button {
-            vm.undoAutoPlayChange()
-        } label: {
-            Text(String(localized: "autoPlayUndo"))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(AppColors.playAccent)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("autoPlayUndo")
-        return Group {
-            if toast.offersUndo {
-                // One line when the corner is wide enough, the undo under the message when not.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { message.fixedSize(); undo.fixedSize() }
-                    VStack(alignment: .leading, spacing: 0) { message.padding(.top, 10); undo }
-                }
-            } else {
-                message.padding(.vertical, 8)
-            }
-        }
-        .padding(.horizontal, 14)
-        .background(Color.black.opacity(0.75))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        return message
+            .padding(.vertical, 8)
+            .padding(.horizontal, 14)
+            .background(Color.black.opacity(0.75))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Loading / Error Overlays
@@ -638,6 +653,20 @@ struct PlayLayout {
         let logoRight = viewSize.width - reservedWidth - logoMargin
         let logoWidth = max(0, min(90, logoRight - (padCenterX + halfWidth) - logoMargin))
         logoFrame = CGRect(x: logoRight - logoWidth, y: logoMargin, width: logoWidth, height: 40)
+    }
+
+    /// The pads with the chain bars that show a button.
+    func stage(top: Bool, right: Bool, bottom: Bool, left: Bool) -> CGRect {
+        let pads = CGRect(x: padCenterX - gridWidth / 2, y: padCenterY - gridHeight / 2, width: gridWidth, height: gridHeight)
+        let bar = chainWidth * CGFloat(PlayViewModel.topBarCount)
+        let column = CGRect(x: 0, y: padCenterY - bar / 2, width: chainWidth, height: bar)
+        let row = CGRect(x: padCenterX - bar / 2, y: 0, width: bar, height: chainHeight)
+        var stage = pads
+        if top { stage = stage.union(row.offsetBy(dx: 0, dy: pads.minY - chainHeight)) }
+        if bottom { stage = stage.union(row.offsetBy(dx: 0, dy: pads.maxY)) }
+        if left { stage = stage.union(column.offsetBy(dx: pads.minX - chainWidth, dy: 0)) }
+        if right { stage = stage.union(column.offsetBy(dx: pads.maxX, dy: 0)) }
+        return stage
     }
 
     /// The size at which an image of `imageSize`, centred on `center`, covers all of `screenSize`

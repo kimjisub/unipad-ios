@@ -129,6 +129,8 @@ struct unipadApp: App {
                             switch route {
                             case .play(let path):
                                 PlayView(packPath: path)
+                            case .edit(let path):
+                                PackEditView(packPath: path)
                             case .midiSelect:
                                 MidiSelectView()
                             case .main:
