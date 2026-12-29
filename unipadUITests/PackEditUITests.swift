@@ -44,6 +44,21 @@ final class PackEditUITests: XCTestCase {
         sleep(1)
     }
 
+    /// Typing can put the keyboard away and back, and an alert moves with it: a tap aimed in between misses.
+    private func tapOnceStill(_ element: XCUIElement) {
+        var last = CGRect.null
+        var still = 0
+        let deadline = Date().addingTimeInterval(10)
+        while still < 4, Date() < deadline {
+            let frame = element.frame
+            still = frame == last ? still + 1 : 0
+            last = frame
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCTAssertGreaterThanOrEqual(still, 4, "the button kept moving")
+        element.tap()
+    }
+
     // MARK: - Autoplay
 
     @MainActor
@@ -156,7 +171,7 @@ final class PackEditUITests: XCTestCase {
         waitForKeyboard()
         field.typeText(XCUIKeyboardKey.delete.rawValue + "3")
         shot("repeat")
-        app.buttons["Apply"].tap()
+        tapOnceStill(app.buttons["Apply"])
         waitUntil(times, "label CONTAINS '3×'", "the repeat did not change")
         app.buttons["editThenChain"].tap()
         let chain = app.buttons["Chain 2"].firstMatch
