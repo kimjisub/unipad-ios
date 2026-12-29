@@ -113,6 +113,11 @@ private struct PackEditNumberAlert: ViewModifier {
 
     @State private var text = ""
 
+    /// On iPad the number pad is a popover from the field, over the alert's own buttons, so the docked keyboard is used.
+    private static var keyboard: UIKeyboardType {
+        UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad
+    }
+
     private var number: Int? {
         let digits = text.compactMap(\.wholeNumberValue)
         guard !text.isEmpty, digits.count == text.count, digits.count <= 7 else { return nil }
@@ -127,7 +132,7 @@ private struct PackEditNumberAlert: ViewModifier {
             }
             .alert(title, isPresented: $isPresented) {
                 TextField(title, text: $text)
-                    .keyboardType(.numberPad)
+                    .keyboardType(Self.keyboard)
                     .accessibilityIdentifier("editNumber")
                 Button(String(localized: "apply")) { if let number { onChoose(number) } }
                     .disabled(number == nil)
