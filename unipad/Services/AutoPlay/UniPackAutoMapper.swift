@@ -1,86 +1,57 @@
 import Foundation
 import AVFoundation
 
-protocol UniPackAutoMapperListener: AnyObject {
-    func onStart()
-    func onGetWorkSize(_ size: Int)
-    func onProgress(_ progress: Int)
-    func onDone()
-    func onException(_ error: Error)
-}
-
 /// The length of a sound in milliseconds, or nil when it cannot be read.
 typealias SoundLengthReader = @Sendable (URL) -> Double?
 
-/// Rewrites a pack's autoPlay so each wait between presses lasts as long as the sound pressed
-/// before it.
-///
-/// The pack is read on the main actor, where the screen reads it too; reading sound lengths and
-/// writing the file run off it, so a big pack does not freeze the screen. Cancelling (the screen
-/// is left) stops the work at the next press and before anything is written.
-final class UniPackAutoMapper {
-    private let unipack: UniPackFolder
-    private weak var listener: UniPackAutoMapperListener?
-    private let replacer: AutoPlayFileReplacer
-    private let soundLength: SoundLengthReader
-    private var task: Task<Void, Never>?
-
-    init(
-        unipack: UniPackFolder,
-        listener: UniPackAutoMapperListener,
-        replacer: AutoPlayFileReplacer = AutoPlayFileReplacer(),
-        soundLength: @escaping SoundLengthReader = UniPackAutoMapper.playableLengthMs
-    ) {
-        self.unipack = unipack
-        self.listener = listener
-        self.replacer = replacer
-        self.soundLength = soundLength
-    }
-
-    /// The task keeps the mapper alive until the mapping ends or is cancelled.
-    @discardableResult
-    func start() -> Task<Void, Never> {
-        let task = Task { await run() }
-        self.task = task
-        return task
-    }
-
-    func cancel() {
-        task?.cancel()
-    }
-
-    // MARK: - Private
-
-    private nonisolated enum Step: Sendable {
+/// Fits an autoplay to its sounds: each wait between presses lasts as long as the sound pressed before
+/// it. It reads sound lengths off the main actor and writes no file; cancelling stops it at the next press.
+nonisolated enum UniPackAutoMapper {
+    private enum Step {
         case chain(Int)
         case delay(Int, preservingSwitches: Bool)
         case press(x: Int, y: Int, sound: URL?)
     }
 
-    private func run() async {
-        listener?.onStart()
-        do {
-            guard let autoPlay = unipack.autoPlayTable, let autoPlayFile = unipack.autoPlayFile else {
-                throw AutoMapperError.noAutoPlay
+    /// The fitted autoPlay text. `soundAt` gives the sound a press plays: chain, x, y and the press's turn.
+    /// `progress` hears how many of the presses are done, on the main actor.
+    @concurrent static func fit(
+        _ autoPlay: AutoPlay,
+        soundAt: @Sendable (Int, Int, Int, Int) -> Sound?,
+        soundLength: SoundLengthReader = playableLengthMs,
+        progress: @escaping @Sendable @MainActor (_ done: Int, _ total: Int) -> Void = { _, _ in }
+    ) async throws -> String {
+        // Keep waits before pending sound switches so rereading the rewritten file selects
+        // the same page and queue. Derived switches must not become explicit chain commands.
+        let steps = steps(of: autoPlay.sourceElements ?? autoPlay.elements, soundAt: soundAt)
+        let total = steps.count(where: { if case .press = $0 { return true }; return false })
+        // Packs press the same sound many times; a file is read once.
+        var lengths: [URL: Int?] = [:]
+        var writer = AutoPlayWriter()
+        var pressed = 0
+        for step in steps {
+            try Task.checkCancellation()
+            switch step {
+            case .chain(let c):
+                writer.chain(c)
+            case .delay(let d, let preservingSwitches):
+                writer.wait(d, preservingSwitches: preservingSwitches)
+            case .press(let x, let y, let sound):
+                var length: Int?
+                if let sound {
+                    length = lengths[sound] ?? soundLength(sound).flatMap(wholeMilliseconds)
+                    lengths[sound] = .some(length)
+                }
+                writer.press(x: x, y: y, lengthMs: length)
+                pressed += 1
+                await progress(pressed, total)
             }
-            // Keep waits before pending sound switches so rereading the rewritten file selects
-            // the same page and queue. Derived switches must not become explicit chain commands.
-            let steps = steps(of: autoPlay.sourceElements ?? autoPlay.elements)
-            listener?.onGetWorkSize(steps.count(where: { if case .press = $0 { return true }; return false }))
-
-            try await Self.remap(steps, into: autoPlayFile, replacer: replacer, soundLength: soundLength) { progress in
-                self.listener?.onProgress(progress)
-            }
-            // autoPlayTable is read by the view model on the main actor, so it is swapped here.
-            unipack.reloadAutoPlay()
-            listener?.onDone()
-        } catch is CancellationError {
-        } catch {
-            listener?.onException(error)
         }
+        try Task.checkCancellation()
+        return writer.finished()
     }
 
-    private func steps(of elements: [AutoPlay.Element]) -> [Step] {
+    private static func steps(of elements: [AutoPlay.Element], soundAt: (Int, Int, Int, Int) -> Sound?) -> [Step] {
         var result: [Step] = []
         var songTime: Int64 = 0
         // Keeping time through the last pending move also keeps every earlier move in place.
@@ -106,7 +77,7 @@ final class UniPackAutoMapper {
                 }
                 songTime = end
             case .on(let x, let y, let chain, let num):
-                let sound = unipack.soundGet(c: chain, x: x, y: y, num: num)
+                let sound = soundAt(chain, x, y, num)
                 result.append(.press(x: x, y: y, sound: sound?.file))
                 if let sound, sound.wormhole != Sound.noWormhole {
                     pendingUntil = max(pendingUntil ?? songTime, songTime + 100)
@@ -117,45 +88,14 @@ final class UniPackAutoMapper {
         return result
     }
 
-    @concurrent private static func remap(
-        _ steps: [Step],
-        into autoPlayFile: URL,
-        replacer: AutoPlayFileReplacer,
-        soundLength: SoundLengthReader,
-        progress: @escaping @Sendable @MainActor (Int) -> Void
-    ) async throws {
-        var writer = AutoPlayWriter()
-        var pressed = 0
-
-        for step in steps {
-            try Task.checkCancellation()
-
-            switch step {
-            case .chain(let c):
-                writer.chain(c)
-
-            case .delay(let d, let preservingSwitches):
-                writer.wait(d, preservingSwitches: preservingSwitches)
-
-            case .press(let x, let y, let sound):
-                writer.press(x: x, y: y, lengthMs: sound.flatMap(soundLength).flatMap(wholeMilliseconds))
-                pressed += 1
-                await progress(pressed)
-            }
-        }
-
-        try Task.checkCancellation()
-        try replacer.replace(autoPlayFile, with: writer.finished())
-    }
-
     /// An exact half rounds up. A length that is not a real length counts as unknown.
-    private nonisolated static func wholeMilliseconds(_ milliseconds: Double) -> Int? {
+    private static func wholeMilliseconds(_ milliseconds: Double) -> Int? {
         guard milliseconds.isFinite, milliseconds >= 0, milliseconds < Double(Int.max) else { return nil }
         return Int(milliseconds.rounded(.toNearestOrAwayFromZero))
     }
 
     /// Use the same source limits as playback, so a sound playback skips has no length.
-    nonisolated static let playableLengthMs: SoundLengthReader = { url in
+    static let playableLengthMs: SoundLengthReader = { url in
         guard let (length, format) = try? soundLength(url),
               let frameCount = try? SoundFileLimits.sourceFrameCount(length, sampleRate: format.sampleRate, channels: format.channelCount)
         else { return nil }
@@ -164,7 +104,7 @@ final class UniPackAutoMapper {
 
     /// Playback opens Ogg Vorbis and Opus on systems without native support; their length
     /// comes from the stream without decoding the audio.
-    private nonisolated static func soundLength(_ url: URL) throws -> (frames: AVAudioFramePosition, format: AVAudioFormat) {
+    private static func soundLength(_ url: URL) throws -> (frames: AVAudioFramePosition, format: AVAudioFormat) {
         do {
             let audioFile = try AVAudioFile(forReading: url)
             return (audioFile.length, audioFile.processingFormat)
@@ -270,84 +210,37 @@ nonisolated struct AutoPlayWriter {
     }
 }
 
-/// Keeps a pack's autoPlay and its single previous version next to it as `<name>_previous`, the
-/// name the other apps use, and changes the two in one step: at every moment the file a press plays
-/// from is whole, and it is either the old version or the new one.
-///
-/// A new version is flushed to disk beside them and moved into the backup's place, then the two
-/// names swap, which is the single step that replaces the autoPlay and makes the old one the backup.
-/// Restoring is that swap alone, so it needs no disk space and can be repeated. A failure puts the
-/// backup back; an app killed before the swap keeps the autoPlay, with the new version as the backup.
-nonisolated struct AutoPlayFileReplacer: Sendable {
-    var write: @Sendable (String, URL) throws -> Void = { content, url in
-        let created = FileManager.default.createFile(atPath: url.path, contents: nil)
-        guard created else { throw CocoaError(.fileWriteUnknown) }
-        let file = try FileHandle(forWritingTo: url)
-        defer { try? file.close() }
-        try file.write(contentsOf: Data(content.utf8))
-        // Not every file system takes the full flush; those that refuse it still take a plain one.
-        if fcntl(file.fileDescriptor, F_FULLFSYNC) != 0 { try file.synchronize() }
-    }
-    var exchange: @Sendable (URL, URL) throws -> Void = swapNames
+/// The single previous version of a pack's autoPlay, kept next to it as `<name>_previous`, the name the
+/// other apps use.
+nonisolated enum AutoPlayBackup {
+    static func name(of autoPlayFile: URL) -> String { autoPlayFile.lastPathComponent + "_previous" }
 
-    static let swapNames: @Sendable (URL, URL) throws -> Void = { first, second in
-        guard renamex_np(first.path, second.path, UInt32(RENAME_SWAP)) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+    /// The previous version, or nil when the pack has none.
+    static func file(of autoPlayFile: URL) -> URL? {
+        let folder = autoPlayFile.deletingLastPathComponent()
+        let previous = folder.appendingPathComponent(name(of: autoPlayFile))
+        if FileManager.default.fileExists(atPath: previous.path) { return isFile(previous) ? previous : nil }
+        // Older releases of both apps kept one for every mapping, named by the time it was made. The
+        // oldest is the pack's own autoPlay. Its name tells the order: renaming kept the file's own date.
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        let oldest = names.compactMap { name in dated(name).map { (name: name, date: $0) } }
+            .filter { isFile(folder.appendingPathComponent($0.name)) }
+            .min { ($0.date, $0.name) < ($1.date, $1.name) }
+        return oldest.map { folder.appendingPathComponent($0.name) }
     }
 
-    static func backupFile(of autoPlayFile: URL) -> URL {
-        autoPlayFile.deletingLastPathComponent().appendingPathComponent(autoPlayFile.lastPathComponent + "_previous")
+    /// The digits of `autoPlay_yyyy_MM_dd-HH_mm_ss`, written in the digits of the device's language, and
+    /// of the number Android added to a second one made in the same second.
+    private static func dated(_ name: String) -> String? {
+        guard let match = name.wholeMatch(of: /autoPlay_(\d{4})_(\d{2})_(\d{2})-(\d{2})_(\d{2})_(\d{2})(?:-(\d{1,9}))?/) else { return nil }
+        func digits(_ text: Substring) -> String { text.compactMap(\.wholeNumberValue).map(String.init).joined() }
+        let parts = match.output
+        let sequence = Int(parts.7.map(digits) ?? "1") ?? 1
+        return [parts.1, parts.2, parts.3, parts.4, parts.5, parts.6].map(digits).joined() + String(format: "%09d", sequence)
     }
 
-    private static func stagedFile(of autoPlayFile: URL) -> URL {
-        autoPlayFile.deletingLastPathComponent().appendingPathComponent(".\(autoPlayFile.lastPathComponent).next")
-    }
-
-    static func hasBackup(of autoPlayFile: URL) -> Bool {
+    private static func isFile(_ url: URL) -> Bool {
         var isFolder: ObjCBool = false
-        return FileManager.default.fileExists(atPath: backupFile(of: autoPlayFile).path, isDirectory: &isFolder) && !isFolder.boolValue
-    }
-
-    func replace(_ autoPlayFile: URL, with content: String) throws {
-        guard FileManager.default.fileExists(atPath: autoPlayFile.path) else {
-            throw AutoMapperError.noAutoPlay
-        }
-        let backup = Self.backupFile(of: autoPlayFile)
-        let staged = Self.stagedFile(of: autoPlayFile)
-        defer { try? FileManager.default.removeItem(at: staged) }
-        try write(content, staged)
-
-        let hadBackup = Self.hasBackup(of: autoPlayFile)
-        if hadBackup {
-            try exchange(staged, backup)
-        } else {
-            try FileManager.default.moveItem(at: staged, to: backup)
-        }
-        do {
-            try exchange(autoPlayFile, backup)
-        } catch {
-            if hadBackup {
-                try? exchange(staged, backup)
-            } else {
-                try? FileManager.default.removeItem(at: backup)
-            }
-            throw error
-        }
-    }
-
-    /// Swaps the autoPlay and its backup, so restoring again brings back what was just replaced.
-    func restore(_ autoPlayFile: URL) throws {
-        try exchange(autoPlayFile, Self.backupFile(of: autoPlayFile))
-    }
-}
-
-nonisolated enum AutoMapperError: LocalizedError {
-    case noAutoPlay
-
-    var errorDescription: String? {
-        switch self {
-        case .noAutoPlay: return String(localized: "remapFail")
-        }
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && !isFolder.boolValue
     }
 }

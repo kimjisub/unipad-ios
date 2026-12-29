@@ -8,6 +8,8 @@ struct MainPackPanel: View {
     var onDelete: () -> Void
     var onYouTube: () -> Void
     var onWebsite: (() -> Void)?
+    /// Opens the pack editor; nil where the pack cannot be edited.
+    var onEdit: (() -> Void)?
     var onPlay: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -75,6 +77,9 @@ struct MainPackPanel: View {
             HStack(spacing: 8) {
                 bookmarkButton
                 youTubeButton
+                if let onEdit {
+                    iconButton("pencil", String(localized: "pack_edit_open"), action: onEdit)
+                }
                 Spacer(minLength: 0)
                 playButton
             }
@@ -83,7 +88,7 @@ struct MainPackPanel: View {
         .overlay(alignment: .topTrailing) { moreMenu.padding(4) }
     }
 
-    /// Under the list: the bookmark and YouTube move into the menu, and play stays in the corner.
+    /// Under the list: the bookmark, YouTube and the editor move into the menu, and play stays in the corner.
     private var narrowBody: some View {
         HStack(alignment: .bottom, spacing: 0) {
             details {
@@ -244,6 +249,11 @@ struct MainPackPanel: View {
     private var moreMenu: some View {
         Menu {
             if isNarrow {
+                if let onEdit {
+                    Button(action: onEdit) {
+                        Label(String(localized: "pack_edit_open"), systemImage: "pencil")
+                    }
+                }
                 Button(action: onBookmarkToggle) {
                     Label(bookmarkLabel, systemImage: bookmarkIcon)
                 }

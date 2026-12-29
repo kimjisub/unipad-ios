@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>pack_edit_sound_count %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld звук</string>
+			<key>few</key>
+			<string>%lld звука</string>
+			<key>many</key>
+			<string>%lld звуков</string>
+			<key>other</key>
+			<string>%lld звука</string>
+		</dict>
+	</dict>
+	<key>pack_edit_press_count %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld нажатие</string>
+			<key>few</key>
+			<string>%lld нажатия</string>
+			<key>many</key>
+			<string>%lld нажатий</string>
+			<key>other</key>
+			<string>%lld нажатия</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

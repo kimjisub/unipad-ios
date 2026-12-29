@@ -403,6 +403,9 @@ struct MainView: View {
                         }
                     },
                     onWebsite: selected.unipack.websiteURL.map { url in { PlatformHelpers.openURL(url) } },
+                    onEdit: selected.unipack.criticalError ? nil : {
+                        router.navigate(to: .edit(packPath: selected.unipack.getPathString()))
+                    },
                     onPlay: {
                         vm.recordOpen(selected)
                         router.navigate(to: .play(packPath: selected.unipack.getPathString()))

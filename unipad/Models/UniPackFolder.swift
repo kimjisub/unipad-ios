@@ -6,10 +6,12 @@ nonisolated private let logger = Logger(subsystem: Bundle.main.bundleIdentifier 
 
 nonisolated class UniPackFolder: UniPack {
     private let rootFolder: URL
+    /// False only for the read that checks a save before it is closed.
+    private let undoesInterruptedSave: Bool
 
-    private var infoFile: URL?
-    private var soundsDir: URL?
-    private var keySoundFile: URL?
+    private(set) var infoFile: URL?
+    private(set) var soundsDir: URL?
+    private(set) var keySoundFile: URL?
     private var keyLedDir: URL?
     private(set) var autoPlayFile: URL?
 
@@ -17,14 +19,18 @@ nonisolated class UniPackFolder: UniPack {
     override var keyLedExist: Bool { keyLedDir != nil }
     override var autoPlayExist: Bool { autoPlayFile != nil }
 
-    init(rootFolder: URL) {
+    init(rootFolder: URL, undoesInterruptedSave: Bool = true) {
         self.rootFolder = rootFolder
+        self.undoesInterruptedSave = undoesInterruptedSave
     }
+
+    var grid: PackGrid { PackGrid(chains: chain, rows: buttonX, columns: buttonY) }
 
     /// A pack to parse `source`'s detail into. It holds the files and the grid the parsers read and
     /// shares nothing else with `source`, so parsing it leaves `source` untouched.
     private init(parsingDetailOf source: UniPackFolder) {
         rootFolder = source.rootFolder
+        undoesInterruptedSave = source.undoesInterruptedSave
         super.init()
         soundsDir = source.soundsDir
         keySoundFile = source.keySoundFile
@@ -75,7 +81,15 @@ nonisolated class UniPackFolder: UniPack {
         }
     }
 
+    /// Reads what the pack editor changes, leaving the lights out.
+    func loadSoundsAndAutoPlay() {
+        guard !criticalError else { return }
+        parseKeySound()
+        parseAutoPlay()
+    }
+
     override func checkFile() {
+        if undoesInterruptedSave { PackFilesTransaction.recoverQuietly(rootFolder) }
         let fm = FileManager.default
         logger.info("checkFile: rootFolder=\(self.rootFolder.path)")
         guard let contents = try? fm.contentsOfDirectory(at: rootFolder, includingPropertiesForKeys: nil) else {
@@ -219,73 +233,32 @@ nonisolated class UniPackFolder: UniPack {
         let soundFinder = PackFileFinder()
 
         for rawLine in Self.lines(of: data) {
-            let s = rawLine.trimmingCharacters(in: Self.lineTrim)
-            if s.isEmpty { continue }
-
-            let split = s.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-            // Same tolerance as Android: one or two tokens are skipped silently, three tokens are
-            // reported, and a non-numeric loop/wormhole drops the whole line (it used to be kept
-            // with loop 0, so a line Android rejects played here).
-            if split.count <= 2 { continue }
-            guard split.count > 3 else {
-                addErr("keySound : [\(s)] format is incorrect")
+            let line: KeySoundLine.Mapped
+            switch KeySoundLine.read(rawLine, grid: grid) {
+            case .skipped: continue
+            case .badFormat:
+                addErr("keySound : [\(PackLineRules.trimmed(rawLine))] format is incorrect")
                 continue
+            case .mapped(let mapped): line = mapped
             }
-
-            guard let c = Self.packInt(split[0]).map({ $0 - 1 }),
-                  let x = Self.packInt(split[1]).map({ $0 - 1 }),
-                  let y = Self.packInt(split[2]).map({ $0 - 1 }) else {
-                addErr("keySound : [\(s)] format is incorrect")
-                continue
+            let s = PackLineRules.trimmed(rawLine)
+            // Reported before the other fields, as on Android and the web, so a line skipped for one of
+            // them still reports its wormhole.
+            if line.wormholeMoved { addErr("keySound : [\(s)] wormhole is incorrect") }
+            if let wrong = line.wrongPlace {
+                addErr("keySound : [\(s)] \(wrong) is incorrect"); continue
             }
-
-            let soundURL = split[3]
-            var loop = 0
-            var wormhole = Sound.noWormhole
-
-            if split.count >= 5 {
-                guard let loopRaw = Self.packInt(split[4]) else {
-                    addErr("keySound : [\(s)] format is incorrect")
-                    continue
-                }
-                loop = loopRaw - 1
-            }
-            if split.count >= 6 {
-                guard let wormholeRaw = Self.packInt(split[5]) else {
-                    addErr("keySound : [\(s)] format is incorrect")
-                    continue
-                }
-                wormhole = wormholeRaw - 1
-            }
-
-            // The sound still plays and moves to the nearest chain the pack has. A chain it lacks
-            // would become autoPlay's current chain, and practice would light that chain's button
-            // past the end of the round button table. Checked before the other fields, as on Android and
-            // the web, so a line skipped for one of them still reports its wormhole.
-            if wormhole != Sound.noWormhole && !(0..<chain).contains(wormhole) {
-                addErr("keySound : [\(s)] wormhole is incorrect")
-                wormhole = min(max(wormhole, 0), chain - 1)
-            }
-
-            guard (0..<chain).contains(c) else {
-                addErr("keySound : [\(s)] chain is incorrect"); continue
-            }
-            guard (0..<buttonX).contains(x) else {
-                addErr("keySound : [\(s)] x is incorrect"); continue
-            }
-            guard (0..<buttonY).contains(y) else {
-                addErr("keySound : [\(s)] y is incorrect"); continue
-            }
+            let (c, x, y) = (line.chain, line.x, line.y)
 
             guard let soundsDir else {
                 addErr("keySound : [\(s)] sounds directory not found"); continue
             }
 
-            guard let soundFile = soundFinder.file(soundURL, in: soundsDir) else {
+            guard let soundFile = soundFinder.file(line.name, in: soundsDir) else {
                 addErr("keySound : [\(s)] sound was not found"); continue
             }
 
-            var sound = Sound(file: soundFile, loop: loop, wormhole: wormhole)
+            var sound = Sound(file: soundFile, loop: line.loop, wormhole: line.wormhole)
 
             if table[c][x][y] == nil {
                 table[c][x][y] = Deque()
@@ -492,147 +465,27 @@ nonisolated class UniPackFolder: UniPack {
         ledAnimationTable = table
     }
 
-    func reloadAutoPlay() {
-        autoPlayTable = nil
-        parseAutoPlay()
-    }
-
     // MARK: - AutoPlay Parsing
 
     private func parseAutoPlay() {
         guard let autoPlayFile else { return }
         guard let data = Self.readTextFile(autoPlayFile) else { return }
 
-        var autoPlay = AutoPlay(elements: [])
-        autoPlayTable = autoPlay
-        var map = Array(repeating: [Int](repeating: 0, count: buttonY), count: buttonX)
-        var currChain = 0
-        var songTime: Int64 = 0
-        var pending: [(time: Int64, chain: Int)] = []
-        var sourceElements: [AutoPlay.Element] = []
-        func moveToChain(_ c: Int) {
-            currChain = c
-            autoPlay.elements.append(.chain(c: currChain))
-            for i in 0..<map.count { map[i] = [Int](repeating: 0, count: map[i].count) }
+        var timeline = AutoPlayTimeline(grid: grid) { [self] c, x, y, turn in
+            soundGet(c: c, x: x, y: y, num: turn)?.wormhole ?? Sound.noWormhole
         }
-        func applySwitches(through end: Int64) {
-            var applied = 0
-            for next in pending {
-                guard next.time <= end else { break }
-                if next.time > songTime {
-                    autoPlay.elements.append(.delay(delay: Int(next.time - songTime)))
-                    songTime = next.time
-                }
-                moveToChain(next.chain)
-                applied += 1
-            }
-            pending.removeFirst(applied)
-        }
-
         for rawLine in Self.lines(of: data) {
-            let s = rawLine.trimmingCharacters(in: Self.lineTrim)
-            if s.isEmpty { continue }
-
-            let split = s.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-            guard let option = split.first else { continue }
-
-            var x = -1, y = -1, chainVal = -1, delay = -1
-
-            switch option {
-            case "on", "o", "off", "f", "touch", "t":
-                guard let px = Self.packInt(split[safe: 1]).map({ $0 - 1 }),
-                      let py = Self.packInt(split[safe: 2]).map({ $0 - 1 }) else {
-                    addErr("autoPlay : [\(s)] format is incorrect"); continue
-                }
-                x = px; y = py
-                guard (0..<buttonX).contains(x) else {
-                    addErr("autoPlay : [\(s)] x is incorrect"); continue
-                }
-                guard (0..<buttonY).contains(y) else {
-                    addErr("autoPlay : [\(s)] y is incorrect"); continue
-                }
-
-            case "chain", "c":
-                guard let cv = Self.packInt(split[safe: 1]).map({ $0 - 1 }) else {
-                    addErr("autoPlay : [\(s)] format is incorrect"); continue
-                }
-                chainVal = cv
-                guard (0..<chain).contains(chainVal) else {
-                    addErr("autoPlay : [\(s)] chain is incorrect"); continue
-                }
-
-            case "delay", "d":
-                guard let dv = Self.packInt(split[safe: 1]) else {
-                    addErr("autoPlay : [\(s)] format is incorrect"); continue
-                }
-                delay = dv
-
-            default:
-                addErr("autoPlay : [\(s)] format is incorrect"); continue
-            }
-
-            // Only valid commands reach here. Deadlines win ties with file commands; invalid lines
-            // cannot bring a switch forward. A touch releases on its press's page.
-            applySwitches(through: songTime)
-            switch option {
-            case "on", "o", "touch", "t":
-                let press = AutoPlay.Element.on(x: x, y: y, currChain: currChain, num: map[x][y])
-                autoPlay.elements.append(press)
-                sourceElements.append(press)
-                if option == "touch" || option == "t" {
-                    autoPlay.elements.append(.off(x: x, y: y, currChain: currChain))
-                    sourceElements.append(.off(x: x, y: y, currChain: currChain))
-                }
-                let sound = soundGet(c: currChain, x: x, y: y, num: map[x][y])
-                map[x][y] += 1
-                if let sound, sound.wormhole != Sound.noWormhole {
-                    let deadline = songTime + 100
-                    if let last = pending.last, deadline < last.time {
-                        let index = pending.firstIndex { $0.time > deadline } ?? pending.endIndex
-                        pending.insert((deadline, sound.wormhole), at: index)
-                    } else {
-                        pending.append((deadline, sound.wormhole))
-                    }
-                }
-
-            case "off", "f":
-                autoPlay.elements.append(.off(x: x, y: y, currChain: currChain))
-                sourceElements.append(.off(x: x, y: y, currChain: currChain))
-
-            case "chain", "c":
-                pending.removeAll()
-                moveToChain(chainVal)
-                sourceElements.append(.chain(c: chainVal))
-
-            case "delay", "d":
-                sourceElements.append(.delay(delay: delay))
-                let end = songTime + Int64(delay)
-                applySwitches(through: end)
-                if songTime != end || delay == 0 {
-                    autoPlay.elements.append(.delay(delay: Int(end - songTime)))
-                }
-                songTime = end
-
-            default:
-                break
-            }
+            let line = AutoPlayLine.read(rawLine, grid: grid)
+            if case .bad(let what) = line { addErr("autoPlay : [\(PackLineRules.trimmed(rawLine))] \(what) is incorrect") }
+            timeline.add(line)
         }
-
-        // Normal EOF settles remaining moves without adding time. Stop cancels the runner before
-        // it reaches these elements, so a stopped song never flushes its outstanding switches.
-        for next in pending { moveToChain(next.chain) }
-        autoPlay.sourceElements = sourceElements
-        autoPlayTable = autoPlay
+        timeline.finish()
+        autoPlayTable = timeline.autoPlay
     }
 
     // MARK: - Utility
 
-    /// A number field of keySound, keyLED or autoPlay, read as Android's `toInt()` reads it: a signed
-    /// decimal that fits in 32 bits. A larger value is a format error rather than a number outside the
-    /// pack, and turning it into a 0-based index (`- 1`) cannot overflow.
-    private static func packInt(_ token: String?) -> Int? {
-        token.flatMap { Int32($0) }.map(Int.init)
-    }
+    private static func packInt(_ token: String?) -> Int? { PackLineRules.int(token) }
 
     /// Where a keyLed file goes in its pad's queue, the order Android and the web use: the name composed
     /// (NFC), lower-cased, as UTF-16 code units. Names in composed and decomposed form then sort alike,
@@ -670,27 +523,9 @@ nonisolated class UniPackFolder: UniPack {
         }
     }
 
+    /// Nil only when the file cannot be read.
     private static func readTextFile(_ url: URL) -> String? {
-        guard let text = decodeTextFile(url) else { return nil }
-        // Remove a leading byte order mark before parsing keys and table values.
-        if text.hasPrefix("\u{FEFF}") { return String(text.dropFirst()) }
-        return text
-    }
-
-    /// Tries UTF-8, BOM-marked UTF-16, then CP949 with replacement for invalid bytes (T-01 to T-04).
-    /// Returns nil only when the file cannot be read.
-    private static func decodeTextFile(_ url: URL) -> String? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-
-        if let utf8 = String(data: data, encoding: .utf8) { return utf8 }
-        // Require a byte order mark for UTF-16 so legacy byte pairs are decoded as CP949.
-        if data.count >= 2 {
-            let b0 = data[data.startIndex], b1 = data[data.startIndex + 1]
-            if (b0 == 0xFE && b1 == 0xFF) || (b0 == 0xFF && b1 == 0xFE) {
-                if let utf16 = String(data: data, encoding: .utf16) { return utf16 }
-            }
-        }
-        return LegacyText.cp949(data)
+        (try? Data(contentsOf: url)).map(PackText.decode)
     }
 
     /// A line ends at LF, CRLF or a lone CR (T-05). The other Unicode line breaks (VT, FF, NEL,

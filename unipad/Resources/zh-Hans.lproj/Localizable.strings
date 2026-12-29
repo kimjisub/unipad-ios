@@ -83,10 +83,6 @@
 "hideUI" = "隐藏UI";
 "watermark" = "UI灯光";
 "proLightMode" = "Pro灯光模式";
-"play_section_play_mode" = "演奏模式";
-"play_section_performance" = "效果";
-"play_section_display" = "显示";
-"play_section_tools" = "工具";
 
 /* Version */
 "update_available" = "有可用更新";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "由于设备性能限制\n无法启动此包。\n请重试。";
-"remapDone" = "自动播放重新映射已完成。";
-"remapFail" = "自动播放不存在。";
 "newVersionFound" = "检测到新版本。";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "线和点";
 "trace_clear_all" = "清除所有轨迹";
 
-"autoMappingConfirmTitle" = "按声音长度调整自动演奏吗？";
-"autoMappingApply" = "调整";
-"autoMappingSaved" = "已调整自动演奏";
-"autoMappingFailed" = "无法调整自动演奏";
 "autoPlayRestore" = "恢复之前的自动演奏";
-"autoPlayRestoreConfirmTitle" = "恢复之前的自动演奏吗？";
-"autoPlayRestoreApply" = "恢复";
-"autoPlayRestored" = "已恢复之前的自动演奏";
-"autoPlayRestoreFailed" = "无法恢复自动演奏";
-"autoPlayUndo" = "撤销";
 "sound_load_too_large %lld" = "%lld 个过长或过大的声音不会播放";
 "sound_load_unreadable %lld" = "无法读取 %lld 个声音的文件";
 "sound_load_undecodable %lld" = "无法播放 %lld 个声音";
@@ -337,3 +322,58 @@
 "main_tab_library" = "资料库";
 "retry" = "重试";
 "store_show_in_library" = "在资料库中查看";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "自由演奏";
+"play_menu_pro_light" = "Pro灯光";
+"pack_edit_open" = "编辑曲包";
+"pack_edit_tab_sound" = "声音";
+"pack_edit_tab_info" = "曲包信息";
+"pack_edit_undo" = "撤销";
+"pack_edit_redo" = "重做";
+"pack_edit_save" = "保存";
+"pack_edit_pad %lld %lld" = "按键 %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "第 %1$lld 页，每按一次依次播放";
+"pack_edit_seconds %@" = "%1$@ 秒";
+"pack_edit_add_sound" = "添加声音";
+"pack_edit_from_device" = "从设备中选择";
+"pack_edit_from_pack" = "从此曲包中选择";
+"pack_edit_repeat" = "重复";
+"pack_edit_repeat_times %lld" = "%1$lld 次";
+"pack_edit_repeat_held" = "按住期间";
+"pack_edit_then_chain" = "按下后翻到";
+"pack_edit_stay" = "不翻页";
+"pack_edit_remove_sound" = "移除声音";
+"pack_edit_listen %@" = "试听 %1$@";
+"pack_edit_move_up" = "上移";
+"pack_edit_move_down" = "下移";
+"pack_edit_no_sound" = "没有声音";
+"pack_edit_no_auto_play" = "还没有自动播放";
+"pack_edit_record" = "敲击录制";
+"pack_edit_stop_record" = "结束录制";
+"pack_edit_play_from" = "从此处播放";
+"pack_edit_stop" = "停止";
+"pack_edit_shorter" = "缩短 10 毫秒";
+"pack_edit_longer" = "延长 10 毫秒";
+"pack_edit_remove_step" = "删除此步";
+"pack_edit_gap" = "到下一步的间隔";
+"pack_edit_gap_was %lld %lld" = "%1$lld 毫秒，原为 %2$lld 毫秒";
+"pack_edit_step %lld %lld %lld" = "第 %1$lld 步，按键 %2$lld-%3$lld";
+"pack_edit_replace_title" = "要替换当前的自动播放吗？";
+"pack_edit_leave_title" = "不保存就离开吗？";
+"pack_edit_discard" = "放弃";
+"pack_edit_keep" = "继续编辑";
+"pack_edit_saved" = "已保存";
+"pack_edit_read_only" = "无法更改此曲包的文件夹";
+"pack_edit_no_space" = "存储空间不足";
+"pack_edit_changed_outside" = "曲包已在别处被更改。请重新打开。";
+"pack_edit_save_failed" = "无法保存。曲包保持不变。";
+"pack_edit_website_bad" = "不是网址";
+"pack_edit_chain %lld" = "第 %1$lld 页";
+"pack_edit_sound_missing" = "找不到声音文件";
+"pack_edit_value_missing" = "缺少值";
+"pack_edit_cannot_open_file" = "无法打开此文件";
+"pack_edit_cannot_open" = "无法打开此包";
+"pack_edit_back" = "返回";
+"pack_edit_sound_count %lld" = "%1$lld 个声音";
+"pack_edit_press_count %lld" = "按 %1$lld 次";

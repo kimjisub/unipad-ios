@@ -90,6 +90,18 @@
             "name": "PlayOptionThemeTests"
           },
           {
+            "name": "PlayMenuLayoutTests"
+          },
+          {
+            "name": "PackDocumentsTests"
+          },
+          {
+            "name": "PackEditSessionTests"
+          },
+          {
+            "name": "PackEditViewModelTests"
+          },
+          {
             "name": "ThemeGuideLinkTests"
           },
           {
@@ -168,6 +180,9 @@
           },
           {
             "name": "PackDeletionUITests"
+          },
+          {
+            "name": "PackEditUITests"
           },
           {
             "name": "PlayChainLayoutTests"

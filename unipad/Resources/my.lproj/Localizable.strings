@@ -83,10 +83,6 @@
 "hideUI" = "UI ဖျောက်";
 "watermark" = "ရေစာ";
 "proLightMode" = "Pro Light မုဒ်";
-"play_section_play_mode" = "Play Mode";
-"play_section_performance" = "Performance";
-"play_section_display" = "Display";
-"play_section_tools" = "Tools";
 
 /* Version */
 "update_available" = "အပ်ဒိတ်ရနိုင်ပါသည်";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "စက်ပစ္စည်း စွမ်းဆောင်ရည်ကြောင့်\npack ကို စတင်၍မရပါ။\nထပ်စမ်းကြည့်ပါ။";
-"remapDone" = "AutoPlay remapping အောင်မြင်စွာ ပြီးဆုံးပါပြီ။";
-"remapFail" = "AutoPlay မရှိပါ။";
 "newVersionFound" = "ဗားရှင်းအသစ် တွေ့ရှိပါသည်။";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "မျဉ်းများနှင့် အစက်များ";
 "trace_clear_all" = "ခြေရာအားလုံး ရှင်းရန်";
 
-"autoMappingConfirmTitle" = "အလိုအလျောက်တီးခတ်မှုကို အသံအရှည်နှင့် ချိန်ညှိမလား။";
-"autoMappingApply" = "ချိန်ညှိရန်";
-"autoMappingSaved" = "အလိုအလျောက်တီးခတ်မှုကို ချိန်ညှိပြီးပါပြီ";
-"autoMappingFailed" = "အလိုအလျောက်တီးခတ်မှုကို မချိန်ညှိနိုင်ပါ";
 "autoPlayRestore" = "ယခင်အလိုအလျောက်တီးခတ်မှု ပြန်ယူရန်";
-"autoPlayRestoreConfirmTitle" = "ယခင်အလိုအလျောက်တီးခတ်မှုကို ပြန်ယူမလား။";
-"autoPlayRestoreApply" = "ပြန်ယူရန်";
-"autoPlayRestored" = "ယခင်အလိုအလျောက်တီးခတ်မှုကို ပြန်ယူပြီးပါပြီ";
-"autoPlayRestoreFailed" = "ပြန်မယူနိုင်ပါ";
-"autoPlayUndo" = "နောက်ပြန်ရန်";
 "sound_load_too_large %lld" = "အလွန်ရှည် သို့မဟုတ် ကြီးလွန်းသော အသံ %lld ခုကို မဖွင့်ပါ";
 "sound_load_unreadable %lld" = "အသံ %lld ခု၏ ဖိုင်များကို မဖတ်နိုင်ပါ";
 "sound_load_undecodable %lld" = "အသံ %lld ခုကို မဖွင့်နိုင်ပါ";
@@ -337,3 +322,58 @@
 "main_tab_library" = "စာကြည့်တိုက်";
 "retry" = "ထပ်စမ်းရန်";
 "store_show_in_library" = "စာကြည့်တိုက်တွင် ကြည့်ရန်";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "လွတ်လပ်စွာ တီးခတ်ခြင်း";
+"play_menu_pro_light" = "Pro မီး";
+"pack_edit_open" = "Pack ပြင်ရန်";
+"pack_edit_tab_sound" = "အသံများ";
+"pack_edit_tab_info" = "Pack အချက်အလက်";
+"pack_edit_undo" = "နောက်ပြန်ဖျက်ရန်";
+"pack_edit_redo" = "ပြန်လုပ်ရန်";
+"pack_edit_save" = "သိမ်းရန်";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "ချိန်း %1$lld၊ နှိပ်တိုင်း တစ်သံစီ";
+"pack_edit_seconds %@" = "%1$@ စက္ကန့်";
+"pack_edit_add_sound" = "အသံထည့်ရန်";
+"pack_edit_from_device" = "ဤစက်မှ";
+"pack_edit_from_pack" = "ဤ Pack မှ";
+"pack_edit_repeat" = "ထပ်ဖွင့်ခြင်း";
+"pack_edit_repeat_times %lld" = "%1$lld ကြိမ်";
+"pack_edit_repeat_held" = "ဖိထားစဉ်";
+"pack_edit_then_chain" = "ပြီးနောက် သွားမည့်ချိန်း";
+"pack_edit_stay" = "မပြောင်းပါ";
+"pack_edit_remove_sound" = "အသံဖယ်ရန်";
+"pack_edit_listen %@" = "%1$@ နားထောင်ရန်";
+"pack_edit_move_up" = "အပေါ်သို့ ရွှေ့ရန်";
+"pack_edit_move_down" = "အောက်သို့ ရွှေ့ရန်";
+"pack_edit_no_sound" = "အသံမရှိပါ";
+"pack_edit_no_auto_play" = "အလိုအလျောက်ဖွင့်ခြင်း မရှိသေးပါ";
+"pack_edit_record" = "တီးပြီး မှတ်တမ်းတင်ရန်";
+"pack_edit_stop_record" = "မှတ်တမ်းတင်ခြင်း ပြီးဆုံးရန်";
+"pack_edit_play_from" = "ဤနေရာမှ ဖွင့်ရန်";
+"pack_edit_stop" = "ရပ်ရန်";
+"pack_edit_shorter" = "10 ms လျှော့ရန်";
+"pack_edit_longer" = "10 ms တိုးရန်";
+"pack_edit_remove_step" = "အဆင့်ဖျက်ရန်";
+"pack_edit_gap" = "နောက်တစ်ခုအထိ စောင့်ချိန်";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms၊ ယခင် %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "အဆင့် %1$lld၊ pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "လက်ရှိ အလိုအလျောက်ဖွင့်ခြင်းကို အစားထိုးမလား။";
+"pack_edit_leave_title" = "မသိမ်းဘဲ ထွက်မလား။";
+"pack_edit_discard" = "စွန့်ပစ်ရန်";
+"pack_edit_keep" = "ဆက်ပြင်ရန်";
+"pack_edit_saved" = "သိမ်းပြီးပါပြီ";
+"pack_edit_read_only" = "ဤ Pack ၏ ဖိုင်တွဲကို ပြောင်း၍မရပါ";
+"pack_edit_no_space" = "သိုလှောင်နေရာ မလုံလောက်ပါ";
+"pack_edit_changed_outside" = "Pack ကို အခြားနေရာတွင် ပြောင်းထားသည်။ ပြန်ဖွင့်ပါ။";
+"pack_edit_save_failed" = "မသိမ်းနိုင်ပါ။ Pack မပြောင်းလဲပါ။";
+"pack_edit_website_bad" = "ဝက်ဘ်လိပ်စာ မဟုတ်ပါ";
+"pack_edit_chain %lld" = "ချိန်း %1$lld";
+"pack_edit_sound_missing" = "အသံဖိုင် ပျောက်နေသည်";
+"pack_edit_value_missing" = "တန်ဖိုး ပျောက်နေသည်";
+"pack_edit_cannot_open_file" = "ဤဖိုင်ကို ဖွင့်၍မရပါ";
+"pack_edit_cannot_open" = "ဤအထုပ်ကို ဖွင့်မရပါ";
+"pack_edit_back" = "နောက်သို့";
+"pack_edit_sound_count %lld" = "အသံ %1$lld ခု";
+"pack_edit_press_count %lld" = "%1$lld ကြိမ် နှိပ်";

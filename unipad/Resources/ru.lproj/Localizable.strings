@@ -83,10 +83,6 @@
 "hideUI" = "Скрыть UI";
 "watermark" = "Водяной знак";
 "proLightMode" = "Режим Pro Light";
-"play_section_play_mode" = "Режим игры";
-"play_section_performance" = "Исполнение";
-"play_section_display" = "Экран";
-"play_section_tools" = "Инструменты";
 
 /* Version */
 "update_available" = "Доступно обновление";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "Не удалось запустить пак\nиз-за характеристик устройства.\nПопробуйте снова.";
-"remapDone" = "Переназначение AutoPlay успешно завершено.";
-"remapFail" = "AutoPlay не существует.";
 "newVersionFound" = "Обнаружена новая версия.";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "Линии и точки";
 "trace_clear_all" = "Очистить все следы";
 
-"autoMappingConfirmTitle" = "Подогнать автовоспроизведение под длину звуков?";
-"autoMappingApply" = "Настроить";
-"autoMappingSaved" = "Автовоспроизведение подогнано";
-"autoMappingFailed" = "Не удалось подогнать автовоспроизведение";
 "autoPlayRestore" = "Восстановить предыдущее автовоспроизведение";
-"autoPlayRestoreConfirmTitle" = "Восстановить предыдущее автовоспроизведение?";
-"autoPlayRestoreApply" = "Восстановить";
-"autoPlayRestored" = "Предыдущее автовоспроизведение восстановлено";
-"autoPlayRestoreFailed" = "Не удалось восстановить автовоспроизведение";
-"autoPlayUndo" = "Отменить";
 "sound_load_too_large %lld" = "Слишком длинные или большие звуки (%lld) не будут воспроизводиться";
 "sound_load_unreadable %lld" = "Не удаётся прочитать файлы звуков: %lld";
 "sound_load_undecodable %lld" = "Не удаётся воспроизвести звуки: %lld";
@@ -337,3 +322,58 @@
 "main_tab_library" = "Библиотека";
 "retry" = "Повторить";
 "store_show_in_library" = "Показать в библиотеке";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Свободная игра";
+"play_menu_pro_light" = "Свет Pro";
+"pack_edit_open" = "Изменить пак";
+"pack_edit_tab_sound" = "Звуки";
+"pack_edit_tab_info" = "О паке";
+"pack_edit_undo" = "Отменить";
+"pack_edit_redo" = "Вернуть";
+"pack_edit_save" = "Сохранить";
+"pack_edit_pad %lld %lld" = "Пэд %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Цепочка %1$lld, по звуку на нажатие";
+"pack_edit_seconds %@" = "%1$@ с";
+"pack_edit_add_sound" = "Добавить звук";
+"pack_edit_from_device" = "С этого устройства";
+"pack_edit_from_pack" = "Из этого пака";
+"pack_edit_repeat" = "Повтор";
+"pack_edit_repeat_times %lld" = "%1$lld×";
+"pack_edit_repeat_held" = "Пока удерживается";
+"pack_edit_then_chain" = "Затем цепочка";
+"pack_edit_stay" = "Не менять";
+"pack_edit_remove_sound" = "Убрать звук";
+"pack_edit_listen %@" = "Прослушать %1$@";
+"pack_edit_move_up" = "Переместить вверх";
+"pack_edit_move_down" = "Переместить вниз";
+"pack_edit_no_sound" = "Нет звука";
+"pack_edit_no_auto_play" = "Автовоспроизведения пока нет";
+"pack_edit_record" = "Записать нажатиями";
+"pack_edit_stop_record" = "Закончить запись";
+"pack_edit_play_from" = "Играть отсюда";
+"pack_edit_stop" = "Остановить";
+"pack_edit_shorter" = "На 10 мс короче";
+"pack_edit_longer" = "На 10 мс длиннее";
+"pack_edit_remove_step" = "Удалить шаг";
+"pack_edit_gap" = "Пауза до следующего";
+"pack_edit_gap_was %lld %lld" = "%1$lld мс, было %2$lld мс";
+"pack_edit_step %lld %lld %lld" = "Шаг %1$lld, пэд %2$lld-%3$lld";
+"pack_edit_replace_title" = "Заменить текущее автовоспроизведение?";
+"pack_edit_leave_title" = "Выйти без сохранения?";
+"pack_edit_discard" = "Не сохранять";
+"pack_edit_keep" = "Продолжить";
+"pack_edit_saved" = "Сохранено";
+"pack_edit_read_only" = "Папку этого пака нельзя изменить";
+"pack_edit_no_space" = "Недостаточно места";
+"pack_edit_changed_outside" = "Пак изменён в другом месте. Откройте его снова.";
+"pack_edit_save_failed" = "Не удалось сохранить. Пак не изменён.";
+"pack_edit_website_bad" = "Это не веб-адрес";
+"pack_edit_chain %lld" = "Цепочка %1$lld";
+"pack_edit_sound_missing" = "Звуковой файл не найден";
+"pack_edit_value_missing" = "Значение отсутствует";
+"pack_edit_cannot_open_file" = "Не удаётся открыть файл";
+"pack_edit_cannot_open" = "Не удалось открыть пак";
+"pack_edit_back" = "Назад";
+"pack_edit_sound_count %lld" = "%1$lld звука";
+"pack_edit_press_count %lld" = "%1$lld нажатия";

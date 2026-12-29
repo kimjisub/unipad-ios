@@ -51,7 +51,7 @@ final class PlayPadLayoutTests: XCTestCase {
         UITestSupport.setPlayOption("Trace Log", on: true, in: app)
         UITestSupport.setPlayOption("LED", on: false, in: app)
         UITestSupport.attachScreenshot("option-panel", to: self)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.closePlayMenu(in: app)
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "option panel never closed")
         sleep(1)
 

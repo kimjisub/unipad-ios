@@ -297,6 +297,7 @@ servers: features marked "fixture" below are checked against them by hand.
 | Import from a file, the result, opening the pack; share codes are retired, and an old share-code link leaves home as it is without a request | `ExternalFileImportTests`, `ImportResultDialogFlowTests`, `FirstPackGuideTests`, `RetiredShareLinkTests`, `AppRouterDeepLinkTests`, importer unit tests | Another app opening a `unipad://` link |
 | Pad sound requests, `keyLed` lights, chain changes, several fingers | `MultiTouchPlayTests`, `MultiTouchPlayUITests`, `PlayChainLayoutTests`, `ChainReleaseTests`, `ChainReleaseUITests`, `LedRunnerTests`, `PlaybackStopTests` | Audible sound and touch latency; several real fingers on screen (synthetic input only) |
 | Autoplay start, pause, resume and stop; practice modes | `ReleaseFeatureUITests`, `AutoPlayRelaunchUITests`, `PlaybackStopUITests`, `AutoPlayRunnerTests`, `AutoPlayRelaunchTests`, `StepReturnAutoplayTests` | |
+| Play menu beside the pads; pack editor: sounds, autoplay, info, all-or-nothing saves | `PlayMenuLayoutTests`, `PlayOptionThemeUITests`, `PackDocumentsTests`, `PackEditSessionTests`, `PackEditViewModelTests`, `PackEditUITests` | Picking a sound from Files; audible sound |
 | Launchpad and MIDI: discovery, input, LED output | `LaunchpadCoreCFWDriverTests`, `LaunchpadProCFWDriverTests`, `PlayViewModelLoadTests`, `MidiConnectionHelpTests`; the virtual MK2 round trip below | A physical Launchpad over USB and physical unplugging/replugging |
 | Store download (fixture), pack deletion with play history and bookmarks | `StoreDownloadTests`, `StoreDownloadFailureUITests`, `ReleaseFeatureUITests` (download then open), `PackDeletionUITests`, `UniPackDownloaderTests`, `PackDeletionTests` | The live store and download servers |
 | Language, theme, rotation, notch and home indicator | `AppLanguageTests`, `LocalizationBundleTests`, `PlayThemeLayoutTests`, `HomeGuidingCardsTests`, `PlayChainLayoutTests`, `PlayLayoutTests` | Language follows the system setting; the app has no language switch of its own |
@@ -533,6 +534,13 @@ physical USB, hardware latency, or models other than MK2.
   how the app reads them, update that guide in the same week:
   `content/docs/en/theme.mdx` and `content/docs/ko/theme.mdx` in
   [kimjisub/unipad.io](https://github.com/kimjisub/unipad.io).
+- `unipad/Models/PackEdit`, `unipad/Services/PackEdit`, `unipad/Views/PackEdit`: The pack editor.
+  It edits a draft in memory line by line, so everything it was not asked to change keeps its
+  bytes. Saving replaces the changed files together through `PackFilesTransaction`: an app
+  stopped at any moment leaves the whole old or the whole new pack, put right the next time the
+  pack is read. The rules for one line of keySound and autoPlay are in
+  `unipad/Models/PackLines.swift`, shared with the pack reader. File handling follows the
+  Android app, so both write the same bytes for the same edit.
 - `unipad/Database`: SwiftData models for saved unipacks
 - `unipad/Views`: UI screens (grid player, store, settings, theme picker, midi picker)
 

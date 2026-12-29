@@ -83,10 +83,6 @@
 "hideUI" = "UI 숨기기";
 "watermark" = "워터마크";
 "proLightMode" = "프로 라이트 모드";
-"play_section_play_mode" = "연주 모드";
-"play_section_performance" = "효과";
-"play_section_display" = "화면";
-"play_section_tools" = "도구";
 
 /* Version */
 "update_available" = "업데이트 가능";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "기기 사양으로 인해\n팩을 시작할 수 없습니다.\n다시 시도해주세요.";
-"remapDone" = "오토플레이 재매핑이 완료되었습니다.";
-"remapFail" = "오토플레이가 존재하지 않습니다.";
 "newVersionFound" = "새로운 버전이 감지되었습니다.";
 
 /* Additional */
@@ -348,16 +342,7 @@
 "trace_lines" = "선과 점";
 "trace_clear_all" = "흔적 모두 지우기";
 
-"autoMappingConfirmTitle" = "자동 연주를 소리 길이에 맞출까요?";
-"autoMappingApply" = "맞추기";
-"autoMappingSaved" = "자동 연주를 맞췄어요";
-"autoMappingFailed" = "자동 연주를 맞추지 못했어요";
 "autoPlayRestore" = "이전 자동 연주로 복원";
-"autoPlayRestoreConfirmTitle" = "이전 자동 연주로 복원할까요?";
-"autoPlayRestoreApply" = "복원하기";
-"autoPlayRestored" = "이전 자동 연주로 복원했어요";
-"autoPlayRestoreFailed" = "복원하지 못했어요";
-"autoPlayUndo" = "되돌리기";
 "sound_load_too_large %lld" = "너무 길거나 큰 소리 %lld개는 재생하지 않습니다";
 "sound_load_unreadable %lld" = "소리 %lld개의 파일을 읽을 수 없습니다";
 "sound_load_undecodable %lld" = "소리 %lld개를 재생할 수 없습니다";
@@ -395,3 +380,58 @@
 "main_tab_library" = "보관함";
 "retry" = "다시 시도";
 "store_show_in_library" = "보관함에서 보기";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "자유 연주";
+"play_menu_pro_light" = "프로 라이트";
+"pack_edit_open" = "팩 수정";
+"pack_edit_tab_sound" = "소리";
+"pack_edit_tab_info" = "팩 정보";
+"pack_edit_undo" = "되돌리기";
+"pack_edit_redo" = "다시 하기";
+"pack_edit_save" = "저장";
+"pack_edit_pad %lld %lld" = "패드 %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "체인 %1$lld, 누를 때마다 차례로";
+"pack_edit_seconds %@" = "%1$@초";
+"pack_edit_add_sound" = "소리 추가";
+"pack_edit_from_device" = "기기에서 고르기";
+"pack_edit_from_pack" = "이 팩에서 고르기";
+"pack_edit_repeat" = "반복";
+"pack_edit_repeat_times %lld" = "%1$lld번";
+"pack_edit_repeat_held" = "누르는 동안";
+"pack_edit_then_chain" = "누른 뒤 체인";
+"pack_edit_stay" = "그대로";
+"pack_edit_remove_sound" = "소리 빼기";
+"pack_edit_listen %@" = "%1$@ 듣기";
+"pack_edit_move_up" = "위로 옮기기";
+"pack_edit_move_down" = "아래로 옮기기";
+"pack_edit_no_sound" = "소리 없음";
+"pack_edit_no_auto_play" = "아직 자동재생이 없어요";
+"pack_edit_record" = "쳐서 녹화";
+"pack_edit_stop_record" = "녹화 끝내기";
+"pack_edit_play_from" = "여기서부터 재생";
+"pack_edit_stop" = "멈추기";
+"pack_edit_shorter" = "10 ms 짧게";
+"pack_edit_longer" = "10 ms 길게";
+"pack_edit_remove_step" = "단계 지우기";
+"pack_edit_gap" = "다음까지 간격";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, 전에는 %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "%1$lld단계, 패드 %2$lld-%3$lld";
+"pack_edit_replace_title" = "지금 자동재생을 새 녹화로 바꿀까요?";
+"pack_edit_leave_title" = "저장하지 않고 나갈까요?";
+"pack_edit_discard" = "버리기";
+"pack_edit_keep" = "계속 수정";
+"pack_edit_saved" = "저장했어요";
+"pack_edit_read_only" = "이 팩의 폴더는 바꿀 수 없어요";
+"pack_edit_no_space" = "저장 공간이 부족해요";
+"pack_edit_changed_outside" = "팩이 다른 곳에서 바뀌었어요. 다시 열어 주세요.";
+"pack_edit_save_failed" = "저장하지 못했어요. 팩은 그대로예요.";
+"pack_edit_website_bad" = "웹 주소가 아니에요";
+"pack_edit_chain %lld" = "체인 %1$lld";
+"pack_edit_sound_missing" = "없는 소리 파일";
+"pack_edit_value_missing" = "없는 값";
+"pack_edit_cannot_open_file" = "이 파일을 열 수 없어요";
+"pack_edit_cannot_open" = "이 팩을 열 수 없어요";
+"pack_edit_back" = "뒤로";
+"pack_edit_sound_count %lld" = "소리 %1$lld개";
+"pack_edit_press_count %lld" = "%1$lld번 누름";

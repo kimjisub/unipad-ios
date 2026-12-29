@@ -141,14 +141,6 @@ final class PlayViewModel {
     // Channel-based LED management
     var channelManager: ChannelManager?
 
-    // Auto Mapping state
-    var autoMappingActive = false
-    var autoMappingProgress = 0
-    var autoMappingMax = 0
-    /// Whether the pack holds a previous autoPlay to swap back to.
-    var autoPlayBackupExists = false
-    var canRestoreAutoPlay: Bool { autoPlayBackupExists && !autoMappingActive }
-
     // Toast
     /// The one-line notice at the bottom of the screen. Setting a new one, even with the same
     /// words, restarts its time on screen.
@@ -299,7 +291,6 @@ final class PlayViewModel {
         if pack.autoPlayExist {
             initAutoPlayRunner(pack: pack)
         }
-        refreshAutoPlayBackup()
 
         setupChainObserver()
         makePlayControlsReady()
@@ -447,85 +438,6 @@ final class PlayViewModel {
         preparationNotice.require(AutoPlaySoundRequirements.collect(pack)
             ?? Set(preparationNotice.preparation.files.map(\.identity)))
         logger.info("initAutoPlayRunner: AutoPlayRunner created, elements=\(self.autoPlayProgressMax)")
-    }
-
-    // MARK: - Auto Mapping
-
-    private var autoMapper: UniPackAutoMapper?
-    /// The mapper holds its listener weakly, so the adapter is kept alive here for the mapping's lifetime.
-    private var autoMappingListenerAdapter: AutoMappingListenerAdapter?
-    /// Changes the pack's autoPlay file; a test swaps in one whose writes fail.
-    @ObservationIgnored var autoPlayReplacer = AutoPlayFileReplacer()
-
-    func autoMapping() {
-        guard let pack = unipack as? UniPackFolder else { return }
-        guard !autoMappingActive else { return }
-
-        autoMappingActive = true
-        autoMappingProgress = 0
-        autoMappingMax = 0
-
-        releaseAutoPlayRunner()
-
-        let adapter = AutoMappingListenerAdapter(viewModel: self)
-        autoMappingListenerAdapter = adapter
-        let mapper = UniPackAutoMapper(unipack: pack, listener: adapter, replacer: autoPlayReplacer)
-        autoMapper = mapper
-        mapper.start()
-    }
-
-    /// Swaps the pack's autoPlay with its previous version. A failed swap changes neither file.
-    func restoreAutoPlay() {
-        guard canRestoreAutoPlay, let pack = unipack as? UniPackFolder, let file = pack.autoPlayFile else { return }
-
-        releaseAutoPlayRunner()
-        do {
-            try autoPlayReplacer.restore(file)
-            pack.reloadAutoPlay()
-            toast = PlayToast(message: String(localized: "autoPlayRestored"), offersUndo: true)
-        } catch {
-            logger.error("restoreAutoPlay: \(error.localizedDescription)")
-            toastMessage = String(localized: "autoPlayRestoreFailed")
-        }
-        rebuildAutoPlayRunner()
-    }
-
-    /// The notice's undo: swaps straight back, without asking, since it reverses what was just done.
-    func undoAutoPlayChange() {
-        restoreAutoPlay()
-    }
-
-    fileprivate func finishAutoMapping() {
-        releaseAutoMapper()
-        rebuildAutoPlayRunner()
-    }
-
-    /// Reloading replaces autoPlayTable; a runner still iterating the old elements on its own
-    /// thread would race that swap, so it is stopped before the file changes.
-    private func releaseAutoPlayRunner() {
-        if playMode != .none { switchPlayMode(.none) }
-        autoPlayRunner?.stop()
-        autoPlayRunner = nil
-        autoPlayListenerAdapter = nil
-    }
-
-    private func rebuildAutoPlayRunner() {
-        guard let pack = unipack as? UniPackFolder else { return }
-        if pack.autoPlayExist {
-            initAutoPlayRunner(pack: pack)
-        }
-        refreshAutoPlayBackup()
-    }
-
-    private func refreshAutoPlayBackup() {
-        autoPlayBackupExists = (unipack as? UniPackFolder)?.autoPlayFile.map(AutoPlayFileReplacer.hasBackup(of:)) ?? false
-    }
-
-    private func releaseAutoMapper() {
-        autoMapper?.cancel()
-        autoMapper = nil
-        autoMappingListenerAdapter = nil
-        autoMappingActive = false
     }
 
     // MARK: - Trace Log
@@ -1475,7 +1387,6 @@ final class PlayViewModel {
             MidiManager.shared.removeController(adapter)
             midiControllerAdapter = nil
         }
-        releaseAutoMapper()
         autoPlayRunner?.stop()
         ledRunner?.stop()
         soundEngine?.destroy()
@@ -1982,44 +1893,10 @@ private final class PlayMidiControllerAdapter: MidiController {
     }
 }
 
-/// A notice on the play screen, with an undo for a change to the pack's autoPlay.
+/// A notice on the play screen. One repeated word for word is still a new notice.
 nonisolated struct PlayToast: Equatable {
     let message: String
-    var offersUndo = false
     private let id = UUID()
 
-    init(message: String, offersUndo: Bool = false) {
-        self.message = message
-        self.offersUndo = offersUndo
-    }
-}
-
-private final class AutoMappingListenerAdapter: UniPackAutoMapperListener {
-    private weak var viewModel: PlayViewModel?
-
-    init(viewModel: PlayViewModel) {
-        self.viewModel = viewModel
-    }
-
-    func onStart() {
-        viewModel?.autoMappingActive = true
-    }
-
-    func onGetWorkSize(_ size: Int) {
-        viewModel?.autoMappingMax = size
-    }
-
-    func onProgress(_ progress: Int) {
-        viewModel?.autoMappingProgress = progress
-    }
-
-    func onDone() {
-        viewModel?.toast = PlayToast(message: String(localized: "autoMappingSaved"), offersUndo: true)
-        viewModel?.finishAutoMapping()
-    }
-
-    func onException(_ error: Error) {
-        viewModel?.toastMessage = (error as? AutoMapperError)?.localizedDescription ?? String(localized: "autoMappingFailed")
-        viewModel?.finishAutoMapping()
-    }
+    init(message: String) { self.message = message }
 }

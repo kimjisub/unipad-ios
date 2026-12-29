@@ -83,10 +83,6 @@
 "hideUI" = "Ẩn UI";
 "watermark" = "Hình mờ";
 "proLightMode" = "Chế độ Pro Light";
-"play_section_play_mode" = "Chế độ chơi";
-"play_section_performance" = "Biểu diễn";
-"play_section_display" = "Hiển thị";
-"play_section_tools" = "Công cụ";
 
 /* Version */
 "update_available" = "Có bản cập nhật";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "Không thể khởi động pack\ndo cấu hình thiết bị.\nHãy thử lại.";
-"remapDone" = "Ánh xạ lại AutoPlay đã hoàn tất thành công.";
-"remapFail" = "AutoPlay không tồn tại.";
 "newVersionFound" = "Đã phát hiện phiên bản mới.";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "Đường và chấm";
 "trace_clear_all" = "Xóa tất cả dấu vết";
 
-"autoMappingConfirmTitle" = "Căn chỉnh tự động phát theo độ dài âm thanh?";
-"autoMappingApply" = "Căn chỉnh";
-"autoMappingSaved" = "Đã căn chỉnh tự động phát";
-"autoMappingFailed" = "Không thể căn chỉnh tự động phát";
 "autoPlayRestore" = "Khôi phục tự động phát trước đó";
-"autoPlayRestoreConfirmTitle" = "Khôi phục tự động phát trước đó?";
-"autoPlayRestoreApply" = "Khôi phục";
-"autoPlayRestored" = "Đã khôi phục tự động phát trước đó";
-"autoPlayRestoreFailed" = "Không thể khôi phục tự động phát";
-"autoPlayUndo" = "Hoàn tác";
 "sound_load_too_large %lld" = "%lld âm thanh quá dài hoặc quá lớn sẽ không được phát";
 "sound_load_unreadable %lld" = "Không đọc được tệp của %lld âm thanh";
 "sound_load_undecodable %lld" = "Không phát được %lld âm thanh";
@@ -337,3 +322,58 @@
 "main_tab_library" = "Thư viện";
 "retry" = "Thử lại";
 "store_show_in_library" = "Xem trong thư viện";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Chơi tự do";
+"play_menu_pro_light" = "Đèn Pro";
+"pack_edit_open" = "Sửa pack";
+"pack_edit_tab_sound" = "Âm thanh";
+"pack_edit_tab_info" = "Thông tin pack";
+"pack_edit_undo" = "Hoàn tác";
+"pack_edit_redo" = "Làm lại";
+"pack_edit_save" = "Lưu";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Chuỗi %1$lld, mỗi lần nhấn một âm";
+"pack_edit_seconds %@" = "%1$@ giây";
+"pack_edit_add_sound" = "Thêm âm thanh";
+"pack_edit_from_device" = "Từ thiết bị này";
+"pack_edit_from_pack" = "Từ pack này";
+"pack_edit_repeat" = "Lặp lại";
+"pack_edit_repeat_times %lld" = "%1$lld lần";
+"pack_edit_repeat_held" = "Khi đang giữ";
+"pack_edit_then_chain" = "Sau đó sang chuỗi";
+"pack_edit_stay" = "Giữ nguyên";
+"pack_edit_remove_sound" = "Bỏ âm thanh";
+"pack_edit_listen %@" = "Nghe %1$@";
+"pack_edit_move_up" = "Chuyển lên";
+"pack_edit_move_down" = "Chuyển xuống";
+"pack_edit_no_sound" = "Không có âm thanh";
+"pack_edit_no_auto_play" = "Chưa có tự động phát";
+"pack_edit_record" = "Gõ để ghi";
+"pack_edit_stop_record" = "Dừng ghi";
+"pack_edit_play_from" = "Phát từ đây";
+"pack_edit_stop" = "Dừng";
+"pack_edit_shorter" = "Ngắn hơn 10 ms";
+"pack_edit_longer" = "Dài hơn 10 ms";
+"pack_edit_remove_step" = "Xóa bước";
+"pack_edit_gap" = "Chờ đến bước sau";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, trước đó %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "Bước %1$lld, pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "Thay tự động phát hiện tại?";
+"pack_edit_leave_title" = "Thoát mà không lưu?";
+"pack_edit_discard" = "Bỏ thay đổi";
+"pack_edit_keep" = "Sửa tiếp";
+"pack_edit_saved" = "Đã lưu";
+"pack_edit_read_only" = "Không thể thay đổi thư mục của pack này";
+"pack_edit_no_space" = "Không đủ dung lượng";
+"pack_edit_changed_outside" = "Pack đã bị thay đổi ở nơi khác. Hãy mở lại.";
+"pack_edit_save_failed" = "Không lưu được. Pack vẫn như cũ.";
+"pack_edit_website_bad" = "Không phải địa chỉ web";
+"pack_edit_chain %lld" = "Chuỗi %1$lld";
+"pack_edit_sound_missing" = "Không tìm thấy tệp âm thanh";
+"pack_edit_value_missing" = "Thiếu giá trị";
+"pack_edit_cannot_open_file" = "Không mở được tệp này";
+"pack_edit_cannot_open" = "Không thể mở gói này";
+"pack_edit_back" = "Quay lại";
+"pack_edit_sound_count %lld" = "%1$lld âm thanh";
+"pack_edit_press_count %lld" = "%1$lld lần nhấn";

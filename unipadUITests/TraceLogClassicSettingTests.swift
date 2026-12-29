@@ -77,12 +77,6 @@ final class TraceLogClassicSettingTests: XCTestCase {
 
     private func isOn(_ toggle: XCUIElement) -> Bool { (toggle.value as? String) == "1" }
 
-    /// The play option panel is taller than the screen; Trace Log sits in its lower TOOLS section.
-    private func scrollIntoView(_ element: XCUIElement) {
-        XCTAssertTrue(UITestSupport.scrollIntoPlayOptionPanel(element, in: app),
-                      "\(element.label) never scrolled into view")
-    }
-
     @MainActor
     func testRowSaysItShowsTapOrderNumbers() throws {
         for language in [Self.korean, Self.english, Self.french] {
@@ -125,12 +119,8 @@ final class TraceLogClassicSettingTests: XCTestCase {
         let menu = app.buttons["line.3.horizontal"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "menu button never appeared")
         menu.tap()
-        let traceLog = app.switches["Trace Log"].firstMatch
-        XCTAssertTrue(traceLog.waitForExistence(timeout: 5), "no Trace Log option in the menu")
-        scrollIntoView(traceLog)
-        if !isOn(traceLog) { traceLog.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() }
-        XCTAssertTrue(isOn(traceLog), "Trace Log did not switch on")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.setPlayOption("Trace Log", on: true, in: app)
+        UITestSupport.closePlayMenu(in: app)
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "option panel never closed")
 
         // Same order as the Android check: pad (2,2) gets "1 4", (2,5) "2", (3,3) "3".

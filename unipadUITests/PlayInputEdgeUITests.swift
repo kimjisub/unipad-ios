@@ -114,7 +114,7 @@ final class PlayInputEdgeUITests: XCTestCase {
         let menu = app.buttons["line.3.horizontal"]
         menu.tap()
         UITestSupport.setPlayOption("Trace Log", on: true, in: app)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.closePlayMenu(in: app)
         let empty = try settledTracePads()
         pad(2, 2).tap(); pad(2, 4).tap(); pad(2, 2).tap()
         let recorded = try settledTracePads()
@@ -124,7 +124,7 @@ final class PlayInputEdgeUITests: XCTestCase {
         UITestSupport.attachScreenshot("trace-before-recording-off", to: self)
         menu.tap()
         UITestSupport.setPlayOption("Trace Log", on: false, in: app)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.closePlayMenu(in: app)
         pad(5, 5).tap()
         let stopped = try settledTracePads()
         UITestSupport.attachScreenshot("trace-after-recording-off", to: self)
@@ -151,7 +151,7 @@ final class PlayInputEdgeUITests: XCTestCase {
             UITestSupport.setPlayOption("SlideEnabled", on: enabled, in: app)
         }
         func closeMenu() {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+            UITestSupport.closePlayMenu(in: app)
         }
         defer {
             if !app.buttons["rectangle.portrait.and.arrow.right"].exists { menu.tap() }
@@ -161,16 +161,15 @@ final class PlayInputEdgeUITests: XCTestCase {
         }
         UITestSupport.setPlayOption("Trace Log", on: true, in: app)
         setSlide(false)
-        let clear = app.buttons["clearTraceLog"]
-        XCTAssertTrue(clear.exists, "clear all traces must be a separate menu action")
         closeMenu()
         let idle = try settledTracePads()
         pad(2, 2).press(forDuration: 0.2, thenDragTo: pad(2, 5))
         let fixed = try settledTracePads()
         UITestSupport.attachScreenshot("slide-off-first-pad-only", to: self)
         menu.tap()
-        let panel = app.scrollViews.firstMatch
-        for _ in 0..<6 where !panel.frame.contains(clear.frame) { panel.swipeUp(velocity: .slow) }
+        app.buttons["traceOptions"].tap()
+        let clear = app.buttons["clearTraceLog"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5), "clear all traces must be a separate menu action")
         XCTAssertTrue(clear.isHittable, "clear all traces must be reachable in the menu")
         clear.tap()
         setSlide(true)

@@ -27,7 +27,7 @@ final class DependencyPlaybackSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["rectangle.portrait.and.arrow.right"].waitForExistence(timeout: 10))
         UITestSupport.setPlayOption("Trace Log", on: true, in: app)
         UITestSupport.setPlayOption("LED", on: false, in: app)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        UITestSupport.closePlayMenu(in: app)
         for point in [CGVector(dx: 0.0625, dy: 0.0625), CGVector(dx: 0.4375, dy: 0.4375)] {
             grid.coordinate(withNormalizedOffset: point).tap()
         }

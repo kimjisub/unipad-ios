@@ -224,6 +224,9 @@ protocol PackPreviewOutput: AnyObject {
     func open() async -> Bool
     func play(_ buffer: AVAudioPCMBuffer, pad: PackPreviewPlan.Pad, repeats: SoundRepeat)
     func release(x: Int, y: Int)
+    /// Ends what one pad of one chain plays.
+    func stop(_ pad: PackPreviewPlan.Pad)
+    func stopAll()
     /// False before `open()` succeeds, after `close()`, and once the output stops by itself.
     var isOpen: Bool { get }
     var isSounding: Bool { get }
@@ -236,12 +239,24 @@ protocol PackPreviewOutput: AnyObject {
 /// both hand their session and engine work to `AudioSessionWorker`, so play's set-up runs after this
 /// engine has stopped.
 ///
-/// The category is ambient: the Ring/Silent switch mutes it and it never stops another app's sound.
-/// Play sets its own category when it opens.
+/// For a preview the category is ambient: the Ring/Silent switch mutes it and it never stops another
+/// app's sound. Play sets its own category when it opens. The pack editor plays through this engine too,
+/// with play's own session, since there the person asks for each sound.
 final class PackPreviewEngine: PackPreviewOutput {
     nonisolated deinit {}
 
+    enum Use {
+        case preview, editor
+
+        /// No more repeats than can be heard, however many the pack asks for.
+        fileprivate var longestMs: Int64 { self == .preview ? PackPreviewPlan.lengthMs : 600_000 }
+        fileprivate var mostRepeats: Int { self == .preview ? 512 : 1_000 }
+    }
+
     private static let voiceCount = 24
+    private let use: Use
+
+    init(use: Use = .preview) { self.use = use }
 
     private struct Voice {
         var playID = 0
@@ -260,14 +275,18 @@ final class PackPreviewEngine: PackPreviewOutput {
 
     func open() async -> Bool {
         guard !isClosed else { return false }
-        let engine = self.engine, nodes = self.nodes
+        let engine = self.engine, nodes = self.nodes, use = self.use
         let started: Bool = await withCheckedContinuation { continuation in
             worker.run({
                 do {
                     #if canImport(UIKit)
-                    let session = AVAudioSession.sharedInstance()
-                    try session.setCategory(.ambient, mode: .default, options: [])
-                    try session.setActive(true)
+                    if use == .editor {
+                        try SoundEngine.configureSession()
+                    } else {
+                        let session = AVAudioSession.sharedInstance()
+                        try session.setCategory(.ambient, mode: .default, options: [])
+                        try session.setActive(true)
+                    }
                     #endif
                     for node in nodes {
                         engine.attach(node)
@@ -314,10 +333,9 @@ final class PackPreviewEngine: PackPreviewOutput {
             case .endless:
                 node.scheduleBuffer(buffer, at: nil, options: .loops)
             case .plays(let total):
-                // No more repeats than the preview can hold, however many the pack asks for.
                 let length = max(Double(buffer.frameLength) / buffer.format.sampleRate, 0.001)
-                let fitting = Int((Double(PackPreviewPlan.lengthMs) / 1_000 / length).rounded(.up))
-                let count = max(1, min(total, fitting, 512))
+                let fitting = Int((Double(use.longestMs) / 1_000 / length).rounded(.up))
+                let count = max(1, min(total, fitting, use.mostRepeats))
                 for _ in 1..<count { node.scheduleBuffer(buffer, at: nil, options: []) }
                 node.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataRendered) { [weak self] _ in
                     DispatchQueue.main.async {
@@ -338,6 +356,14 @@ final class PackPreviewEngine: PackPreviewOutput {
         for index in voices.indices where voices[index].isEndless && voices[index].pad?.x == x && voices[index].pad?.y == y {
             stopVoice(index)
         }
+    }
+
+    func stop(_ pad: PackPreviewPlan.Pad) {
+        for index in voices.indices where voices[index].pad == pad { stopVoice(index) }
+    }
+
+    func stopAll() {
+        for index in voices.indices where voices[index].pad != nil { stopVoice(index) }
     }
 
     var isSounding: Bool { isOpen && voices.contains { $0.pad != nil } }

@@ -83,10 +83,6 @@
 "hideUI" = "Itago ang UI";
 "watermark" = "Watermark";
 "proLightMode" = "Pro Light Mode";
-"play_section_play_mode" = "Play Mode";
-"play_section_performance" = "Performance";
-"play_section_display" = "Display";
-"play_section_tools" = "Tools";
 
 /* Version */
 "update_available" = "May available na update";
@@ -259,8 +255,6 @@
 
 /* Performance */
 "outOfCPU" = "Hindi ma-start ang pack\ndahil sa specs ng device.\nSubukan ulit.";
-"remapDone" = "Matagumpay na natapos ang AutoPlay remapping.";
-"remapFail" = "Walang AutoPlay.";
 "newVersionFound" = "May bagong version na nakita.";
 
 /* Additional */
@@ -290,16 +284,7 @@
 "trace_lines" = "Mga linya at tuldok";
 "trace_clear_all" = "Burahin ang lahat ng bakas";
 
-"autoMappingConfirmTitle" = "Iangkop ang awtomatikong pagtugtog sa haba ng tunog?";
-"autoMappingApply" = "Iangkop";
-"autoMappingSaved" = "Naiangkop ang awtomatikong pagtugtog";
-"autoMappingFailed" = "Hindi maiangkop ang awtomatikong pagtugtog";
 "autoPlayRestore" = "Ibalik ang naunang awtomatikong pagtugtog";
-"autoPlayRestoreConfirmTitle" = "Ibalik ang naunang awtomatikong pagtugtog?";
-"autoPlayRestoreApply" = "Ibalik";
-"autoPlayRestored" = "Naibalik ang naunang awtomatikong pagtugtog";
-"autoPlayRestoreFailed" = "Hindi maibalik ang awtomatikong pagtugtog";
-"autoPlayUndo" = "I-undo";
 "sound_load_too_large %lld" = "Hindi ipe-play ang %lld tunog na masyadong mahaba o malaki";
 "sound_load_unreadable %lld" = "Hindi mabasa ang mga file ng %lld tunog";
 "sound_load_undecodable %lld" = "Hindi ma-play ang %lld tunog";
@@ -337,3 +322,58 @@
 "main_tab_library" = "Library";
 "retry" = "Subukan muli";
 "store_show_in_library" = "Ipakita sa Library";
+
+/* The play menu beside the pads, and the pack editor. The words are the Android app's. */
+"play_menu_free_play" = "Malayang pagtugtog";
+"play_menu_pro_light" = "Ilaw na Pro";
+"pack_edit_open" = "I-edit ang pack";
+"pack_edit_tab_sound" = "Mga tunog";
+"pack_edit_tab_info" = "Impormasyon ng pack";
+"pack_edit_undo" = "I-undo";
+"pack_edit_redo" = "I-redo";
+"pack_edit_save" = "I-save";
+"pack_edit_pad %lld %lld" = "Pad %1$lld-%2$lld";
+"pack_edit_pad_in_turn %lld" = "Chain %1$lld, isang tunog bawat pindot";
+"pack_edit_seconds %@" = "%1$@ seg";
+"pack_edit_add_sound" = "Magdagdag ng tunog";
+"pack_edit_from_device" = "Mula sa device na ito";
+"pack_edit_from_pack" = "Mula sa pack na ito";
+"pack_edit_repeat" = "Ulitin";
+"pack_edit_repeat_times %lld" = "%1$lld×";
+"pack_edit_repeat_held" = "Habang nakapindot";
+"pack_edit_then_chain" = "Pagkatapos, sa chain";
+"pack_edit_stay" = "Manatili";
+"pack_edit_remove_sound" = "Alisin ang tunog";
+"pack_edit_listen %@" = "Pakinggan ang %1$@";
+"pack_edit_move_up" = "Ilipat pataas";
+"pack_edit_move_down" = "Ilipat pababa";
+"pack_edit_no_sound" = "Walang tunog";
+"pack_edit_no_auto_play" = "Wala pang autoplay";
+"pack_edit_record" = "Tumugtog para i-record";
+"pack_edit_stop_record" = "Tapusin ang pag-record";
+"pack_edit_play_from" = "I-play mula rito";
+"pack_edit_stop" = "Ihinto";
+"pack_edit_shorter" = "Mas maikli ng 10 ms";
+"pack_edit_longer" = "Mas mahaba ng 10 ms";
+"pack_edit_remove_step" = "Alisin ang hakbang";
+"pack_edit_gap" = "Hintay hanggang sa susunod";
+"pack_edit_gap_was %lld %lld" = "%1$lld ms, dating %2$lld ms";
+"pack_edit_step %lld %lld %lld" = "Hakbang %1$lld, pad %2$lld-%3$lld";
+"pack_edit_replace_title" = "Palitan ang kasalukuyang autoplay?";
+"pack_edit_leave_title" = "Umalis nang hindi sine-save?";
+"pack_edit_discard" = "Itapon";
+"pack_edit_keep" = "Ituloy ang pag-edit";
+"pack_edit_saved" = "Na-save";
+"pack_edit_read_only" = "Hindi mababago ang folder ng pack na ito";
+"pack_edit_no_space" = "Kulang ang espasyo sa storage";
+"pack_edit_changed_outside" = "Nabago ang pack sa ibang lugar. Buksan itong muli.";
+"pack_edit_save_failed" = "Hindi na-save. Hindi nagbago ang pack.";
+"pack_edit_website_bad" = "Hindi ito web address";
+"pack_edit_chain %lld" = "Chain %1$lld";
+"pack_edit_sound_missing" = "Nawawalang sound file";
+"pack_edit_value_missing" = "Nawawalang value";
+"pack_edit_cannot_open_file" = "Hindi mabuksan ang file na ito";
+"pack_edit_cannot_open" = "Hindi mabuksan ang pack na ito";
+"pack_edit_back" = "Bumalik";
+"pack_edit_sound_count %lld" = "%1$lld na tunog";
+"pack_edit_press_count %lld" = "%1$lld na pindot";

@@ -783,58 +783,61 @@ enum UITestSupport {
         list.descendants(matching: .any).matching(identifier: "store.row")
     }
 
-    /// Sets a play option switch in the open option panel. The row is one combined
-    /// accessibility element labelled with the option's name.
-    /// The option panel scrolls on a landscape iPhone, so the switch is first brought into view.
-    /// Each row carries a long-press gesture over its whole width, so only the toggle at the
-    /// trailing edge flips the value.
+    /// Sets one of the open play menu's round switches, scrolling its part first where it is too low
+    /// for all of them.
     static func setPlayOption(_ label: String, on: Bool, in app: XCUIApplication) {
-        let row = app.switches[label].firstMatch
-        guard row.waitForExistence(timeout: 5) else {
+        let option = app.switches[label].firstMatch
+        guard option.waitForExistence(timeout: 5) else {
             XCTFail("no \(label) option in the menu")
             return
         }
-        guard scrollIntoPlayOptionPanel(row, in: app) else {
+        guard scrollIntoPlayMenu(option, in: app) else {
             XCTFail("\(label) option never scrolled into view")
             return
         }
 
-        let isOn: () -> Bool = { (row.value as? String) == "1" }
+        let isOn: () -> Bool = { (option.value as? String) == "1" }
         guard isOn() != on else { return }
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        option.tap()
         XCTAssertEqual(isOn(), on, "\(label) option did not switch")
     }
 
-    /// Drags the open option panel until the element is fully inside it. A swipe's fixed length can
-    /// jump over a row that lands between two scroll positions, so each drag covers the row's own
-    /// distance from the panel's centre and holds at the end to stop the panel coasting.
+    /// Drags the menu's switches until the element is fully inside their part.
     @discardableResult
-    static func scrollIntoPlayOptionPanel(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let panel = app.scrollViews.firstMatch
-        let inView = { panel.frame.contains(element.frame) }
-        let centre = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        for _ in 0..<6 where !inView() {
-            let reach = panel.frame.height * 0.8
-            let distance = min(max(element.frame.midY - panel.frame.midY, -reach), reach)
-            centre.withOffset(CGVector(dx: 0, dy: distance / 2)).press(
-                forDuration: 0.1,
-                thenDragTo: centre.withOffset(CGVector(dx: 0, dy: -distance / 2)),
-                withVelocity: .slow,
-                thenHoldForDuration: 0.3
-            )
-        }
-        return inView()
+    static func scrollIntoPlayMenu(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        scrollIntoView(element, in: app.scrollViews["playMenuSwitches"], app: app, shortDragsOnly: true)
     }
 
-    /// Closes the play screen's option panel by tapping the uncovered strip at the window's leading
-    /// edge, then waits until the panel is gone and the menu button is back. The tap is placed in
-    /// the app's window, not the whole screen: an iPad window can sit anywhere on the screen.
+    /// Closes the play menu with its close button, then waits until it is gone and the menu button is back.
     static func closePlayMenu(in app: XCUIApplication) {
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
-        let quit = app.buttons["rectangle.portrait.and.arrow.right"]
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: quit)
+        let close = app.buttons["menuClose"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the play menu has no close button")
+        close.tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
         XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 5), .completed, "the play menu did not close")
         XCTAssertTrue(app.buttons["line.3.horizontal"].waitForExistence(timeout: 5), "no menu button after closing the menu")
+    }
+
+    /// Selects the pack whose title contains `packTitle` at home and opens it in the pack editor.
+    static func openPackEditor(titled packTitle: String, in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["gearshape"].waitForExistence(timeout: 30))
+        let edit = app.buttons["pencil"]
+        if !edit.exists {
+            let title = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", packTitle)).firstMatch
+            if !title.exists { searchForPack(packTitle, in: app) }
+            XCTAssertTrue(title.waitForExistence(timeout: 10), "no pack titled \(packTitle)")
+            title.tap()
+        }
+        if edit.waitForExistence(timeout: 5) {
+            edit.tap()
+        } else {
+            // A window too narrow for the panel's buttons has them in its menu.
+            app.buttons["main.pack.more"].tap()
+            let item = app.buttons.matching(NSPredicate(format: "label IN %@", ["Edit pack", "팩 수정"])).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "the pack's menu has no editor")
+            item.tap()
+        }
+        XCTAssertTrue(app.buttons["editSave"].waitForExistence(timeout: 15), "the pack editor did not open")
     }
 
     /// Fails unless the app's window covers the whole landscape screen, the only setup the app
