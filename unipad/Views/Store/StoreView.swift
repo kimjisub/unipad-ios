@@ -61,7 +61,7 @@ struct StoreTabView: View {
                                 isSelected: item.isToggle,
                                 hasError: false,
                                 status: rowStatus(item),
-                                progress: item.downloading ? (item.installing ? 1 : item.progress ?? 0) : nil,
+                                progress: item.downloading ? (item.installing ? item.decodeProgress ?? 1 : item.progress ?? 0) : nil,
                                 onTap: { vm.toggleSelection(item) }
                             )
                             .id(item.id)
@@ -329,14 +329,21 @@ private struct StorePackPanel: View {
     private var status: some View {
         if item.downloading {
             statusLine("arrow.down", item.installing ? String(localized: "importing") : String(localized: "downloading"),
-                       detail: item.totalBytes > 0 && !item.installing
-                           ? "\(Self.megabytes(item.receivedBytes)) / \(Self.megabytes(item.totalBytes))" : nil,
+                       detail: progressDetail,
                        color: AppColors.logoCyan)
         } else if item.downloadFailed {
             statusLine("exclamationmark.circle", String(localized: "failed"), detail: nil, color: AppColors.red)
         } else if item.downloaded {
             statusLine("checkmark.circle", String(localized: "downloaded"), detail: nil, color: AppColors.logoCyan)
         }
+    }
+
+    /// Megabytes while receiving, then sounds while decoding them.
+    private var progressDetail: String? {
+        if item.installing {
+            return item.soundsToDecode > 0 ? "\(item.decodedSounds) / \(item.soundsToDecode)" : nil
+        }
+        return item.totalBytes > 0 ? "\(Self.megabytes(item.receivedBytes)) / \(Self.megabytes(item.totalBytes))" : nil
     }
 
     private func statusLine(_ icon: String, _ text: String, detail: String?, color: Color) -> some View {
@@ -391,7 +398,7 @@ private struct StorePackPanel: View {
     @ViewBuilder
     private var actionButton: some View {
         if item.downloading {
-            DownloadRing(progress: item.installing ? nil : item.progress, percent: item.installing ? nil : item.percent)
+            DownloadRing(progress: item.progress ?? item.decodeProgress, percent: item.percent)
                 .frame(width: MainLayout.playButtonSize, height: MainLayout.playButtonSize)
                 .accessibilityElement()
                 .accessibilityLabel(String(localized: item.installing ? "importing" : "downloading"))

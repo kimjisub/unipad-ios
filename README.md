@@ -597,6 +597,35 @@ home/play screens with isolated offline packs. These overrides compile only in
 Debug or `UNIPAD_RELEASE_TESTS` builds and are absent from store builds. Injected
 responses do not verify an actual store installation or TestFlight receipt.
 
+## Store pack editions
+
+A store pack is first asked for as its MP3 edition, which lies beside the original
+(`/store/<name>.zip`) at `/variants/mp3-192k/<name>.zip`. The server alone decides which
+packs have one; any other pack answers 404 there and its original is received. A broken
+connection retries and resumes the edition under the same rules as an original. The original is
+received instead only when the edition is missing, its retries are used up, or it
+cannot be decoded, stored or read as a pack; cancelling never starts it.
+
+Every MP3 under `sounds` is decoded once into a 16-bit PCM WAV of the same name
+(`Mp3EditionExpander`), at most four at a time and in small blocks, and the keySound lines
+naming it are changed to match, all in the staging folder. The pack that enters the
+library opens and exports as the original does. When the time iOS gives in the background
+runs out, the next sound waits until the app returns; if the app is closed meanwhile, the
+next launch deletes the staging folder. Imported files are never changed.
+
+`Mp3EditionPackTests` compares a whole decoded pack with its original, sound by sound.
+It is skipped unless both archives are named:
+
+```sh
+TEST_RUNNER_UNIPAD_MP3_EDITION_ZIP=<edition.zip> TEST_RUNNER_UNIPAD_ORIGINAL_ZIP=<original.zip> \
+TEST_RUNNER_UNIPAD_EDITION_REPORT=<existing file> \
+  xcodebuild test ... -only-testing:unipadTests/Mp3EditionPackTests
+```
+
+The `pack_import` event of a finished store download also carries `edition` (`mp3`,
+`original`, or `original_after_mp3` when an edition was there but failed) and
+the duration ranges `receive_bucket` and, for `mp3`, `decode_bucket`.
+
 ## Store download completion accounting
 
 Store saves request an opaque receipt independently of the archive transfer and

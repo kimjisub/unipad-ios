@@ -35,6 +35,7 @@ enum UniPackDownloader {
         @MainActor func onError(_ error: Error)
     }
 }
+struct PackInstallReport {}
 @MainActor final class StoreViewModel {
     struct StoreItem {
         let id: String
@@ -47,6 +48,8 @@ enum UniPackDownloader {
         var receivedBytes: Int64 = 0
         var totalBytes: Int64 = 0
         var installing = false
+        var decodedSounds = 0
+        var soundsToDecode = 0
         var installedFolder: URL?
     }
     var storeItems = [StoreItem(id: "pack")]
@@ -58,7 +61,7 @@ enum AppColors { static let orange = "orange", green = "green", red = "red" }
 @MainActor final class UsageAnalytics {
     enum Source { case store }
     static let shared = UsageAnalytics()
-    func packImportSucceeded(source: Source) {}
+    func packImportSucceeded(source: Source, install: PackInstallReport? = nil) {}
     func packImportFailed(source: Source, error: Error) {}
 }
 actor Spy: DownloadAccounting {

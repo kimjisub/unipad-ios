@@ -22,6 +22,9 @@ final class StoreViewModel {
         var totalBytes: Int64 = 0
         /// The file is in and the pack is being unpacked into the library.
         var installing = false
+        /// Sounds decoded while installing, and how many there are; 0 for a pack with none to decode.
+        var decodedSounds = 0
+        var soundsToDecode = 0
         /// Where the pack is in the library, once there.
         var installedFolder: URL?
 
@@ -31,12 +34,22 @@ final class StoreViewModel {
             return min(max(Double(receivedBytes) / Double(totalBytes), 0), 1)
         }
 
-        var percent: Int? { progress.map { Int(($0 * 100).rounded(.down)) } }
+        /// How far the sounds are decoded, from 0 to 1, or nil when none are being decoded.
+        var decodeProgress: Double? {
+            guard downloading, installing, soundsToDecode > 0 else { return nil }
+            return min(max(Double(decodedSounds) / Double(soundsToDecode), 0), 1)
+        }
+
+        /// Of receiving, then of decoding.
+        var percent: Int? { (progress ?? decodeProgress).map { Int(($0 * 100).rounded(.down)) } }
 
         /// A download's state in words, for the row, the panel and VoiceOver.
         var statusText: String? {
             if downloading {
-                if installing { return String(localized: "importing") }
+                if installing {
+                    let importing = String(localized: "importing")
+                    return percent.map { "\(importing) \($0)%" } ?? importing
+                }
                 return percent.map { "\($0)%" } ?? String(localized: "downloading")
             }
             if downloadFailed { return String(localized: "failed") }
@@ -92,18 +105,21 @@ final class StoreViewModel {
     private let makeDownloader: () -> UniPackDownloader
     private let readInstalledPacks: () async -> [String: URL]
     private let reviewRequests: ReviewRequestCoordinator
+    private let mp3Edition: (String) -> String?
 
     init(
         store: (any FirestoreServiceProtocol)? = nil,
         accounting: any DownloadAccounting = DownloadAccountingService.shared,
         reviewRequests: ReviewRequestCoordinator = .shared,
         makeDownloader: @escaping () -> UniPackDownloader = { UniPackDownloader() },
-        readInstalledPacks: (() async -> [String: URL])? = nil
+        readInstalledPacks: (() async -> [String: URL])? = nil,
+        mp3Edition: @escaping (String) -> String? = StorePackEdition.mp3URL(for:)
     ) {
         self.store = store ?? FirebaseManager.shared.firestore
         self.accounting = accounting
         self.reviewRequests = reviewRequests
         self.makeDownloader = makeDownloader
+        self.mp3Edition = mp3Edition
         self.readInstalledPacks = readInstalledPacks ?? {
             await Self.installedPacks(in: WorkspaceManager.shared.downloadWorkspace)
         }
@@ -163,6 +179,8 @@ final class StoreViewModel {
                 item.receivedBytes = known.receivedBytes
                 item.totalBytes = known.totalBytes
                 item.installing = known.installing
+                item.decodedSounds = known.decodedSounds
+                item.soundsToDecode = known.soundsToDecode
                 item.installedFolder = known.installedFolder
             }
             return item
@@ -203,6 +221,8 @@ final class StoreViewModel {
         storeItems[index].installing = false
         storeItems[index].receivedBytes = 0
         storeItems[index].totalBytes = 0
+        storeItems[index].decodedSounds = 0
+        storeItems[index].soundsToDecode = 0
 
         let itemId = item.id
         let title = item.title
@@ -225,6 +245,7 @@ final class StoreViewModel {
                 await downloader.download(
                     title: title,
                     url: resolvedURL,
+                    mp3Edition: mp3Edition(resolvedURL),
                     workspace: workspace,
                     folderName: itemId,
                     preKnownFileSize: fileSize,
@@ -250,6 +271,7 @@ private final class StoreDownloadDelegate: UniPackDownloader.Delegate, @unchecke
     private let itemId: String
     private let accounting: any DownloadAccounting
     private let receipt: Task<DownloadReceipt?, Never>
+    private var report: PackInstallReport?
 
     init(viewModel: StoreViewModel, itemId: String, accounting: any DownloadAccounting, receipt: Task<DownloadReceipt?, Never>) {
         self.accounting = accounting
@@ -265,6 +287,17 @@ private final class StoreDownloadDelegate: UniPackDownloader.Delegate, @unchecke
     }
 
     @MainActor func onInstallStart() {}
+
+    /// The original may follow an MP3 edition that got as far as decoding.
+    @MainActor func onReceiveStart() {
+        updateItem {
+            $0.receivedBytes = 0
+            $0.totalBytes = 0
+            $0.installing = false
+            $0.decodedSounds = 0
+            $0.soundsToDecode = 0
+        }
+    }
 
     @MainActor func onGetFileSize(fileSize: Int64, contentLength: Int64, preKnownFileSize: Int64) {
         updateItem {
@@ -284,6 +317,17 @@ private final class StoreDownloadDelegate: UniPackDownloader.Delegate, @unchecke
         updateItem { $0.installing = true }
     }
 
+    @MainActor func onDecodeProgress(done: Int, total: Int) {
+        updateItem {
+            $0.decodedSounds = done
+            $0.soundsToDecode = total
+        }
+    }
+
+    @MainActor func onInstallReport(_ report: PackInstallReport) {
+        self.report = report
+    }
+
     @MainActor func onInstallComplete(folder: URL) {
         let completion = Date()
         Task { [accounting, receipt, itemId] in
@@ -291,7 +335,7 @@ private final class StoreDownloadDelegate: UniPackDownloader.Delegate, @unchecke
                 await accounting.saved(code: itemId, receipt: receipt, at: completion)
             }
         }
-        UsageAnalytics.shared.packImportSucceeded(source: .store)
+        UsageAnalytics.shared.packImportSucceeded(source: .store, install: report)
         updateItem {
             $0.downloading = false
             $0.installing = false
