@@ -18,7 +18,7 @@ nonisolated struct Mp3EditionExpander: Sendable {
     }
 
     /// Writes the sound in the first file to the second as a WAV.
-    typealias Decode = @Sendable (URL, URL) throws -> Void
+    typealias Decode = @Sendable (URL, URL) async throws -> Void
 
     static let maximumParallelism = 4
 
@@ -46,7 +46,7 @@ nonisolated struct Mp3EditionExpander: Sendable {
                 group.addTask { [decode] in
                     try await beforeEachFile()
                     try Task.checkCancellation()
-                    try decode(sound.mp3, sound.wav)
+                    try await decode(sound.mp3, sound.wav)
                     // Freed at once, so decoding needs little more space than the finished pack.
                     try FileManager.default.removeItem(at: sound.mp3)
                 }

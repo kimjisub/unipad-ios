@@ -245,7 +245,6 @@ struct Mp3EditionDownloadTests {
         let task = Task { await download(recorder, decode: gate.decode) }
         try await waitUntil { gate.started > 0 }
         task.cancel()
-        gate.open()
         await task.value
 
         expectCancelled(recorder)
@@ -335,7 +334,7 @@ struct Mp3EditionDownloadTests {
         let edition = "https://\(editionHost)/pack.zip"
         let vm = StoreViewModel(accounting: accounting, makeDownloader: { [session, stagingRoot] in
             UniPackDownloader(session: session, stagingRoot: stagingRoot, waitBeforeRetry: { _ in }, expander: .init(parallelism: 1) { mp3, wav in
-                try gate.decode(mp3, wav)
+                try await gate.decode(mp3, wav)
                 if fails { throw Mp3EditionExpander.Failure.undecodable(mp3.lastPathComponent) }
             })
         }, mp3Edition: { _ in edition })
@@ -503,7 +502,7 @@ struct Mp3EditionExpanderTests {
 
         try await Mp3EditionExpander(parallelism: asked, decode: { _, wav in
             counts.withLock { $0.now += 1; $0.most = max($0.most, $0.now) }
-            Thread.sleep(forTimeInterval: 0.01)
+            try await Task.sleep(for: .milliseconds(10))
             counts.withLock { $0.now -= 1 }
             try Data().write(to: wav)
         }).expand(root)
@@ -661,29 +660,19 @@ private struct SoundComparison {
     }
 }
 
-/// Holds every decode until opened, then decodes for real.
-private final class DecodeGate: @unchecked Sendable {
-    private let condition = NSCondition()
-    private var isOpen = false
-    private var count = 0
+/// Holds every decode until opened, then decodes for real. It holds no thread meanwhile: there may
+/// be no more of them than sounds decoded at once.
+private final class DecodeGate: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: (isOpen: false, started: 0))
 
-    var started: Int { condition.withLock { count } }
+    var started: Int { state.withLock { $0.started } }
 
-    func open() {
-        condition.withLock {
-            isOpen = true
-            condition.broadcast()
-        }
-    }
+    func open() { state.withLock { $0.isOpen = true } }
 
     var decode: Mp3EditionExpander.Decode {
-        { [self] mp3, wav in
-            condition.withLock {
-                count += 1
-                // Bounded, so a test that fails before opening cannot hold its thread for good.
-                let deadline = Date().addingTimeInterval(30)
-                while !isOpen, condition.wait(until: deadline) {}
-            }
+        { [state] mp3, wav in
+            state.withLock { $0.started += 1 }
+            while !state.withLock({ $0.isOpen }) { try await Task.sleep(for: .milliseconds(5)) }
             try Task.checkCancellation()
             try Mp3WaveWriter.write(mp3, to: wav)
         }
