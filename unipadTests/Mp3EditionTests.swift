@@ -364,6 +364,7 @@ struct Mp3EditionDownloadTests {
     }
 
     @Test func decodedShareIsShownInRowAndPanel() {
+        defer { cleanUp() }
         var item = StoreViewModel.StoreItem(id: "a", title: "a", producerName: "Tests", downloadCount: 0,
                                             isLED: false, isAutoPlay: false, downloaded: false)
         item.downloading = true
@@ -391,6 +392,7 @@ struct Mp3EditionDownloadTests {
         ("", nil),
     ] as [(String, String?)])
     func editionAddressOfAStorePack(original: String, edition: String?) {
+        defer { cleanUp() }
         #expect(StorePackEdition.mp3URL(for: original) == edition)
     }
 
@@ -516,7 +518,6 @@ struct Mp3EditionExpanderTests {
 
     /// The MP3 was encoded from the WAV; the delay and padding its encoder added must be gone.
     @Test func decodedSoundMatchesTheWaveItWasMadeFrom() throws {
-        try write([:])
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { cleanUp() }
         let decoded = root.appending(path: "decoded.wav")
