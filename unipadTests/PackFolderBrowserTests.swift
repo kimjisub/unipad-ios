@@ -471,6 +471,27 @@ struct PackFolderBrowserTests {
         #expect(titles == ["B"])
     }
 
+    @Test func choosingAgainListsEveryPackOfTheList() async throws {
+        defer { cleanUp() }
+        try await library("Alpha", "Beta", "Bravo")
+        let live = try createFolder("Live")
+        folders.open(.all)
+        vm.updateSearchQuery("b")
+        folders.choosePacks()
+        folders.toggle(try itemID("Beta"))
+        folders.askWhereToMoveChosen()
+        folders.choose(.folder(live))
+        try FileManager.default.removeItem(at: workspace.appending(path: "Beta"))
+        folders.confirm()
+        #expect(folders.failure == .outdated)
+
+        folders.chooseAgain()
+        #expect(vm.searchQuery.isEmpty)
+        #expect(folders.selection == .init())
+        while vm.isRefreshing { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(titles == ["Alpha", "Bravo"])
+    }
+
     @Test func unreadableFoldersStillLeaveEveryPackToOpen() async throws {
         defer { cleanUp() }
         try await library("A", "B")

@@ -507,7 +507,8 @@ struct MainView: View {
             .refreshable {
                 vm.refreshList()
             }
-            .onChange(of: vm.scrollToItemId) { _, itemId in
+            // At first too: the pack may be chosen where there is no list, which then opens at it.
+            .onChange(of: vm.scrollToItemId, initial: true) { _, itemId in
                 guard let itemId else { return }
                 vm.listWillScrollItself()
                 withAnimation {

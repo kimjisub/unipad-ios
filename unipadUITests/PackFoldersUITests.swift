@@ -372,6 +372,39 @@ final class PackFoldersUITests: XCTestCase {
         }
     }
 
+    /// The folders and an empty folder have no pack list, so All packs opens at the recent pack
+    /// instead of at its top.
+    @MainActor
+    func testRecentPackIsInViewFromWhereNoPacksAreListed() throws {
+        let list = app.scrollViews["main.packList"]
+        XCTAssertTrue(list.waitForExistence(timeout: 30), "no pack list")
+        for _ in 0..<3 { list.swipeUp() }
+        let last = try XCTUnwrap(Self.packs.filter { row($0).exists }.max { row($0).frame.maxY < row($1).frame.maxY })
+        UITestSupport.playAndReturn(row(last), in: app)
+        openFolders()
+        tap(button("main.folders.all"), "All packs")
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "no pack list")
+        // An iPad shows all eight at once.
+        if !UITestSupport.isPad { XCTAssertFalse(row(last).isHittable, "\(last) is in view without scrolling") }
+
+        openFolders()
+        expectRecentPackInView(last, "recent-from-folders")
+        openFolders()
+        createFolder("Practice")
+        expectRecentPackInView(last, "recent-from-empty-folder")
+    }
+
+    @MainActor
+    private func expectRecentPackInView(_ title: String, _ step: String) {
+        XCTAssertFalse(app.scrollViews["main.packList"].exists, "\(step): packs are listed already")
+        tap(button("main.recentPack"), "recent pack")
+        expectTitle("All packs")
+        XCTAssertEqual(app.staticTexts["main.pack.title"].label, title)
+        let isInView = UITestSupport.waitUntilHittable(row(title), timeout: 5)
+        UITestSupport.attachScreenshot(step, to: self)
+        XCTAssertTrue(isInView, "\(step): \(title) is chosen but out of sight")
+    }
+
     /// An import made while a folder is open lands in Unfiled, which then shows it and offers the move.
     @MainActor
     func testImportLandsInUnfiled() throws {

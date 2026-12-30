@@ -472,12 +472,13 @@ final class PackFolderBrowser {
         open(.all)
     }
 
-    /// Starts over from the packs and folders as they are now, with nothing ticked.
+    /// Starts over from the packs and folders as they are now, with nothing ticked and no search.
     func chooseAgain() {
         failure = nil
         dialogs = []
         leaveMissingPlace()
         if location != .overview { choosePacks() }
+        onListChange?(true)
     }
 
     // MARK: - Notices
