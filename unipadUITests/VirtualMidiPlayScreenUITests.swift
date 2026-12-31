@@ -10,6 +10,9 @@ import XCTest
 final class VirtualMidiPlayScreenUITests: XCTestCase {
     private let app = XCUIApplication()
     private var device: VirtualMidiDevice!
+    /// Where this test's messages start. Every test of a run shares one log, and an earlier
+    /// test's controller can end with lights on at notes this one never uses.
+    private var firstMessage = 0
     private var grid: XCUIElement { app.otherElements["playPadGrid"] }
 
     override func setUpWithError() throws {
@@ -276,6 +279,7 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
         device name: String, additionalDevices: [String] = [], connectedAs driver: String, picture: String,
         archive: String? = nil, packTitle: String = "Virtual MIDI"
     ) throws -> PadPixels {
+        firstMessage = try deviceMessages().count
         try device.run("open \(name)")
         for name in additionalDevices { try device.run("add \(name)") }
         if let archive {
@@ -315,7 +319,8 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     /// The lights the controller shows once messages stop arriving, as "status note color". Later
     /// messages replace earlier ones, so a light that was cleared and not sent again is missing.
-    private func settledDeviceLights(from start: Int = 0) throws -> Set<String> {
+    /// Counts from this test's first message, or from `start`.
+    private func settledDeviceLights(from start: Int? = nil) throws -> Set<String> {
         let deadline = Date().addingTimeInterval(10)
         var messages = try deviceMessages()
         var lastArrival = Date()
@@ -327,7 +332,7 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
         }
         var colors: [String: String] = [:]
         // Mode messages are logged too; lights are notes and control changes.
-        for message in messages.dropFirst(start) where message.hasPrefix("9") || message.hasPrefix("B") {
+        for message in messages.dropFirst(start ?? firstMessage) where message.hasPrefix("9") || message.hasPrefix("B") {
             colors[String(message.prefix(5))] = String(message.suffix(2))
         }
         return Set(colors.filter { $0.value != "00" }.map { "\($0.key) \($0.value)" })
