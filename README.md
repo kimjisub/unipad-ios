@@ -606,10 +606,14 @@ responses do not verify an actual store installation or TestFlight receipt.
 
 A store pack is first asked for as its MP3 edition, which lies beside the original
 (`/store/<name>.zip`) at `/variants/mp3-192k/<name>.zip`. The server alone decides which
-packs have one; any other pack answers 404 there and its original is received. A broken
-connection retries and resumes the edition under the same rules as an original. The original is
-received instead only when the edition is missing, its retries are used up, or it
+packs have one; any other pack answers 404 there and its original is received. The original is
+received instead only when the edition is missing, the server fails to send it, or it
 cannot be decoded, stored or read as a pack; cancelling never starts it.
+
+A lost connection keeps what was received, of an edition as of an original, and the same file is
+asked for from there after 1, 2, 4 and then every 5 seconds, or as soon as the network is back.
+After about 60 seconds without a new byte the download fails; a lost edition does not start the
+original, which would need the same connection. Time iOS keeps the app suspended does not count.
 
 Every MP3 under `sounds` is decoded once into a 16-bit PCM WAV of the same name
 (`Mp3EditionExpander`), at most four at a time and in small blocks, and the keySound lines

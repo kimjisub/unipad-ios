@@ -45,7 +45,7 @@ actor UniPackDownloader {
     private let importer = UniPackImporter()
     private let session: URLSession
     private let stagingRoot: URL
-    private let waitBeforeRetry: @Sendable (Duration) async throws -> Void
+    private let retryTime: DownloadRetryTime
     private let expander: Mp3EditionExpander
     private let backgroundTime: BackgroundTime
 
@@ -62,13 +62,13 @@ actor UniPackDownloader {
     init(
         session: URLSession = downloadSession,
         stagingRoot: URL = UniPackStaging.defaultRoot,
-        waitBeforeRetry: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        retryTime: DownloadRetryTime = .system,
         expander: Mp3EditionExpander = Mp3EditionExpander(),
         backgroundTime: BackgroundTime = .system
     ) {
         self.session = session
         self.stagingRoot = stagingRoot
-        self.waitBeforeRetry = waitBeforeRetry
+        self.retryTime = retryTime
         self.expander = expander
         self.backgroundTime = backgroundTime
     }
@@ -76,7 +76,7 @@ actor UniPackDownloader {
     /// Receives a pack and adds it to `workspace`. With `mp3Edition`, that smaller edition is
     /// received first, under the same retry and resume rules as any pack, and its sounds are decoded
     /// to WAV. Only when that cannot be done is everything it left removed and `url` received.
-    /// Cancelling ends the whole download.
+    /// Cancelling, or a connection that stays lost, ends the whole download.
     func download(
         title: String,
         url: String,
@@ -87,7 +87,7 @@ actor UniPackDownloader {
         delegate: Delegate?
     ) async {
         await delegate?.onInstallStart()
-        let background = await DownloadBackgroundExecution(backgroundTime)
+        let background = await DownloadBackgroundExecution(backgroundTime, now: retryTime.now)
 
         // The archive and the unpacked pack stay in a staging folder until the pack is complete, so
         // neither a failure nor the app being killed leaves a partial pack in the library.
@@ -109,7 +109,8 @@ actor UniPackDownloader {
                     report.edition = .mp3
                 } catch {
                     try Task.checkCancellation()
-                    if error.isUsageCancellation { throw error }
+                    // The original would need the connection that stayed lost.
+                    if error.isUsageCancellation || Self.isConnectionLoss(error) { throw error }
                     if case DownloadError.httpError(statusCode: 404) = error {
                         logger.info("No MP3 edition; receiving the original")
                     } else {
@@ -207,6 +208,13 @@ actor UniPackDownloader {
 
     // MARK: - Download with Progress
 
+    /// How long a lost connection is tried again without receiving anything new.
+    private static let retryWindow: Duration = .seconds(60)
+    private static let longestRetryGap: Duration = .seconds(5)
+    /// A connection silent for this many seconds counts as lost. The system's 60 would use up the
+    /// whole window in one try.
+    private static let silenceLimit: TimeInterval = 20
+
     private func downloadWithProgress(
         from url: URL,
         to destination: URL,
@@ -216,10 +224,15 @@ actor UniPackDownloader {
     ) async throws -> Int64 {
         var resume: DownloadFileWriter.Resume?
         var retries = 0
+        // Bytes received again after starting over are not new, so a server that always breaks off
+        // at the same place does not keep the download going forever.
+        var furthest: Int64 = 0
+        var lastProgress = retryTime.now()
         while true {
             try Task.checkCancellation()
-            try await background.prepareForAttempt()
-            var request = URLRequest(url: url)
+            let away = try await background.prepareForAttempt()
+            lastProgress = min(lastProgress + away, retryTime.now())
+            var request = URLRequest(url: url, timeoutInterval: Self.silenceLimit)
             // Range offsets refer to the stored representation, never a transparently decoded body.
             request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
             if let resume {
@@ -236,6 +249,11 @@ actor UniPackDownloader {
             do {
                 var prevPercent = -1
                 for try await progress in writer.progress {
+                    if progress.received > furthest {
+                        furthest = progress.received
+                        lastProgress = retryTime.now()
+                        retries = 0
+                    }
                     let fileSize = max(progress.expected, preKnownFileSize)
                     guard fileSize > 0 else { continue }
                     let percent = min(100, Int(Double(progress.received) / Double(fileSize) * 100))
@@ -255,23 +273,27 @@ actor UniPackDownloader {
                 await writer.waitUntilComplete()
                 await background.track(nil)
                 try Task.checkCancellation()
-                let expired = await background.expired
-                let failure = expired && (error as? URLError)?.code == .cancelled
+                let expiredAt = await background.expiredAt
+                let failure = expiredAt != nil && (error as? URLError)?.code == .cancelled
                     ? URLError(.networkConnectionLost) : error
-                guard retries < 3, Self.isRetryable(failure) else { throw failure }
+                let left = Self.retryWindow - lastProgress.duration(to: expiredAt ?? retryTime.now())
+                guard left > .zero, Self.isConnectionLoss(failure) else { throw failure }
                 resume = writer.resumeState
-                let delay = 1 << retries
+                let gap = min(.seconds(1 << min(retries, 3)), Self.longestRetryGap)
                 retries += 1
-                try await waitBeforeRetry(.seconds(delay))
+                // The last try comes when the window ends.
+                try await retryTime.wait(min(gap, left))
             }
         }
     }
 
-    private static func isRetryable(_ error: Error) -> Bool {
+    /// Whether the connection failed, as opposed to a server that answered or cannot be trusted.
+    private static func isConnectionLoss(_ error: Error) -> Bool {
         guard let error = error as? URLError else { return false }
         switch error.code {
         case .timedOut, .networkConnectionLost, .notConnectedToInternet,
-             .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
+             .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+             .dataNotAllowed, .internationalRoamingOff, .callIsActive:
             return true
         default:
             return false
@@ -307,43 +329,49 @@ nonisolated struct BackgroundTime: Sendable {
 }
 
 /// Owns a short background assertion for one download. Expiration stops its connection, then the
-/// normal retry loop waits for the foreground without spending the remaining attempts offscreen.
+/// normal retry loop waits for the foreground without spending its time offscreen.
 /// Decoding waits there too before its next sound.
 @MainActor
 private final class DownloadBackgroundExecution {
     private let time: BackgroundTime
+    private let now: @Sendable () -> ContinuousClock.Instant
     private var identifier: Int?
     private var task: URLSessionTask?
-    private(set) var expired = false
+    /// When the time given ran out; nil while the app may work.
+    private(set) var expiredAt: ContinuousClock.Instant?
 
-    init(_ time: BackgroundTime) {
+    init(_ time: BackgroundTime, now: @escaping @Sendable () -> ContinuousClock.Instant) {
         self.time = time
+        self.now = now
         begin()
     }
 
     private func begin() {
-        expired = false
+        expiredAt = nil
         identifier = time.begin { [weak self] in
             guard let self else { return }
-            self.expired = true
+            self.expiredAt = self.now()
             self.task?.cancel()
             self.end()
         }
     }
 
-    func prepareForAttempt() async throws {
-        guard expired else { return }
+    /// Returns how long the app could not work since its time ran out, or zero.
+    @discardableResult
+    func prepareForAttempt() async throws -> Duration {
+        guard let expiredAt else { return .zero }
         while time.isInBackground() {
             try await Task.sleep(for: .milliseconds(100))
         }
         try Task.checkCancellation()
         // Sounds decoded side by side wait here together; the first one back asks for all.
-        if expired { begin() }
+        if self.expiredAt != nil { begin() }
+        return expiredAt.duration(to: now())
     }
 
     func track(_ task: URLSessionTask?) {
         self.task = task
-        if expired { task?.cancel() }
+        if expiredAt != nil { task?.cancel() }
     }
 
     func end() {

@@ -24,7 +24,7 @@ nonisolated struct PackInstallReport: Equatable, Sendable {
         case mp3
         /// Also when the server has no MP3 edition of the pack.
         case original
-        /// The MP3 edition was there but could not be received, decoded or stored.
+        /// The server failed to send the MP3 edition, or it could not be decoded or stored.
         case originalAfterMp3 = "original_after_mp3"
     }
 

@@ -62,10 +62,11 @@ struct Mp3EditionDownloadTests {
     private func download(
         _ recorder: EditionRecorder,
         decode: Mp3EditionExpander.Decode? = nil,
-        backgroundTime: BackgroundTime = .system
+        backgroundTime: BackgroundTime = .system,
+        retryTime: FakeRetryTime = FakeRetryTime()
     ) async {
         let expander = decode.map { Mp3EditionExpander(decode: $0) } ?? Mp3EditionExpander()
-        await UniPackDownloader(session: session, stagingRoot: stagingRoot, waitBeforeRetry: { _ in },
+        await UniPackDownloader(session: session, stagingRoot: stagingRoot, retryTime: retryTime.time,
                                 expander: expander, backgroundTime: backgroundTime).download(
             title: "pack", url: "https://\(originalHost)/pack.zip", mp3Edition: "https://\(editionHost)/pack.zip",
             workspace: workspace, folderName: "pack", preKnownFileSize: 1_000_000, delegate: recorder
@@ -153,6 +154,161 @@ struct Mp3EditionDownloadTests {
         #expect(recorder.report?.edition == .mp3)
     }
 
+    // MARK: - Losing the connection
+
+    private static let noConnection = StubURLProtocol.Script(status: 200, chunks: [], failure: URLError(.notConnectedToInternet),
+                                                             failureBeforeResponse: true)
+
+    /// Sends the bytes of `zip` in `range` to a request for all from its start; the connection is
+    /// lost after them unless they reach the end.
+    private static func part(of zip: Data, _ range: Range<Int>) -> StubURLProtocol.Script {
+        let resumed = range.lowerBound > 0
+        var headers = ["Accept-Ranges": "bytes", "ETag": "\"one\""]
+        if resumed { headers["Content-Range"] = "bytes \(range.lowerBound)-\(zip.count - 1)/\(zip.count)" }
+        return .init(status: resumed ? 206 : 200, chunks: [zip.subdata(in: range)], contentLength: zip.count - range.lowerBound,
+                     failure: range.upperBound < zip.count ? URLError(.networkConnectionLost) : nil, headers: headers)
+    }
+
+    private func editionRanges() -> [String?] {
+        StubURLProtocol.requests(host: editionHost).map { $0.value(forHTTPHeaderField: "Range") }
+    }
+
+    /// No try in the first 10 seconds finds a network.
+    @Test func tenSecondLossResumesTheEdition() async throws {
+        defer { cleanUp() }
+        let zip = try Self.editionZip(), split = 8192
+        StubURLProtocol.register(host: editionHost, scripts: [Self.part(of: zip, 0..<split)]
+            + Array(repeating: Self.noConnection, count: 3) + [Self.part(of: zip, split..<zip.count)])
+        let recorder = EditionRecorder(), retryTime = FakeRetryTime()
+
+        await download(recorder, retryTime: retryTime)
+
+        #expect(recorder.errors.isEmpty)
+        #expect(try title() == "Edition")
+        #expect(retryTime.waits == [.seconds(1), .seconds(2), .seconds(4), .seconds(5)])
+        #expect(editionRanges() == [nil] + Array(repeating: "bytes=\(split)-", count: 4))
+        #expect(StubURLProtocol.requests(host: originalHost).isEmpty)
+        #expect(recorder.report?.edition == .mp3)
+        #expect(recorder.installs == 1)
+        #expect(recorder.starts == 1)
+        #expect(recorder.percents == recorder.percents.sorted(), "progress went back while waiting")
+    }
+
+    @Test func lossPastTheWindowFailsWithoutAskingForTheOriginal() async throws {
+        defer { cleanUp() }
+        let zip = try Self.editionZip()
+        StubURLProtocol.register(host: editionHost, scripts: [Self.part(of: zip, 0..<8192), Self.noConnection])
+        let recorder = EditionRecorder(), retryTime = FakeRetryTime()
+
+        await download(recorder, retryTime: retryTime)
+
+        #expect(retryTime.waits == FakeRetryTime.wholeWindow)
+        expectLost(recorder)
+    }
+
+    /// Two losses of 57 seconds each, together longer than one window.
+    @Test func newBytesStartTheWindowAgain() async throws {
+        defer { cleanUp() }
+        let zip = try Self.editionZip(), first = 8192, second = 16384
+        let loss = Array(repeating: Self.noConnection, count: 12)
+        StubURLProtocol.register(host: editionHost, scripts: [Self.part(of: zip, 0..<first)] + loss
+            + [Self.part(of: zip, first..<second)] + loss + [Self.part(of: zip, second..<zip.count)])
+        let recorder = EditionRecorder(), retryTime = FakeRetryTime()
+
+        await download(recorder, retryTime: retryTime)
+
+        #expect(recorder.errors.isEmpty)
+        #expect(try title() == "Edition")
+        let waits = Array(FakeRetryTime.wholeWindow.dropLast())
+        #expect(retryTime.waits == waits + waits)
+        #expect(editionRanges().last == "bytes=\(second)-")
+        #expect(StubURLProtocol.requests(host: originalHost).isEmpty)
+    }
+
+    /// The app is suspended for an hour while it receives. On return the edition is resumed or,
+    /// with the connection still lost, tried for a whole window before it fails.
+    @Test(arguments: [true, false])
+    func timeSuspendedInTheBackgroundIsNotCounted(connectionIsBack: Bool) async throws {
+        defer { cleanUp() }
+        let zip = try Self.editionZip(), split = 8192
+        var received = Self.part(of: zip, 0..<split)
+        received.stallsAfterChunks = true
+        StubURLProtocol.register(host: editionHost, scripts: [received, Self.noConnection]
+            + (connectionIsBack ? [Self.part(of: zip, split..<zip.count)] : []))
+        let app = FakeApp(), recorder = EditionRecorder(), retryTime = FakeRetryTime()
+        let task = Task { await download(recorder, backgroundTime: app.time, retryTime: retryTime) }
+        try await waitUntil { !recorder.percents.isEmpty }
+
+        app.isInBackground = true
+        app.expire()
+        try await waitUntil { !retryTime.waits.isEmpty }
+        retryTime.advance(by: .seconds(3600))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(editionRanges() == [nil], "a connection was tried without time to use it")
+        app.isInBackground = false
+        await task.value
+
+        #expect(app.running.isEmpty)
+        if connectionIsBack {
+            #expect(recorder.errors.isEmpty)
+            #expect(try title() == "Edition")
+            #expect(editionRanges().last == "bytes=\(split)-")
+            #expect(StubURLProtocol.requests(host: originalHost).isEmpty)
+        } else {
+            // The first wait passed while the app was away.
+            #expect(retryTime.waits.dropFirst().reduce(.zero, +) == .seconds(60))
+            expectLost(recorder)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func cancellingWhileWaitingEndsTheDownloadAtOnce(inBackground: Bool) async throws {
+        defer { cleanUp() }
+        var received = Self.part(of: try Self.editionZip(), 0..<8192)
+        received.stallsAfterChunks = inBackground
+        StubURLProtocol.register(host: editionHost, received)
+        let app = FakeApp(), recorder = EditionRecorder(), retryTime = FakeRetryTime(holds: !inBackground)
+        let task = Task { await download(recorder, backgroundTime: app.time, retryTime: retryTime) }
+        if inBackground {
+            try await waitUntil { !recorder.percents.isEmpty }
+            app.isInBackground = true
+            app.expire()
+        }
+        try await waitUntil { !retryTime.waits.isEmpty }
+
+        task.cancel()
+        await task.value
+
+        expectCancelled(recorder)
+        #expect(StubURLProtocol.requests(host: editionHost).count == 1)
+    }
+
+    @Test func originalHasTheSameWindow() async throws {
+        defer { cleanUp() }
+        let zip = Self.originalZip, split = 4096
+        StubURLProtocol.register(host: editionHost, .init(status: 404, chunks: []))
+        StubURLProtocol.register(host: originalHost, scripts: [Self.part(of: zip, 0..<split)]
+            + Array(repeating: Self.noConnection, count: 12) + [Self.part(of: zip, split..<zip.count)])
+        let recorder = EditionRecorder(), retryTime = FakeRetryTime()
+
+        await download(recorder, retryTime: retryTime)
+
+        #expect(recorder.errors.isEmpty)
+        #expect(try title() == "Original")
+        #expect(retryTime.waits == Array(FakeRetryTime.wholeWindow.dropLast()))
+        #expect(StubURLProtocol.requests(host: originalHost).last?.value(forHTTPHeaderField: "Range") == "bytes=\(split)-")
+        #expect(recorder.report?.edition == .original)
+        #expect(recorder.installs == 1)
+    }
+
+    private func expectLost(_ recorder: EditionRecorder) {
+        #expect(recorder.errors.map { ($0 as? URLError)?.code } == [.notConnectedToInternet])
+        #expect(recorder.installs == 0)
+        #expect(StubURLProtocol.requests(host: originalHost).isEmpty)
+        #expect(contents(workspace).isEmpty)
+        #expect(contents(stagingRoot).isEmpty)
+    }
+
     // MARK: - Falling back to the original
 
     @Test func missingEditionIsAskedForOnceAndTheOriginalInstalled() async throws {
@@ -166,15 +322,16 @@ struct Mp3EditionDownloadTests {
         #expect(StubURLProtocol.requests(host: editionHost).count == 1)
     }
 
-    @Test func editionWhoseRetriesRunOutGivesWayToTheOriginal() async throws {
+    @Test func editionTheServerFailsToSendGivesWayToTheOriginal() async throws {
         defer { cleanUp() }
-        StubURLProtocol.register(host: editionHost, .init(status: 200, chunks: [], failure: URLError(.networkConnectionLost)))
-        let recorder = EditionRecorder()
+        StubURLProtocol.register(host: editionHost, .init(status: 503, chunks: []))
+        let recorder = EditionRecorder(), retryTime = FakeRetryTime()
 
-        await download(recorder)
+        await download(recorder, retryTime: retryTime)
 
         try expectInstalledOriginal(recorder, as: .originalAfterMp3)
-        #expect(StubURLProtocol.requests(host: editionHost).count == 4, "the edition has the retries an original has")
+        #expect(StubURLProtocol.requests(host: editionHost).count == 1, "the edition has the tries an original has")
+        #expect(retryTime.waits.isEmpty)
     }
 
     /// The third sound fails after others were stored: with a decoder error, or with no space left.
@@ -333,7 +490,7 @@ struct Mp3EditionDownloadTests {
         let id = "mp3-edition-\(UUID().uuidString)"
         let edition = "https://\(editionHost)/pack.zip"
         let vm = StoreViewModel(accounting: accounting, makeDownloader: { [session, stagingRoot] in
-            UniPackDownloader(session: session, stagingRoot: stagingRoot, waitBeforeRetry: { _ in }, expander: .init(parallelism: 1) { mp3, wav in
+            UniPackDownloader(session: session, stagingRoot: stagingRoot, retryTime: FakeRetryTime().time, expander: .init(parallelism: 1) { mp3, wav in
                 try await gate.decode(mp3, wav)
                 if fails { throw Mp3EditionExpander.Failure.undecodable(mp3.lastPathComponent) }
             })
