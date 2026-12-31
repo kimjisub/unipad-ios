@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>folder_count %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Pack</string>
+			<key>other</key>
+			<string>%lld Packs</string>
+		</dict>
+	</dict>
+	<key>folder_packs %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Pack</string>
+			<key>other</key>
+			<string>%lld Packs</string>
+		</dict>
+	</dict>
+	<key>folder_chosen_packs %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ausgewähltes Pack</string>
+			<key>other</key>
+			<string>%lld ausgewählte Packs</string>
+		</dict>
+	</dict>
+	<key>folder_moved %lld %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld Pack nach %2$@ verschoben</string>
+			<key>other</key>
+			<string>%1$lld Packs nach %2$@ verschoben</string>
+		</dict>
+	</dict>
+	<key>folder_deleted_kept %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Ordner gelöscht · %lld Pack ist jetzt ohne Ordner</string>
+			<key>other</key>
+			<string>Ordner gelöscht · %lld Packs sind jetzt ohne Ordner</string>
+		</dict>
+	</dict>
+	<key>folder_restored %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Pack wiederhergestellt</string>
+			<key>other</key>
+			<string>%lld Packs wiederhergestellt</string>
+		</dict>
+	</dict>
+	<key>folder_unverified %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Ordner für %lld Pack erneut wählen</string>
+			<key>other</key>
+			<string>Ordner für %lld Packs erneut wählen</string>
+		</dict>
+	</dict>
+	<key>folder_restored_kept %lld %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@packs@ · %2$#@kept@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Pack wiederhergestellt</string>
+			<key>other</key>
+			<string>%lld Packs wiederhergestellt</string>
+		</dict>
+		<key>kept</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld verschobenes Pack bleibt in seinem Ordner</string>
+			<key>other</key>
+			<string>%lld verschobene Packs bleiben in ihren Ordnern</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

@@ -66,5 +66,144 @@
 			<string>%lld sounds</string>
 		</dict>
 	</dict>
+	<key>folder_count %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_packs %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_chosen_packs %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld selected pack</string>
+			<key>other</key>
+			<string>%lld selected packs</string>
+		</dict>
+	</dict>
+	<key>folder_moved %lld %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Moved %1$#@packs@ to %2$@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_deleted_kept %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Folder deleted · %#@packs@ kept in Unfiled</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_restored %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Restored %#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_restored_kept %lld %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Restored %1$#@packs@ · %2$#@kept@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+		<key>kept</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld moved pack kept in its current folder</string>
+			<key>other</key>
+			<string>%lld moved packs kept in their current folders</string>
+		</dict>
+	</dict>
+	<key>folder_unverified %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Choose folders again for %#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

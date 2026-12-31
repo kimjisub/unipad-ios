@@ -69,6 +69,15 @@
             "name": "PackDeletionTests"
           },
           {
+            "name": "PackFolderNameTests"
+          },
+          {
+            "name": "PackFolderStoreTests"
+          },
+          {
+            "name": "PackFolderBrowserTests"
+          },
+          {
             "name": "LocalizationBundleTests"
           },
           {
@@ -168,6 +177,9 @@
           },
           {
             "name": "PackDeletionUITests"
+          },
+          {
+            "name": "PackFoldersUITests"
           },
           {
             "name": "PlayChainLayoutTests"

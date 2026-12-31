@@ -65,8 +65,9 @@ final class HomePreviewUITests: XCTestCase {
         title.tap()
         let preview = app.buttons["main.pack.preview"]
         expect(preview, label: "Stop preview", "choosing a pack starts its preview")
-        XCTAssertGreaterThanOrEqual(preview.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(preview.frame.height, 44)
+        // A fixed 44-point button can read as 43.99999999999997 where its row starts at a fraction.
+        XCTAssertGreaterThanOrEqual(preview.frame.width, 44 - 1e-9)
+        XCTAssertGreaterThanOrEqual(preview.frame.height, 44 - 1e-9)
         XCTAssertLessThanOrEqual(title.frame.maxX, preview.frame.minX,
                                  "the preview button overlaps the pack title")
         UITestSupport.attachScreenshot("preview-library-before-tabs", to: self)

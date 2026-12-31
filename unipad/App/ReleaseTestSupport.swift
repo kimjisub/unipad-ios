@@ -70,6 +70,19 @@ nonisolated enum ReleaseTestSupport {
                                                   ("Spring", "봄날", "방탄소년단")] {
                     try makePack(at: library.appendingPathComponent(folder), title: title, producer: producer)
                 }
+            case "folders":
+                for (title, hasLed, hasAutoPlay) in [
+                    ("Pulse Study", true, true), ("Night Session", true, true), ("Warm Up", false, false),
+                    ("Quiet Pattern", true, true), ("Morning Loop", true, true), ("Soft Steps", true, true),
+                    ("Blue Hour", true, false), ("First Set", false, false),
+                ] {
+                    let pack = library.appendingPathComponent(title)
+                    try makePack(at: pack, title: title, producer: "UniPad")
+                    try "on 1 1\ndelay 500\noff 1 1\non 1 2\ndelay 500\noff 1 2\n"
+                        .write(to: pack.appendingPathComponent("autoPlay"), atomically: true, encoding: .utf8)
+                    if !hasLed { try fm.removeItem(at: pack.appendingPathComponent("keyLed")) }
+                    if !hasAutoPlay { try fm.removeItem(at: pack.appendingPathComponent("autoPlay")) }
+                }
             case "play-usage":
                 let pack = library.appendingPathComponent("PlayUsage")
                 try makePack(at: pack, title: "First Input Fixture", producer: "Tester")

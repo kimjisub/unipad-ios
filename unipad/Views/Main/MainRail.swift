@@ -113,7 +113,7 @@ struct MainRail: View {
                 sortMenu
             }
 
-            RailButton(icon: "folder", label: String(localized: "guide_import_external"), action: onImport)
+            RailButton(icon: "square.and.arrow.down", label: String(localized: "guide_import_external"), action: onImport)
                 .accessibilityIdentifier("main.rail.import")
         }
     }

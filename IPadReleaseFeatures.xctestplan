@@ -66,6 +66,9 @@
             "name": "PackDeletionUITests"
           },
           {
+            "name": "PackFoldersUITests"
+          },
+          {
             "name": "PlayChainLayoutTests"
           },
           {

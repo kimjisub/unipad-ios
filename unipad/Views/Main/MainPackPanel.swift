@@ -6,6 +6,8 @@ struct MainPackPanel: View {
     let isNarrow: Bool
     var onBookmarkToggle: () -> Void
     var onDelete: () -> Void
+    var onMoveToFolder: () -> Void
+    var onChoosePacks: () -> Void
     var onYouTube: () -> Void
     var onWebsite: (() -> Void)?
     var onPlay: () -> Void
@@ -251,6 +253,14 @@ struct MainPackPanel: View {
                     Label("YouTube", systemImage: "play.rectangle")
                 }
             }
+            Button(action: onMoveToFolder) {
+                Label(String(localized: "folder_move"), systemImage: "folder")
+            }
+            .accessibilityIdentifier("main.pack.move")
+            Button(action: onChoosePacks) {
+                Label(String(localized: "folder_choose"), systemImage: "checkmark.square")
+            }
+            .accessibilityIdentifier("main.pack.choose")
             if let onWebsite {
                 Button(action: onWebsite) {
                     Label(String(localized: "website"), systemImage: "globe")

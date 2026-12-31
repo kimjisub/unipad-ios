@@ -195,6 +195,20 @@ final class WindowControlsBackButtonTests: XCTestCase {
         XCTContext.runActivity(named: "store: \(chevrons.count) back chevrons in the tree, touchable at \(touchable)") { _ in }
         XCTAssertTrue(touchable.isEmpty, "the store tab draws a back chevron at \(touchable)")
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back from the store")
+        touchWayToFolders(upright: upright)
+    }
+
+    /// The pack list's own chevron, which leads up to the folders.
+    private func touchWayToFolders(upright: Bool) {
+        let folders = app.buttons["main.folder.back"]
+        for (edge, offset) in Self.chevronTouches {
+            XCTAssertTrue(folders.waitForExistence(timeout: 5), "the pack list has no way to the folders")
+            screenOrigin.withOffset(screenPoint(of: folders, offset: offset, upright: upright)).tap()
+            let opened = app.buttons["main.folders.create"].waitForExistence(timeout: 5)
+            UITestSupport.attachScreenshot("folders-\(upright ? "upright" : "landscape")-\(edge)", to: self)
+            XCTAssertTrue(opened, "the \(edge) of the chevron to the folders did not respond to a touch")
+            app.buttons["main.folders.all"].tap()
+        }
     }
 
     /// Compares snapshot frames, which stay in the app's own coordinates when the iPad is upright.

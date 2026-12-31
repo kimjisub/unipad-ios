@@ -294,6 +294,7 @@ servers: features marked "fixture" below are checked against them by hand.
 | Feature | Checked by | Not checked on a simulator |
 | --- | --- | --- |
 | Launch, empty and filled pack list, Settings and back | `HomeCardVisibilityTests`, `HomeSettingsEntryTests`, `SettingsBackNavigationTests`, `MainListReadTests` | |
+| Pack folders: create, move, search, rename, delete and undo, relaunch, a folder record that cannot be saved or read | `PackFoldersUITests`, `PackFolderStoreTests`, `PackFolderBrowserTests`, `PackFolderNameTests` | |
 | Import from a file, the result, opening the pack; share codes are retired, and an old share-code link leaves home as it is without a request | `ExternalFileImportTests`, `ImportResultDialogFlowTests`, `FirstPackGuideTests`, `RetiredShareLinkTests`, `AppRouterDeepLinkTests`, importer unit tests | Another app opening a `unipad://` link |
 | Pad sound requests, `keyLed` lights, chain changes, several fingers | `MultiTouchPlayTests`, `MultiTouchPlayUITests`, `PlayChainLayoutTests`, `ChainReleaseTests`, `ChainReleaseUITests`, `LedRunnerTests`, `PlaybackStopTests` | Audible sound and touch latency; several real fingers on screen (synthetic input only) |
 | Autoplay start, pause, resume and stop; practice modes | `ReleaseFeatureUITests`, `AutoPlayRelaunchUITests`, `PlaybackStopUITests`, `AutoPlayRunnerTests`, `AutoPlayRelaunchTests`, `StepReturnAutoplayTests` | |
@@ -534,6 +535,10 @@ physical USB, hardware latency, or models other than MK2.
   `content/docs/en/theme.mdx` and `content/docs/ko/theme.mdx` in
   [kimjisub/unipad.io](https://github.com/kimjisub/unipad.io).
 - `unipad/Database`: SwiftData models for saved unipacks
+- `unipad/Services/PackFolders`: The library's folders, kept in one JSON file in Application
+  Support (`PackFolders/organization.json`). Pack files never move or change for a folder. A
+  pack keeps its folder only while the same directory (file number and creation time) is at the
+  same path; any other install starts in Unfiled. A record that cannot be read is left as it is.
 - `unipad/Views`: UI screens (grid player, store, settings, theme picker, midi picker)
 
 ## License
