@@ -15,7 +15,7 @@
       "UniPackArchiveLayoutTests/finderMetadataBesideThePackIsIgnored()",
       "UniPackArchiveLayoutTests/aFolderWithoutInfoBesideThePackIsIgnored()",
       "UniPackArchiveLayoutTests/aPackAtTheTopKeepsItsOwnFolders()",
-      "UniPackArchiveLayoutTests/twoPacksInOneArchiveAreNotGuessed()",
+      "UniPackArchiveLayoutTests/twoPacksInOneArchiveAreRefusedAsMultiplePacks(first:second:)",
       "ExternalFileImportTests/testPackFolderBesideAReadmeImports()"
     ],
     "expectation": "One pack imports through wrappers, adjacent files and metadata; ambiguity is rejected; external file route imports."

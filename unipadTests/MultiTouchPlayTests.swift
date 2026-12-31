@@ -1,4 +1,5 @@
 import AVFoundation
+import SwiftUI
 import XCTest
 @testable import unipad
 
@@ -8,7 +9,8 @@ import XCTest
 /// `input` block arrive together, as one touch event delivers them. Every pad loops its silent
 /// sample forever, so a sound still playing after its finger lifted is a repeat that never stops.
 /// Synthetic input only: no physical finger, and no claim that the samples were heard.
-/// Chain changes under a held finger (case H) are covered by ChainReleaseTests.
+/// Chain changes under a held pad (case H) are covered by ChainReleaseTests; a held chain button is
+/// covered here, on the play screen's own chain buttons.
 @MainActor
 final class MultiTouchPlayTests: XCTestCase {
     nonisolated struct Pad: Hashable, Comparable, CustomStringConvertible {
@@ -21,10 +23,14 @@ final class MultiTouchPlayTests: XCTestCase {
 
     nonisolated private final class StartsPack: UniPackFolder {
         private let lock = NSLock()
-        private var starts: [Pad] = []
-        var started: [Pad] { lock.withLock { starts } }
+        private var starts: [(pad: Pad, file: String)] = []
+        var started: [Pad] { lock.withLock { starts.map(\.pad) } }
+        /// The sound file of every start, in start order.
+        var startedFiles: [String] { lock.withLock { starts.map(\.file) } }
         override func soundPush(c: Int, x: Int, y: Int) {
-            if super.soundGet(c: c, x: x, y: y) != nil { lock.withLock { starts.append(Pad(x, y)) } }
+            if let sound = super.soundGet(c: c, x: x, y: y) {
+                lock.withLock { starts.append((Pad(x, y), sound.file.lastPathComponent)) }
+            }
             super.soundPush(c: c, x: x, y: y)
         }
     }
@@ -35,7 +41,7 @@ final class MultiTouchPlayTests: XCTestCase {
         static let cell: CGFloat = 40
         let vm: PlayViewModel
         let engine: SoundEngine
-        private let pack: StartsPack
+        let pack: StartsPack
         let pads = MultiTouchUIView()
         private var padOfPlay: [Int: Pad] = [:]
 
@@ -58,10 +64,10 @@ final class MultiTouchPlayTests: XCTestCase {
 
         /// Runs one touch event and returns the pads whose sound it started, in start order.
         @discardableResult
-        func input(_ touches: () -> Void, file: StaticString = #filePath, line: UInt = #line) -> [Pad] {
+        func input(_ touches: () throws -> Void, file: StaticString = #filePath, line: UInt = #line) rethrows -> [Pad] {
             let before = engine.activePlayIDs
             let startsBefore = pack.started.count
-            touches()
+            try touches()
             let started = Array(pack.started[startsBefore...])
             let newPlays = engine.activePlayIDs.subtracting(before).sorted()
             XCTAssertEqual(newPlays.count, started.count, "a sound started by this touch is not playing", file: file, line: line)
@@ -80,27 +86,74 @@ final class MultiTouchPlayTests: XCTestCase {
         }
     }
 
+    /// The pads and the right chain buttons as PlayView builds them, in a window's top left corner.
+    private struct PadsAndChains: View {
+        let vm: PlayViewModel
+        let chains: Int
+
+        var body: some View {
+            HStack(spacing: 0) {
+                PadGridView(columns: 8, rows: 8, isSquareButton: true, padColors: vm.padColors, padLedColors: vm.padLedColors,
+                            padItems: vm.padItems, inputResetVersion: vm.inputResetVersion, onPadTouch: vm.screenPadTouch)
+                    .frame(width: PlayScreen.cell * 8, height: PlayScreen.cell * 8)
+                ChainBarView(axis: .vertical, chainIndices: Array(8..<16), chainColors: vm.chainColors, chainItems: vm.chainItems,
+                             visibleChainIndices: Set(8..<(8 + chains)), cellSize: PlayScreen.cell, selectedChain: vm.chain.value,
+                             theme: ThemeManager.shared.activeResources, inputResetVersion: vm.inputResetVersion,
+                             onChainTap: { vm.selectChain($0) })
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+        }
+
+        /// Where a pad or a 1-based chain button is in the window.
+        static func pad(_ pad: Pad) -> CGPoint { PlayScreen.center(pad) }
+        static func chain(_ number: Int) -> CGPoint { PlayScreen.center(Pad(number - 1, 8)) }
+    }
+
+    /// One finger on the window. Like UIKit, it goes to the view under its press and stays with it.
+    /// Lifting and cancelling go through that view's own touch methods, which only need to know
+    /// which touch ended; a touch made in a test has no position, so presses and moves pass theirs.
+    @MainActor
+    private struct WindowFinger {
+        private let touch = UITouch()
+        private let window: UIWindow
+        private let view: MultiTouchUIView
+
+        init(in window: UIWindow, at point: CGPoint) throws {
+            self.window = window
+            view = try XCTUnwrap(window.hitTest(point, with: nil) as? MultiTouchUIView, "nothing takes a touch at \(point)")
+            view.fingerDown(touch, at: view.convert(point, from: window))
+        }
+        func move(to point: CGPoint) { view.fingerMoved(touch, to: view.convert(point, from: window)) }
+        func lift() { view.touchesEnded([touch], with: nil) }
+        func cancel() { view.touchesCancelled([touch], with: nil) }
+    }
+
     private struct WaitFailed: LocalizedError { let errorDescription: String? }
 
-    /// An 8x8 pack in which every pad loops one 10 ms silent sample forever.
-    private func loopingPack() throws -> URL {
+    /// An 8x8 pack in which every pad loops its chain's own 10 ms silent sample (`1.wav` for chain 1) forever.
+    private func loopingPack(chains: Int) throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("MultiTouch-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("sounds"), withIntermediateDirectories: true)
-        try "title=Multi Touch\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=1\n".write(to: root.appendingPathComponent("info"), atomically: true, encoding: .utf8)
-        let keySound = (1...8).flatMap { x in (1...8).map { y in "1 \(x) \(y) a.wav 0\n" } }.joined()
+        try "title=Multi Touch\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=\(chains)\n".write(to: root.appendingPathComponent("info"), atomically: true, encoding: .utf8)
+        let keySound = (1...chains).flatMap { c in
+            (1...8).flatMap { x in (1...8).map { y in "\(c) \(x) \(y) \(c).wav 0\n" } }
+        }.joined()
         try keySound.write(to: root.appendingPathComponent("keySound"), atomically: true, encoding: .utf8)
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
-        let file = try AVAudioFile(forWriting: root.appendingPathComponent("sounds/a.wav"), settings: format.settings)
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480))
         buffer.frameLength = 480
-        try file.write(from: buffer)
+        for chain in 1...chains {
+            let file = try AVAudioFile(forWriting: root.appendingPathComponent("sounds/\(chain).wav"), settings: format.settings)
+            try file.write(from: buffer)
+        }
         return root
     }
 
     /// Objects are created and released inside the async test body: releasing app classes from a
     /// synchronous test crashes the XCTest host on iOS 26.0–26.3 simulators (not the app).
-    private func withScreen(sliding: Bool? = nil, autoPlay: String? = nil, _ body: (PlayScreen) async throws -> Void) async throws {
-        let root = try loopingPack()
+    private func withScreen(sliding: Bool? = nil, chains: Int = 1, autoPlay: String? = nil, _ body: (PlayScreen) async throws -> Void) async throws {
+        let root = try loopingPack(chains: chains)
         defer { try? FileManager.default.removeItem(at: root) }
         if let autoPlay {
             try autoPlay.write(to: root.appendingPathComponent("autoPlay"), atomically: true, encoding: .utf8)
@@ -384,7 +437,7 @@ final class MultiTouchPlayTests: XCTestCase {
     // reaches the screen model as all held fingers lifting in one event; pausing and resuming the
     // screen model must not then bring a repeat or a light back. Not covered: that the system
     // cancels held touches when an alert, Notification Center or the app switcher takes the
-    // screen. `UITouch` cannot be made in a test, and XCUITest cannot hold a finger while the
+    // screen. A test cannot make the system send a touch, and XCUITest cannot hold a finger while the
     // app leaves the foreground.
     func testReleasedCancelledFingersStayStoppedAfterPauseAndResume() async throws {
         try await withScreen { screen in
@@ -557,6 +610,79 @@ final class MultiTouchPlayTests: XCTestCase {
             }
             XCTAssertEqual(screen.sounding, [])
             XCTAssertEqual(screen.lit, [])
+        }
+    }
+
+    /// Shows a three-chain pack's pads and chain buttons. `changes` lists every chain chosen, from 0.
+    private func withChainButtons(_ body: (_ screen: PlayScreen, _ window: UIWindow, _ changes: () -> [Int]) async throws -> Void) async throws {
+        try await withScreen(chains: 3) { screen in
+            let window = try UIWindow.showing(PadsAndChains(vm: screen.vm, chains: 3))
+            defer { window.isHidden = true }
+            let last = PadsAndChains.chain(3)
+            try await PlayUsageScenario.waitWhile { !(window.hitTest(last, with: nil) is MultiTouchUIView) }
+            var changes: [Int] = []
+            let observer = screen.vm.chain.addObserver { chain, _ in changes.append(chain) }
+            defer { screen.vm.chain.removeObserver(id: observer) }
+            try await body(screen, window) { changes }
+        }
+    }
+
+    /// Lets the screen redraw for a chain change while the fingers stay down.
+    private func redraw(_ window: UIWindow) async throws {
+        try await Task.sleep(for: .milliseconds(100))
+        window.layoutIfNeeded()
+    }
+
+    // The chain changes when its button is pressed, so a pad hit while the button is still held
+    // plays the new chain, and neither lifting nor cancelling the button's finger changes it back.
+    func testPadHitWhileTheChainButtonIsHeldPlaysTheNewChain() async throws {
+        for cancelled in [false, true] {
+            try await withChainButtons { screen, window, changes in
+                let label = cancelled ? "cancelled" : "lifted"
+                let pad = Pad(2, 5)
+                XCTAssertEqual(screen.vm.chain.value, 0)
+                let chainFinger = try WindowFinger(in: window, at: PadsAndChains.chain(2))
+                XCTAssertEqual(screen.vm.chain.value, 1, "\(label): chain 2 was not chosen while its button was held")
+                try await redraw(window)
+
+                var padFinger: WindowFinger?
+                XCTAssertEqual(try screen.input { padFinger = try WindowFinger(in: window, at: PadsAndChains.pad(pad)) }, [pad], label)
+                XCTAssertEqual(screen.pack.startedFiles, ["2.wav"], "\(label): the pad did not play chain 2")
+                XCTAssertEqual(screen.sounding, [pad], label)
+
+                screen.input { if cancelled { chainFinger.cancel() } else { chainFinger.lift() } }
+                try await redraw(window)
+                XCTAssertEqual(screen.vm.chain.value, 1, "\(label): ending the chain button's touch changed the chain")
+                XCTAssertEqual(screen.sounding, [pad], "\(label): ending the chain button's touch stopped the held pad")
+                screen.input { padFinger?.lift() }
+                XCTAssertEqual(screen.sounding, [], label)
+
+                try screen.input { padFinger = try WindowFinger(in: window, at: PadsAndChains.pad(pad)) }
+                screen.input { padFinger?.lift() }
+                XCTAssertEqual(screen.pack.startedFiles, ["2.wav", "2.wav"], "\(label): the next pad did not play chain 2")
+                XCTAssertEqual(changes(), [1], "\(label): the chain changed more than once")
+            }
+        }
+    }
+
+    // A finger drawn from a chain button across the others chooses only the first.
+    func testDraggingAcrossTheChainButtonsKeepsTheFirstChosen() async throws {
+        try await withChainButtons { screen, window, changes in
+            let pad = Pad(4, 4)
+            let chainFinger = try WindowFinger(in: window, at: PadsAndChains.chain(2))
+            for point in [PadsAndChains.chain(3), PadsAndChains.chain(1), PadsAndChains.pad(Pad(1, 7)), PadsAndChains.chain(2), PadsAndChains.chain(3)] {
+                XCTAssertEqual(screen.input { chainFinger.move(to: point) }, [], "a finger from a chain button started a pad at \(point)")
+                try await redraw(window)
+                XCTAssertEqual(screen.vm.chain.value, 1, "dragging to \(point) changed the chain")
+            }
+            var padFinger: WindowFinger?
+            XCTAssertEqual(try screen.input { padFinger = try WindowFinger(in: window, at: PadsAndChains.pad(pad)) }, [pad])
+            XCTAssertEqual(screen.pack.startedFiles, ["2.wav"], "the pad did not play the chain first chosen")
+            screen.input { padFinger?.lift() }
+            screen.input { chainFinger.lift() }
+            try await redraw(window)
+            XCTAssertEqual(screen.vm.chain.value, 1, "lifting over chain 3 changed the chain")
+            XCTAssertEqual(changes(), [1], "the chain changed more than once")
         }
     }
 

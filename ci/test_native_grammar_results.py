@@ -2,6 +2,7 @@ import unittest
 import hashlib
 import json
 import plistlib
+import re
 from types import SimpleNamespace
 from pathlib import Path
 import tempfile
@@ -17,7 +18,31 @@ def case(name, result="Passed", children=None):
             "result": result, "children": children or []}
 
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def source_test_identifiers():
+    """Every test in the sources, named as xcresult names it: `Suite/test(label:_:)`."""
+    found = set()
+    for path in [*ROOT.glob("unipadTests/**/*.swift"), *ROOT.glob("unipadUITests/**/*.swift")]:
+        suites = []
+        for line in path.read_text().splitlines():
+            if match := re.match(r"( *)(?:[\w@()]+ )*(?:struct|class|extension|enum|actor) (\w+)", line):
+                suites = [s for s in suites if s[0] < len(match[1])] + [(len(match[1]), match[2])]
+            elif match := re.match(r" *(?:@\w+(?:\(.*\))? )*(?:\w+ )*func (\w+)\(([^)]*)\)", line):
+                labels = "".join(part.split()[0].rstrip(":") + ":" for part in match[2].split(",") if part.strip())
+                if suites:
+                    found.add(f"{suites[-1][1]}/{match[1]}({labels})")
+    return found
+
+
 class NativeGrammarResultsTests(unittest.TestCase):
+    def test_every_mapped_test_exists_in_the_sources(self):
+        # A renamed test would otherwise leave its rule unverified without saying why.
+        mapping = json.loads((ROOT / "ci/native_grammar_mapping.json").read_text())
+        mapped = {name for entry in mapping.values() for name in entry["tests"]}
+        self.assertEqual(mapped - source_test_identifiers(), set())
+
     def test_raw_bundle_digest_sorts_relative_path_strings(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
