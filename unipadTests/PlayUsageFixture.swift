@@ -109,8 +109,21 @@ final class PlayUsageScenario {
             restoresMidiDriver = true
         }
         MidiManager.shared.driver.getSignal(cmd: cmd, sig: cmd == 9 ? -112 : -80, note: note, velocity: velocity)
-        // The production MIDI controller dispatches to the main actor.
-        try await Task.sleep(for: .milliseconds(20))
+        // The message reaches the screen in two main-actor steps: MidiManager's receive adapter,
+        // then the screen's controller adapter. A fixed sleep lost the press whenever another
+        // suite's main-thread work queued ahead of the first step outlasted it, because the
+        // second step was then queued behind this test's resumption. A main-queue turn runs after
+        // every job queued before it, so after one turn per step both steps have run.
+        for _ in 0..<Self.midiDeliverySteps { await Self.nextMainQueueTurn() }
+    }
+
+    /// The main-actor steps between a driver's message and the screen; see `midi(cmd:note:velocity:)`.
+    private static let midiDeliverySteps = 2
+
+    private static func nextMainQueueTurn() async {
+        await withCheckedContinuation { (turn: CheckedContinuation<Void, Never>) in
+            DispatchQueue.main.async { turn.resume() }
+        }
     }
 
     func finish() {

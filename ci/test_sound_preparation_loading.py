@@ -1,8 +1,20 @@
 """Exercise the production PCM loader on macOS with output disabled, without a simulator."""
 from pathlib import Path
+import platform
+import re
 import subprocess
 import tempfile
 import unittest
+
+
+def project_macos_target(root):
+    """The probe builds for the macOS version the project declares, as the app does, not for the
+    host's SDK version: otherwise it reports deprecations the app's own build never sees."""
+    versions = set(re.findall(r"MACOSX_DEPLOYMENT_TARGET = ([0-9.]+);",
+                              (root / "unipad.xcodeproj/project.pbxproj").read_text()))
+    if len(versions) != 1:
+        raise AssertionError(f"expected one macOS deployment target in the project, found {sorted(versions)}")
+    return f"{platform.machine()}-apple-macos{versions.pop()}"
 
 
 class SoundPreparationLoadingTests(unittest.TestCase):
@@ -22,11 +34,11 @@ class SoundPreparationLoadingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             executable = folder / "loading-probe"
-            built = subprocess.run(["xcrun", "swiftc", "-parse-as-library", *map(str, sources), "-o", str(executable)],
+            built = subprocess.run(["xcrun", "swiftc", "-target", project_macos_target(root), "-parse-as-library",
+                                    *map(str, sources), "-o", str(executable)],
                                    capture_output=True, text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-            if built.stdout or built.stderr:
-                print(built.stdout + built.stderr, end="")
+            self.assertNotIn("warning:", built.stdout + built.stderr, built.stdout + built.stderr)
             result = subprocess.run([str(executable), str(folder)], capture_output=True, text=True, timeout=90)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             print(result.stdout, end="")

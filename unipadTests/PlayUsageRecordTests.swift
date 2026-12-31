@@ -175,6 +175,18 @@ struct PlayUsageRecordTests {
         }
     }
 
+    /// Other suites share the main thread. A job of theirs queued ahead of the controller's press
+    /// must hold back the check, not let it run before the press reaches the screen.
+    @Test func midiPressIsCheckedOnlyAfterItReachesTheScreen() async throws {
+        try await PlayUsageScenario.run { s in
+            try await s.loadReady()
+            DispatchQueue.main.async { Thread.sleep(forTimeInterval: 0.05) }
+            try await s.midi(cmd: 9, note: 81, velocity: 100)
+            #expect(s.firstInputs == ["pad"])
+            #expect(s.firstInputSources == ["midi"])
+        }
+    }
+
     @Test func humanThenAutoplayKeepsOriginalStart() async throws {
         try await PlayUsageScenario.run { s in
             try await s.loadReady()

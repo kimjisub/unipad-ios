@@ -354,12 +354,13 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
         attachWindow("\(name)-selection")
 
         XCTAssertTrue(window.contains(frames[2]), "\(name): OK \(frames[2]) outside \(window)")
-        XCTAssertGreaterThanOrEqual(frames[2].height, 44, "\(name): OK is too short to tap")
+        XCTAssertGreaterThanOrEqual(frames[2].height, 44 - Self.rounding, "\(name): OK is too short to tap")
         XCTAssertGreaterThanOrEqual(frames[0].minY, window.minY, "\(name): the status starts outside \(window)")
         XCTAssertGreaterThanOrEqual(frames[1].minY, frames[0].maxY - 1, "\(name): the help button covers the status")
         try reach(status, name)
         try reach(help, name)
-        XCTAssertGreaterThanOrEqual(try help.snapshot().frame.height, 44, "\(name): the help button is too short to tap")
+        XCTAssertGreaterThanOrEqual(try help.snapshot().frame.height, 44 - Self.rounding,
+                                    "\(name): the help button is too short to tap")
         XCTAssertTrue(UITestSupport.waitUntilHittable(help, timeout: 3), "\(name): the help button is covered")
         attachWindow("\(name)-help-button")
         openHelp()
@@ -373,10 +374,18 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
         XCTAssertTrue(app.buttons[labels.reconnect].waitForExistence(timeout: 5), "\(name): OK did not close the screen")
     }
 
+    /// A fixed 44-point button can read as 43.99999999999994 once its frame is moved by a fractional
+    /// origin; this allows that rounding, far below a pixel, and nothing more.
+    private static let rounding: CGFloat = 1e-9
+
     private var column: XCUIElement { app.scrollViews["midi.selection.column"] }
 
     /// Requires all of `element` to be on screen, scrolling the left column when the element is in it.
     /// Of an element taller than the column the end is what has to come into view.
+    /// Each drag goes past the edge it brings in by at most half the room the element leaves in the
+    /// column, so an element only just shorter than the column lands with both ends inside. How far a
+    /// finger moves before the column starts to follow is measured from each drag, so a short drag
+    /// that has to land within a point does not stop at that threshold.
     @MainActor
     private func reach(_ element: XCUIElement, _ name: String) throws {
         let window = try app.windows.firstMatch.snapshot().frame
@@ -386,23 +395,31 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
             XCTAssertLessThanOrEqual(frame.maxY, try confirm.snapshot().frame.minY, "\(name): OK covers \(element.identifier)")
             return
         }
-        for _ in 0..<8 {
+        var slop: CGFloat = 12, previous: (top: CGFloat, distance: CGFloat)?
+        for _ in 0..<10 {
             let view = try column.snapshot().frame.intersection(window), frame = try element.snapshot().frame
+            if let previous {
+                let moved = abs(previous.top - frame.minY), asked = abs(previous.distance)
+                slop = min(40, max(0, moved < 0.5 ? asked + slop + 1 : asked + slop - moved))
+            }
             let past = frame.maxY - view.maxY, before = view.minY - frame.minY
             if past <= 0.5, before <= 0.5 || frame.height > view.height { return }
-            let distance = past > 0 ? past + 16 : -before - 16
-            dragColumn(view, up: min(max(distance, -view.height * 0.6), view.height * 0.6))
+            let margin = frame.height > view.height ? 16 : min(16, (view.height - frame.height) / 2)
+            let distance = min(max(past > 0 ? past + margin : -before - margin, -view.height * 0.6), view.height * 0.6)
+            dragColumn(view, up: distance, slop: slop)
+            previous = (frame.minY, distance)
         }
         let frame = try element.snapshot().frame
         XCTFail("\(name): \(element.identifier) \(frame) cannot be scrolled into \(try column.snapshot().frame)")
     }
 
     /// Drags the column's content up by about `distance` (negative: down) and holds, so it stops there.
+    /// The finger travels `slop` further, the distance it moves before the column follows.
     /// In an upright iPad the landscape app lies a quarter turn from the screen, either way round, so
     /// the drag is made in screen points, turned as OK is.
     @MainActor
-    private func dragColumn(_ view: CGRect, up distance: CGFloat) {
-        let travel = distance + (distance > 0 ? 12 : -12)
+    private func dragColumn(_ view: CGRect, up distance: CGFloat, slop: CGFloat) {
+        let travel = distance + (distance > 0 ? slop : -slop)
         let start = CGPoint(x: view.midX, y: view.midY + travel / 2), end = CGPoint(x: view.midX, y: view.midY - travel / 2)
         guard UITestSupport.isPad, let window = UITestSupport.currentFrame(of: app.windows.firstMatch),
               let inWindow = UITestSupport.currentFrame(of: confirm) else {

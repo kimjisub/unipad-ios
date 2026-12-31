@@ -100,8 +100,56 @@ final class MidiConnectionHelpTests: XCTestCase {
     }
 
     private func reveal(_ element: XCUIElement) {
-        XCTAssertTrue(UITestSupport.scrollIntoView(element, in: helpBody, app: app, maxSwipes: 8),
+        XCTAssertTrue(UITestSupport.scrollIntoView(element, in: helpBody, app: app, maxSwipes: 8,
+                                                 shortDragsOnly: true),
                       "\(element) did not come into view")
+    }
+
+    @MainActor
+    func testHelpBodyMeasurementsAndEveryQuestionAtDefaultTextSize() {
+        checkHelpBodyAndQuestions(largest: false)
+    }
+
+    @MainActor
+    func testHelpBodyMeasurementsAndEveryQuestionAtLargestTextSize() {
+        checkHelpBodyAndQuestions(largest: true)
+    }
+
+    @MainActor
+    private func checkHelpBodyAndQuestions(largest: Bool) {
+        for language in ["en", "ko"] {
+            _ = openSelection(language: language, extra: largest ? [
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+            ] : [])
+            app.buttons["midi.help.open"].tap()
+            let close = app.buttons["midi.help.close"]
+            XCTAssertTrue(close.waitForExistence(timeout: 3))
+            let title = app.staticTexts["midi.help.title"].frame
+            let body = helpBody.frame
+            // The panel has 16pt top padding and an 8pt outer inset in its parent.
+            let panelTop = title.minY - 16
+            let record = "window=\(app.windows.firstMatch.frame)\n"
+                + "panel=\(body.maxY - panelTop)pt header=\(body.minY - panelTop)pt body=\(body.height)pt\n"
+                + app.debugDescription
+            let attachment = XCTAttachment(string: record)
+            let name = "help-measurements-\(language)-\(largest ? "largest" : "default")"
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            print(name + " " + record.components(separatedBy: "\n").prefix(2).joined(separator: " "))
+            UITestSupport.attachScreenshot(name, to: self)
+            question(1).tap()
+            for number in 1...7 {
+                reveal(question(number))
+                XCTAssertTrue(close.isHittable, "Close stays fixed while reading question \(number)")
+                question(number).tap()
+                UITestSupport.attachScreenshot("help-question-\(number)-\(language)-\(largest)", to: self)
+                // Collapse again so the next question is measured independently.
+                question(number).tap()
+            }
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 3))
+        }
     }
 
     @MainActor
@@ -352,46 +400,70 @@ final class MidiConnectionHelpTests: XCTestCase {
                                 extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
     }
 
+    @MainActor
+    func testKoreanVoiceOverReadsStatusBeforeHelpModelAndList() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
+        try checkVoiceOverOrder(name: "voiceover-selection", language: "ko")
+    }
+
+    @MainActor
+    func testKoreanVoiceOverKeepsTheOrderAtTheLargestTextSize() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("VoiceOver automation requires iOS 27") }
+        try checkVoiceOverOrder(name: "voiceover-selection-largest-text", language: "ko",
+                                extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+    }
+
     @available(iOS 27.0, *)
     @MainActor
-    private func checkVoiceOverOrder(name: String, extra: [String] = []) throws {
+    private func checkVoiceOverOrder(name: String, language: String = "en", extra: [String] = []) throws {
         let voiceOver = XCUIDevice.shared.voiceOverService
-        for language in ["en", "ko"] {
-            let labels = openSelection(language: language, extra: extra)
-            if !voiceOver.isEnabled { try voiceOver.enable() }
-            var speech = try VoiceOverReading.firstSpeech { try voiceOver.moveForward().utterance }
-            var transcript = [speech]
-            for _ in 0..<12 where !speech.contains(labels.noDevice) {
-                speech = try voiceOver.moveBackward().utterance
-                transcript.append(speech)
-            }
-            var order = [speech]
-            for _ in 0..<6 {
-                speech = try voiceOver.moveForward().utterance
-                order.append(speech)
-            }
-            let text = order.joined(separator: "\n")
-            let attachment = XCTAttachment(string: "reached by:\n" + transcript.joined(separator: "\n")
-                                           + "\n\nreading order:\n" + text)
-            attachment.name = "\(name)-order-\(language)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            func position(_ needle: String) -> Int? { order.firstIndex { $0.contains(needle) } }
-            // VoiceOver automation cuts an utterance short, so the next step is matched by its start.
-            let status = position(labels.noDevice), next = position(String(labels.noDeviceNext.prefix(20)))
-            let help = position(labels.help), model = position("Launchpad S")
-            let confirm = position(language == "ko" ? "확인" : "OK"), list = position("Launchpad MK2")
-            XCTAssertEqual(status, 0, text)
-            XCTAssertEqual(next, 0, "the status is one element: \(text)")
-            XCTAssertEqual(help, 1, text)
-            XCTAssertEqual(model, 2, text)
-            XCTAssertNotNil(confirm, text)
-            if let confirm, let list { XCTAssertLessThan(confirm, list, text) }
-            UITestSupport.attachScreenshot("\(name)-\(language)", to: self)
-            // The next language opens the screen by taps, which VoiceOver would only focus.
-            try voiceOver.disable()
-            app.terminate()
+        let labels = openSelection(language: language, extra: extra)
+        if !voiceOver.isEnabled { try voiceOver.enable() }
+        var transcript: [String] = []
+        do {
+            transcript.append("after enable: " + (try voiceOver.currentSpeech().utterance))
+        } catch {
+            transcript.append("after enable, no current speech: \(error)")
         }
+        var speech = try VoiceOverReading.firstSpeech { try voiceOver.moveForward().utterance }
+        transcript.append("first reading: " + speech)
+        // The global tab rail is before this screen. At its first element, backward
+        // navigation stops instead of wrapping. Turn forward when that boundary repeats.
+        var forward = false
+        for _ in 0..<12 where !speech.contains(labels.noDevice) {
+            let nextSpeech: String
+            if forward { nextSpeech = try voiceOver.moveForward().utterance }
+            else { nextSpeech = try voiceOver.moveBackward().utterance }
+            if nextSpeech == speech { forward = true }
+            speech = nextSpeech
+            transcript.append(speech)
+        }
+        var order = [speech]
+        for _ in 0..<6 {
+            speech = try voiceOver.moveForward().utterance
+            order.append(speech)
+        }
+        let text = order.joined(separator: "\n")
+        let attachment = XCTAttachment(string: "reached by:\n" + transcript.joined(separator: "\n")
+                                       + "\n\nreading order:\n" + text)
+        attachment.name = "\(name)-order-\(language)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        func position(_ needle: String) -> Int? { order.firstIndex { $0.contains(needle) } }
+        // VoiceOver automation cuts an utterance short, so the next step is matched by its start.
+        let status = position(labels.noDevice), next = position(String(labels.noDeviceNext.prefix(20)))
+        let help = position(labels.help), model = position("Launchpad S")
+        let confirm = position(language == "ko" ? "확인" : "OK"), list = position("Launchpad MK2")
+        XCTAssertEqual(status, 0, text)
+        XCTAssertEqual(next, 0, "the status is one element: \(text)")
+        XCTAssertEqual(help, 1, text)
+        XCTAssertEqual(model, 2, text)
+        XCTAssertNotNil(confirm, text)
+        if let confirm, let list { XCTAssertLessThan(confirm, list, text) }
+        UITestSupport.attachScreenshot("\(name)-\(language)", to: self)
+        // Each language is a separate test: re-enabling in one test can reuse a destroyed session.
+        try voiceOver.disable()
+        app.terminate()
     }
     #endif
 }
