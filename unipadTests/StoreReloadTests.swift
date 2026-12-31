@@ -74,7 +74,7 @@ struct StoreReloadTests {
     private func makeViewModel(_ results: [Result<[FirestoreStoreItem], URLError>],
                                readInstalledPacks: (() async -> [String: URL])? = nil) -> StoreViewModel {
         StoreViewModel(store: ScriptedStore(results), makeDownloader: { [session, stagingRoot] in
-            UniPackDownloader(session: session, stagingRoot: stagingRoot, waitBeforeRetry: { _ in })
+            UniPackDownloader(session: session, stagingRoot: stagingRoot, retryTime: FakeRetryTime().time)
         }, readInstalledPacks: readInstalledPacks)
     }
 

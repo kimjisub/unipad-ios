@@ -49,7 +49,7 @@ struct StoreDownloadAccountingTests {
         }
         let accounting = Accounting(folder, receiptAvailable: receiptAvailable)
         let vm = StoreViewModel(accounting: accounting) {
-            UniPackDownloader(session: session, stagingRoot: staging, waitBeforeRetry: { _ in })
+            UniPackDownloader(session: session, stagingRoot: staging, retryTime: FakeRetryTime().time)
         }
         vm.storeItems = [.init(id: code, title: "Accounting", producerName: "Test",
                               downloadURL: "https://\(host)/pack.zip", downloadCount: 123,
@@ -102,7 +102,7 @@ struct StoreDownloadAccountingTests {
         }
         let accounting = Accounting(folder, receiptAvailable: true)
         let vm = StoreViewModel(accounting: accounting) {
-            UniPackDownloader(session: session, stagingRoot: staging, waitBeforeRetry: { _ in })
+            UniPackDownloader(session: session, stagingRoot: staging, retryTime: FakeRetryTime().time)
         }
         vm.storeItems = [.init(id: code, title: "Accounting", producerName: "Test",
                               downloadURL: "https://\(host)/pack.zip", downloadCount: 123,

@@ -37,9 +37,9 @@ struct UniPackDownloaderTests {
 
     private func download(
         _ recorder: RecordingDelegate, from host: String? = nil, folderName: String = "pack", preKnownFileSize: Int64 = 0,
-        waitBeforeRetry: @escaping @Sendable (Duration) async throws -> Void = { _ in }
+        retryTime: FakeRetryTime = FakeRetryTime()
     ) async {
-        await UniPackDownloader(session: session, stagingRoot: stagingRoot, waitBeforeRetry: waitBeforeRetry).download(
+        await UniPackDownloader(session: session, stagingRoot: stagingRoot, retryTime: retryTime.time).download(
             title: "pack",
             url: "https://\(host ?? self.host)/pack.zip",
             workspace: workspace,
@@ -174,14 +174,14 @@ struct UniPackDownloaderTests {
         }
     }
 
-    @Test func exhaustedRetriesReportOneFinalNetworkFailure() async throws {
+    @Test func connectionLostForAMinuteReportsOneFinalNetworkFailure() async throws {
         defer { cleanUp() }
         StubURLProtocol.register(host: host, .init(status: 200, chunks: [], failure: URLError(.networkConnectionLost)))
         let recorder = RecordingDelegate()
-        let delays = RetryDelays()
-        await download(recorder, waitBeforeRetry: { await delays.record($0) })
-        #expect(await delays.values == [.seconds(1), .seconds(2), .seconds(4)])
-        #expect(StubURLProtocol.requests(host: host).count == 4)
+        let retryTime = FakeRetryTime()
+        await download(recorder, retryTime: retryTime)
+        #expect(retryTime.waits == FakeRetryTime.wholeWindow)
+        #expect(StubURLProtocol.requests(host: host).count == FakeRetryTime.wholeWindow.count + 1)
         #expect(recorder.errorCount == 1)
         #expect((recorder.error as? URLError)?.code == .networkConnectionLost)
         let sink = UsageAnalyticsTests.RecordingAnalytics()
@@ -191,7 +191,33 @@ struct UniPackDownloaderTests {
         ])
     }
 
-    @Test(arguments: [URLError.timedOut, .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed])
+    /// The server cannot continue a file and always breaks off at the same place: bytes received
+    /// again are no progress, so the download still ends.
+    @Test func receivingTheSameBytesAgainDoesNotKeepTheDownloadGoing() async throws {
+        defer { cleanUp() }
+        StubURLProtocol.register(host: host, .init(status: 200, chunks: [Data(repeating: 1, count: 8192)],
+                                                  contentLength: 100_000, failure: URLError(.networkConnectionLost)))
+        let recorder = RecordingDelegate()
+        let retryTime = FakeRetryTime()
+        await download(recorder, retryTime: retryTime)
+        #expect(retryTime.waits == FakeRetryTime.wholeWindow)
+        #expect((recorder.error as? URLError)?.code == .networkConnectionLost)
+        #expect(try workspaceContents().isEmpty)
+    }
+
+    @Test func serverErrorIsNotTriedAgain() async throws {
+        defer { cleanUp() }
+        StubURLProtocol.register(host: host, .init(status: 503, chunks: []))
+        let recorder = RecordingDelegate()
+        let retryTime = FakeRetryTime()
+        await download(recorder, retryTime: retryTime)
+        #expect(recorder.errorCount == 1)
+        #expect(retryTime.waits.isEmpty)
+        #expect(StubURLProtocol.requests(host: host).count == 1)
+    }
+
+    @Test(arguments: [URLError.timedOut, .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed,
+                      .dataNotAllowed, .internationalRoamingOff, .callIsActive])
     func retriesTransientErrors(code: URLError.Code) async throws {
         defer { cleanUp() }
         let body = Self.packZip(title: "Recovered")
@@ -238,16 +264,11 @@ struct UniPackDownloaderTests {
         StubURLProtocol.register(host: host, .init(status: 200, chunks: [Data(repeating: 1, count: 4096)],
                                                   contentLength: 100_000, failure: URLError(.networkConnectionLost)))
         let recorder = RecordingDelegate()
-        let delays = RetryDelays()
-        let task = Task {
-            await download(recorder, waitBeforeRetry: { delay in
-                await delays.record(delay)
-                try await Task.sleep(for: .seconds(3600))
-            })
-        }
+        let retryTime = FakeRetryTime(holds: true)
+        let task = Task { await download(recorder, retryTime: retryTime) }
         let deadline = ContinuousClock.now + .seconds(10)
-        while await delays.values.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(await delays.values == [.seconds(1)])
+        while retryTime.waits.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(retryTime.waits == [.seconds(1)])
         task.cancel()
         await task.value
         #expect(recorder.error?.isUsageCancellation == true)
@@ -447,9 +468,4 @@ private final class RecordingDelegate: UniPackDownloader.Delegate, @unchecked Se
 
     func onInstallComplete(folder: URL) { installedFolder = folder }
     func onError(_ error: Error) { errorCount += 1; self.error = error }
-}
-
-private actor RetryDelays {
-    private(set) var values: [Duration] = []
-    func record(_ delay: Duration) { values.append(delay) }
 }
