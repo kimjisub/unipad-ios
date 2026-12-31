@@ -21,19 +21,31 @@ def case(name, result="Passed", children=None):
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def source_test_identifiers():
-    """Every test in the sources, named as xcresult names it: `Suite/test(label:_:)`."""
-    found = set()
-    for path in [*ROOT.glob("unipadTests/**/*.swift"), *ROOT.glob("unipadUITests/**/*.swift")]:
-        suites = []
-        for line in path.read_text().splitlines():
-            if match := re.match(r"( *)(?:[\w@()]+ )*(?:struct|class|extension|enum|actor) (\w+)", line):
-                suites = [s for s in suites if s[0] < len(match[1])] + [(len(match[1]), match[2])]
-            elif match := re.match(r" *(?:@\w+(?:\(.*\))? )*(?:\w+ )*func (\w+)\(([^)]*)\)", line):
-                labels = "".join(part.split()[0].rstrip(":") + ":" for part in match[2].split(",") if part.strip())
-                if suites:
-                    found.add(f"{suites[-1][1]}/{match[1]}({labels})")
+def identifiers_in(source):
+    """Every function in one Swift source, named as xcresult names a test: `Outer/Suite/test(label:_:)`."""
+    found, suites = set(), []
+    for line in source.splitlines():
+        declaration = re.match(r"( *)(?:@\w+(?:\(.*\))? )*(?:[\w()]+ )*?"
+                               r"(?:(?:struct|class|extension|enum|actor) (?!(?:func|var|let|subscript)\b)(\w+)"
+                               r"|func (\w+)\(((?:[^()]|\([^()]*\))*)\))", line)
+        if not declaration:
+            continue
+        indent, suite, function, parameters = declaration.groups()
+        # A type at this depth or deeper has ended, so what follows it belongs to the type around it.
+        suites = [s for s in suites if s[0] < len(indent)]
+        if suite:
+            suites.append((len(indent), suite))
+        elif suites:
+            # A tuple or generic type has commas of its own.
+            parameters = re.sub(r"\([^()]*\)|<[^<>]*>", "", parameters)
+            labels = "".join(part.split()[0].rstrip(":") + ":" for part in parameters.split(",") if part.strip())
+            found.add("/".join([name for _, name in suites] + [f"{function}({labels})"]))
     return found
+
+
+def source_test_identifiers():
+    paths = [*ROOT.glob("unipadTests/**/*.swift"), *ROOT.glob("unipadUITests/**/*.swift")]
+    return set().union(*(identifiers_in(path.read_text()) for path in paths))
 
 
 class NativeGrammarResultsTests(unittest.TestCase):
@@ -42,6 +54,30 @@ class NativeGrammarResultsTests(unittest.TestCase):
         mapping = json.loads((ROOT / "ci/native_grammar_mapping.json").read_text())
         mapped = {name for entry in mapping.values() for name in entry["tests"]}
         self.assertEqual(mapped - source_test_identifiers(), set())
+
+    def test_a_test_belongs_to_the_type_around_it(self):
+        source = """
+final class HeldButtonTests: XCTestCase {
+    private struct WaitFailed: Error {}
+    @MainActor override class func setUp() {
+    }
+    func testAfterANestedType() async throws {
+        func press() {}
+    }
+    private enum Finger {
+        case first
+        static func at(_ index: Int) -> Finger { .first }
+    }
+    class var shared: Int { 0 }
+    @Test("two (packs)", arguments: [1]) func labels(first: Int, _ second: (a: Int, b: Int)) {}
+}
+@Suite struct OtherTests {
+    @Test func nextSuite() {}
+}
+"""
+        self.assertEqual(identifiers_in(source), {
+            "HeldButtonTests/setUp()", "HeldButtonTests/testAfterANestedType()", "HeldButtonTests/press()",
+            "HeldButtonTests/Finger/at(_:)", "HeldButtonTests/labels(first:_:)", "OtherTests/nextSuite()"})
 
     def test_raw_bundle_digest_sorts_relative_path_strings(self):
         with tempfile.TemporaryDirectory() as temporary:
