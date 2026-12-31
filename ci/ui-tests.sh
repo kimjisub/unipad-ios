@@ -42,6 +42,8 @@ not_run=(
   -skip-testing:unipadUITests/NotificationRoundTripUITests
   # Needs a real sample pack installed and named in UNIPAD_LED_TIMING_VISUAL_PACK.
   -skip-testing:unipadUITests/LedAutoplayUITests
+  # Needs the unchanged real-pack archive named in UNIPAD_PRACTICE_ARCHIVE.
+  -skip-testing:unipadUITests/StepPracticeRealPackUITests
   # Downloads from the real store over the network; this script answers from fixtures.
   -skip-testing:unipadUITests/StoreDownloadTests/testDownloadingAStorePackInstallsIt
   # Requires the local demo Firebase emulators; see "Store download completion accounting".
