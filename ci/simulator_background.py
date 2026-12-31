@@ -9,9 +9,10 @@ from pathlib import Path
 import os
 import plistlib
 import re
-import subprocess
+import time
 from uuid import UUID
 
+import limited_run
 
 SERVICES = ('com.apple.PosterBoard', 'com.apple.chronod')
 STORE = Path('/private/var/tmp')
@@ -37,11 +38,16 @@ def prepare(udid, store=STORE):
     print(f'Simulator background profile prepared for {udid}: {", ".join(SERVICES)}', flush=True)
 
 
-def verify(udid):
+def verify(udid, left=None):
+    """left: seconds the whole check may take (None: no limit); past it, the query that is
+    running raises subprocess.TimeoutExpired."""
     command = ['xcrun', 'simctl', 'spawn', udid, 'launchctl']
+    ends = None if left is None else time.monotonic() + left
 
     def query(*arguments):
-        result = subprocess.run(command + list(arguments), capture_output=True, text=True)
+        timeout = None if ends is None else max(0.0, ends - time.monotonic())
+        result = limited_run.run(command + list(arguments), capture_output=True,
+                                 timeout=timeout)
         print(f'launchctl {" ".join(arguments)}: exit {result.returncode}\n'
               f'{result.stdout}{result.stderr}', flush=True)
         return result

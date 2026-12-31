@@ -187,6 +187,13 @@ class MeasurementTests(unittest.TestCase):
         window.add(30, {})
         self.assertEqual(window.last(), 0.0)
 
+    def test_a_process_listing_that_hangs_ends_as_not_found(self):
+        def run(command, timeout=None, **_):
+            self.assertEqual(timeout, simulator_settle.PS_LIMIT)
+            raise simulator_settle.subprocess.TimeoutExpired(command, timeout)
+        with mock.patch.object(simulator_settle.limited_run, 'run', side_effect=run):
+            self.assertEqual(simulator_settle.read_processes('AAA'), (None, {}))
+
     def test_only_the_selected_simulators_processes_are_read(self):
         runtime = '/Library/Developer/CoreSimulator/Volumes/iOS/Runtimes/iOS 27.0.simruntime/RuntimeRoot'
         listing = '\n'.join([
@@ -201,7 +208,7 @@ class MeasurementTests(unittest.TestCase):
             f'  21    20   0:09.00 {runtime}/System/Library/CoreServices/PosterBoard.app/PosterBoard',
             '  30     1   0:05.00 /System/Library/Frameworks/Contacts.framework/Support/postersyncd',
         ])
-        with mock.patch.object(simulator_settle.subprocess, 'run',
+        with mock.patch.object(simulator_settle.limited_run, 'run',
                                return_value=mock.Mock(stdout=listing)):
             cpu, names = simulator_settle.read_processes('AAA')
             missing = simulator_settle.read_processes('CCC')
