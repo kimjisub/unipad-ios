@@ -860,9 +860,10 @@ final class PlayViewModel {
         launchpad?.sendFunctionKeyLed(f: Self.logoIndex, velocity: cm.get(x: -1, y: Self.logoIndex)?.code ?? 0)
     }
 
-    /// Remove all guide LEDs from pads and chain indicators
+    /// Remove all guide LEDs from pads and chain indicators, with the pads' countdowns
     func removeAllGuide() {
         guard let unipack, let cm = channelManager else { return }
+        padGuideTargets = padGuideTargets.map { $0.map { _ in 0 } }
         for i in 0..<unipack.buttonX {
             for j in 0..<unipack.buttonY {
                 cm.remove(x: i, y: j, channel: .guide)
