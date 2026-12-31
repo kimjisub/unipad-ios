@@ -1,8 +1,8 @@
 import XCTest
 
-/// A download whose size the server does not give turns in the store's panel and round the rail's
-/// store tab, also while another tab is shown, instead of standing still; and the theme list's last
-/// row comes whole above the Apply button.
+/// A download whose size the server does not give keeps moving where it is shown, instead of standing
+/// still: in its row while the store is shown, round the rail's store tab while another tab is; and
+/// the theme list's last row comes whole above the Apply button.
 final class RailDownloadMarkUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -20,7 +20,7 @@ final class RailDownloadMarkUITests: XCTestCase {
     }
 
     @MainActor
-    func testUnknownSizeDownloadTurnsOnEveryTab() throws {
+    func testUnknownSizeDownloadMovesInOnePlaceOnEveryTab() throws {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments = UITestSupport.isolatedLibraryLaunchArguments() + [
@@ -41,13 +41,17 @@ final class RailDownloadMarkUITests: XCTestCase {
             .matching(NSPredicate(format: "label IN %@", ["Don't Allow", "허용 안 함"])).firstMatch
         if decline.waitForExistence(timeout: 3) { decline.tap() }
 
-        let progress = app.descendants(matching: .any)["store.pack.progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 15), "the download did not start")
-        XCTAssertEqual(progress.value as? String ?? "", "", "the test server gave the file's size")
-        XCTAssertTrue(moves(progress), "the panel's ring stands still while the size is unknown")
-        UITestSupport.attachScreenshot("panel-unknown-size", to: self)
-
+        let progress = UITestSupport.downloadProgress(in: row)
+        let button = app.buttons["store.pack.download"]
         let store = UITestSupport.storeTab(in: app)
+        XCTAssertTrue(progress.waitForExistence(timeout: 15), "the download did not start")
+        XCTAssertEqual(progress.label, "Downloading", "the test server gave the file's size")
+        XCTAssertTrue(moves(row), "the row's bar stands still while the size is unknown")
+        XCTAssertFalse(moves(store), "the store tab shows the download a second time beside its row")
+        XCTAssertEqual(button.value as? String ?? "", "", "the button says a share nobody knows")
+        XCTAssertFalse(moves(button), "the panel shows the download a second time")
+        UITestSupport.attachScreenshot("row-unknown-size", to: self)
+
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back")
         XCTAssertEqual(store.value as? String, "Downloading", "the store tab does not show the download")
         XCTAssertTrue(moves(store), "the store tab's ring stands still on the library tab")
@@ -56,7 +60,8 @@ final class RailDownloadMarkUITests: XCTestCase {
         store.tap()
         XCTAssertTrue(UITestSupport.waitUntilSelected(store, timeout: 5), "the store tab did not come back")
         XCTAssertTrue(progress.waitForExistence(timeout: 5), "the download stopped on the way")
-        XCTAssertTrue(moves(progress), "the panel's ring stopped after the round trip")
+        XCTAssertTrue(moves(row), "the row's bar stopped after the round trip")
+        XCTAssertFalse(moves(store), "the store tab's ring stayed after the store came back")
     }
 
     @MainActor

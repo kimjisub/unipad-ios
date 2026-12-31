@@ -135,8 +135,7 @@ final class HomePreviewUITests: XCTestCase {
         let decline = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
             .matching(NSPredicate(format: "label IN %@", ["Don't Allow", "허용 안 함"])).firstMatch
         if decline.waitForExistence(timeout: 3) { decline.tap() }
-        let progress = app.descendants(matching: .any)["store.pack.progress"]
-        XCTAssertTrue(progress.waitForExistence(timeout: 15))
+        XCTAssertTrue(UITestSupport.downloadProgress(in: row).waitForExistence(timeout: 15))
         let downloading = UITestSupport.storeRows(in: list)
             .matching(NSPredicate(format: "label CONTAINS %@", "Downloaded Fixture")).firstMatch
         XCTAssertTrue(downloading.label.contains("%"), "the row lost the download's progress text")

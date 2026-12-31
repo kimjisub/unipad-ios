@@ -783,6 +783,12 @@ enum UITestSupport {
         list.descendants(matching: .any).matching(identifier: "store.row")
     }
 
+    /// The one text with which a store row shows its running download.
+    static func downloadProgress(in row: XCUIElement) -> XCUIElement {
+        row.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+%|Downloading|Importing( [0-9]+%)?"))
+            .firstMatch
+    }
+
     /// Sets a play option switch in the open option panel. The row is one combined
     /// accessibility element labelled with the option's name.
     /// The option panel scrolls on a landscape iPhone, so the switch is first brought into view.

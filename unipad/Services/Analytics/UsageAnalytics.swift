@@ -24,9 +24,13 @@ enum UsageParam {
     static let orientation = "orientation"
     static let screenShortSide = "screen_short_side"
     static let windowMode = "window_mode"
+    static let edition = "edition"
+    static let receiveBucket = "receive_bucket"
+    static let decodeBucket = "decode_bucket"
 
     static let allowed: Set<String> = [
         result, importSource, errorType, durationBucket, trigger, inputSource, orientation, screenShortSide, windowMode,
+        edition, receiveBucket, decodeBucket,
     ]
 }
 
@@ -111,7 +115,7 @@ enum UsageErrorType: String {
 
 extension Error {
     /// User or system cancellation, which is reported as `cancelled` rather than as a failure.
-    var isUsageCancellation: Bool {
+    nonisolated var isUsageCancellation: Bool {
         if self is CancellationError { return true }
         if let error = self as? URLError, error.code == .cancelled { return true }
         if case .cancelled? = self as? UniPackDownloader.DownloadError { return true }
@@ -157,11 +161,20 @@ final class UsageAnalytics {
         self.onImportFailure = onImportFailure
     }
 
-    func packImportSucceeded(source: PackImportSource) {
-        log(UsageEvent.packImport, [
+    /// `install` is known for a store download only.
+    func packImportSucceeded(source: PackImportSource, install: PackInstallReport? = nil) {
+        var parameters = [
             UsageParam.result: UsageResult.success.rawValue,
             UsageParam.importSource: source.rawValue,
-        ])
+        ]
+        if let install {
+            parameters[UsageParam.edition] = install.edition.rawValue
+            parameters[UsageParam.receiveBucket] = DurationBucket.label(for: install.receiving)
+            if let decoding = install.decoding {
+                parameters[UsageParam.decodeBucket] = DurationBucket.label(for: decoding)
+            }
+        }
+        log(UsageEvent.packImport, parameters)
     }
 
     func packImportFailed(source: PackImportSource, error: Error) {

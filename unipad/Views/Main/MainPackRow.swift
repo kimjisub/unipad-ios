@@ -14,7 +14,8 @@ struct MainPackRow: View {
     var isListening = false
     /// A store download's state, read before the subtitle.
     var status: Status?
-    /// A running download, from 0 to 1, drawn as a line under the row.
+    /// How far a running download is, from 0 to 1, drawn as a line under the row; nil while it is
+    /// not known, when the line moves instead.
     var progress: Double?
     var onTap: () -> Void
     var onPreview: () -> Void = {}
@@ -97,12 +98,16 @@ struct MainPackRow: View {
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                if let progress {
+                if case .progress = status {
                     GeometryReader { proxy in
-                        Capsule()
-                            .fill(AppColors.logoCyan)
-                            .frame(width: max(proxy.size.width * progress, 4), height: 2)
-                            .animation(.easeInOut(duration: 0.3), value: progress)
+                        if let progress {
+                            Capsule()
+                                .fill(AppColors.logoCyan)
+                                .frame(width: max(proxy.size.width * progress, 4), height: 2)
+                                .animation(.easeInOut(duration: 0.3), value: progress)
+                        } else {
+                            MovingLine(width: proxy.size.width)
+                        }
                     }
                     .frame(height: 2)
                     .padding(.horizontal, 14)
@@ -161,5 +166,26 @@ struct MainPackRow: View {
             .opacity(isShown ? 1 : 0)
             .frame(width: MainLayout.touchSize, height: MainLayout.touchSize)
             .accessibilityHidden(true)
+    }
+}
+
+/// `TurningArc` as a line: a quarter of it passes from left to right for a download whose length is
+/// not known. With Reduce Motion the whole line stays in place and fades out and back instead.
+private struct MovingLine: View {
+    let width: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let seconds = context.date.timeIntervalSinceReferenceDate
+            let pass = seconds.truncatingRemainder(dividingBy: 1.5) / 1.5
+            Capsule()
+                .fill(AppColors.logoCyan)
+                .frame(width: reduceMotion ? width : width / 4, height: 2)
+                .offset(x: reduceMotion ? 0 : width * (1.25 * pass - 0.25))
+                .opacity(reduceMotion ? TurningArc.pulse(seconds) : 1)
+        }
+        .frame(width: width, height: 2, alignment: .leading)
+        .clipped()
     }
 }

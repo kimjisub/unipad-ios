@@ -6,11 +6,15 @@ import Testing
 /// Downloads one real pack from `UNIPAD_DOWNLOAD_BENCH_URL` (a local server during a measurement run)
 /// and prints the download time, the peak memory while downloading, and the SHA-256 of the received
 /// ZIP, so that two builds can be compared under the same conditions. Skipped when the variable is unset.
+/// With `UNIPAD_DOWNLOAD_BENCH_EDITION_URL` the pack is received as its MP3 edition from there first;
+/// the line names the installed edition and the seconds spent receiving and decoding it.
 /// Run with `TEST_RUNNER_UNIPAD_DOWNLOAD_BENCH_URL=<url> TEST_RUNNER_UNIPAD_DOWNLOAD_BENCH_OUT=<existing file>
 /// xcodebuild test -only-testing:unipadTests/UniPackDownloadBenchmarkTests`.
 @MainActor
 struct UniPackDownloadBenchmarkTests {
     private nonisolated static let benchURL = ProcessInfo.processInfo.environment["UNIPAD_DOWNLOAD_BENCH_URL"]
+
+    private nonisolated static let editionURL = ProcessInfo.processInfo.environment["UNIPAD_DOWNLOAD_BENCH_EDITION_URL"]
 
     @Test(.enabled(if: benchURL != nil))
     func measureLargePackDownload() async throws {
@@ -27,6 +31,7 @@ struct UniPackDownloadBenchmarkTests {
         await UniPackDownloader().download(
             title: "bench",
             url: try #require(Self.benchURL),
+            mp3Edition: Self.editionURL,
             workspace: workspace,
             folderName: "bench",
             delegate: recorder
@@ -36,8 +41,10 @@ struct UniPackDownloadBenchmarkTests {
 
         let downloadTime = start.duration(to: try #require(recorder.downloadFinishedAt))
         let mb = { (bytes: UInt64) in String(format: "%.1f", Double(bytes) / 1_048_576) }
+        let report = try #require(recorder.report)
         let line = """
-            UNIPAD_BENCH download=\(downloadTime) total=\(total) \
+            UNIPAD_BENCH edition=\(report.edition.rawValue) receiving=\(report.receiving) \
+            decoding=\(report.decoding.map { "\($0)" } ?? "-") download=\(downloadTime) total=\(total) \
             baselineMB=\(mb(baseline)) peakDownloadMB=\(mb(recorder.peakDuringDownload)) \
             peakTotalMB=\(mb(sampler.peak)) progressCalls=\(recorder.progressCalls) \
             lastPercent=\(recorder.lastPercent) sha256=\(recorder.zipSHA256 ?? "-") \
@@ -67,6 +74,7 @@ private final class BenchmarkDelegate: UniPackDownloader.Delegate, @unchecked Se
     var zipSHA256: String?
     var installedFolder: URL?
     var error: Error?
+    var report: PackInstallReport?
 
     init(zipURL: URL, sampler: FootprintSampler) {
         self.zipURL = zipURL
@@ -90,6 +98,7 @@ private final class BenchmarkDelegate: UniPackDownloader.Delegate, @unchecked Se
 
     func onInstallComplete(folder: URL) { installedFolder = folder }
     func onError(_ error: Error) { self.error = error }
+    func onInstallReport(_ report: PackInstallReport) { self.report = report }
 
     private static func sha256(of url: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
