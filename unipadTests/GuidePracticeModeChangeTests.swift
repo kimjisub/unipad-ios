@@ -171,7 +171,7 @@ extension PlayUsageRecordTests {
                 let screen = GatedScreen(s)
                 try await s.loadReady()
                 defer { screen.stop() }
-                func countdowns() -> Set<Pad> {
+                @MainActor func countdowns() -> Set<Pad> {
                     Set((0..<2).flatMap { x in (0..<2).map { Pad(x: x, y: $0) } }.filter { s.vm.padGuideTargets[$0.x][$0.y] > 0 })
                 }
                 let both: Set = [Pad(x: 0, y: 0), Pad(x: 0, y: 1)]
