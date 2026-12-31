@@ -137,10 +137,24 @@ struct MainRail: View {
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
+    enum DownloadMark: Equatable {
+        case ring(StoreViewModel.DownloadsProgress)
+        case failure
+    }
+
     /// A ring round the basket while downloads run, and a red dot after one failed out of sight.
+    /// No ring while the store is shown: its rows say how far each download is.
+    nonisolated static func downloadMark(progress: StoreViewModel.DownloadsProgress?, hasUnseenFailure: Bool,
+                                         selectedTab: HomeTab) -> DownloadMark? {
+        if let progress { return selectedTab == .store ? nil : .ring(progress) }
+        return hasUnseenFailure ? .failure : nil
+    }
+
     @ViewBuilder
     private var downloadMark: some View {
-        if let downloadsProgress {
+        switch Self.downloadMark(progress: downloadsProgress, hasUnseenFailure: hasUnseenDownloadFailure,
+                                 selectedTab: selectedTab) {
+        case .ring(let downloadsProgress):
             ZStack {
                 Circle()
                     .stroke(AppColors.darkSurfaceHigh, lineWidth: 2.5)
@@ -158,13 +172,15 @@ struct MainRail: View {
             .frame(width: 34, height: 34)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        } else if hasUnseenDownloadFailure {
+        case .failure:
             Circle()
                 .fill(AppColors.red)
                 .frame(width: 9, height: 9)
                 .offset(x: 11, y: -11)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        case nil:
+            EmptyView()
         }
     }
 

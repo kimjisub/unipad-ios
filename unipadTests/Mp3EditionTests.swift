@@ -363,7 +363,7 @@ struct Mp3EditionDownloadTests {
         #expect(StubURLProtocol.requests(host: originalHost).count == (fails ? 1 : 0))
     }
 
-    @Test func decodedShareIsShownInRowAndPanel() {
+    @Test func decodedShareIsShownInTheRow() {
         defer { cleanUp() }
         var item = StoreViewModel.StoreItem(id: "a", title: "a", producerName: "Tests", downloadCount: 0,
                                             isLED: false, isAutoPlay: false, downloaded: false)
@@ -371,11 +371,13 @@ struct Mp3EditionDownloadTests {
         item.receivedBytes = 100
         item.totalBytes = 100
         item.installing = true
+        #expect(item.share == nil, "the row's bar stands still at an unknown share")
         #expect(item.percent == nil)
         #expect(item.statusText == String(localized: "importing"))
         item.decodedSounds = 113
         item.soundsToDecode = 227
         #expect(item.progress == nil)
+        #expect(item.share == 113.0 / 227)
         #expect(item.percent == 49)
         #expect(item.statusText == "\(String(localized: "importing")) 49%")
     }

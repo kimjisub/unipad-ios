@@ -40,27 +40,22 @@ final class StoreDownloadAccountingUITests: XCTestCase {
         // Keep the transfer running long enough to stop it before publication.
         launch(arguments: ["-UniPadReleaseSlowDownload", "YES", "-UniPadReleaseSlowDownloadMB", "24"])
         let row = try startDownload("Downloaded Fixture")
-        // The selected pack's progress is split between its list row and detail panel.
+        // The row shows the share; the panel's button is off and says the same to VoiceOver.
         let progress = row.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[1-9][0-9]?%"))
             .firstMatch
         let title = app.staticTexts["store.pack.title"]
-        let status = app.descendants(matching: .any).matching(identifier: "store.pack.status").firstMatch
-        let amounts = try NSRegularExpression(pattern: #"([0-9]+\.[0-9]+) MB / ([0-9]+\.[0-9]+) MB"#)
+        let button = app.buttons["store.pack.download"]
         let transferring = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard progress.exists, title.label == "Downloaded Fixture", status.exists, status.isHittable
-            else { return false }
-            let label = status.label
-            guard let match = amounts.firstMatch(in: label, range: NSRange(label.startIndex..., in: label)),
-                  let receivedRange = Range(match.range(at: 1), in: label),
-                  let totalRange = Range(match.range(at: 2), in: label),
-                  let received = Double(label[receivedRange]),
-                  let total = Double(label[totalRange]) else { return false }
-            return received > 0 && received < total && label.contains("Downloading")
+            guard progress.exists, progress.isHittable, title.label == "Downloaded Fixture",
+                  button.exists, !button.isEnabled, button.label == "Downloading",
+                  let value = button.value as? String, value.hasSuffix("%"),
+                  let percent = Int(value.dropLast()) else { return false }
+            return (1...99).contains(percent)
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [transferring], timeout: 15), .completed,
-                       "the selected pack must show 1–99% and received/total MB while transferring")
+                       "the selected pack must show 1–99% in its row, with its button off, while transferring")
         XCTAssertFalse(row.staticTexts["Downloaded"].exists)
-        print("Transfer before termination: Downloaded Fixture; \(progress.label); \(status.label)")
+        print("Transfer before termination: Downloaded Fixture; \(progress.label); \(button.label)")
         UITestSupport.attachScreenshot("accounting-terminated-during-transfer", to: self)
         app.terminate()
         try await Task.sleep(for: .seconds(6))

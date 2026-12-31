@@ -40,10 +40,12 @@ final class StoreViewModel {
             return min(max(Double(decodedSounds) / Double(soundsToDecode), 0), 1)
         }
 
-        /// Of receiving, then of decoding.
-        var percent: Int? { (progress ?? decodeProgress).map { Int(($0 * 100).rounded(.down)) } }
+        /// Of receiving, then of decoding, from 0 to 1, or nil while it is not known.
+        var share: Double? { progress ?? decodeProgress }
 
-        /// A download's state in words, for the row, the panel and VoiceOver.
+        var percent: Int? { share.map { Int(($0 * 100).rounded(.down)) } }
+
+        /// A download's state in words, for the row and VoiceOver.
         var statusText: String? {
             if downloading {
                 if installing {
@@ -82,9 +84,9 @@ final class StoreViewModel {
 
     /// How far the running downloads are together, as the rail shows it.
     enum DownloadsProgress: Equatable {
-        /// The share received, from 0 to 1.
+        /// The share received or decoded, from 0 to 1.
         case known(Double)
-        /// One of them has no size yet, or is going into the library.
+        /// One of them has no size yet, or goes into the library with nothing to decode.
         case unknown
     }
 
@@ -92,7 +94,7 @@ final class StoreViewModel {
     var downloadsProgress: DownloadsProgress? {
         let running = storeItems.filter(\.downloading)
         guard !running.isEmpty else { return nil }
-        let shares = running.compactMap(\.progress)
+        let shares = running.compactMap(\.share)
         guard shares.count == running.count else { return .unknown }
         return .known(shares.reduce(0, +) / Double(running.count))
     }

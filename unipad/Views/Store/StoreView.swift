@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The store tab: the packs on the server beside a panel for the chosen one, laid out like the
-/// library. One round button in the panel's corner downloads the pack, shows the download, then
-/// plays it.
+/// library. One round button in the panel's corner downloads the pack, then plays it; a running
+/// download is shown in the pack's row.
 struct StoreTabView: View {
     let vm: StoreViewModel
     let layout: MainLayout
@@ -61,7 +61,7 @@ struct StoreTabView: View {
                                 isSelected: item.isToggle,
                                 hasError: false,
                                 status: rowStatus(item),
-                                progress: item.downloading ? (item.installing ? item.decodeProgress ?? 1 : item.progress ?? 0) : nil,
+                                progress: item.share,
                                 onTap: { vm.toggleSelection(item) }
                             )
                             .id(item.id)
@@ -224,8 +224,8 @@ private struct StoreTotalPanel: View {
 
 // MARK: - Store Pack Panel
 
-/// The chosen pack: what it is, and the one round button that downloads it, shows the download,
-/// plays it, or tries again.
+/// The chosen pack: what it is, and the one round button that downloads it, plays it, or tries
+/// again. The button is off while the pack downloads; the row shows how far that is.
 private struct StorePackPanel: View {
     let item: StoreViewModel.StoreItem
     let isNarrow: Bool
@@ -324,43 +324,25 @@ private struct StorePackPanel: View {
         .foregroundStyle(AppColors.textPrimary)
     }
 
-    /// The download's state in a line, under the facts.
+    /// How the download ended in a line, under the facts.
     @ViewBuilder
     private var status: some View {
         if item.downloading {
-            statusLine("arrow.down", item.installing ? String(localized: "importing") : String(localized: "downloading"),
-                       detail: progressDetail,
-                       color: AppColors.logoCyan)
+            EmptyView()
         } else if item.downloadFailed {
-            statusLine("exclamationmark.circle", String(localized: "failed"), detail: nil, color: AppColors.red)
+            statusLine("exclamationmark.circle", String(localized: "failed"), color: AppColors.red)
         } else if item.downloaded {
-            statusLine("checkmark.circle", String(localized: "downloaded"), detail: nil, color: AppColors.logoCyan)
+            statusLine("checkmark.circle", String(localized: "downloaded"), color: AppColors.logoCyan)
         }
     }
 
-    /// Megabytes while receiving, then sounds while decoding them.
-    private var progressDetail: String? {
-        if item.installing {
-            return item.soundsToDecode > 0 ? "\(item.decodedSounds) / \(item.soundsToDecode)" : nil
-        }
-        return item.totalBytes > 0 ? "\(Self.megabytes(item.receivedBytes)) / \(Self.megabytes(item.totalBytes))" : nil
-    }
-
-    private func statusLine(_ icon: String, _ text: String, detail: String?, color: Color) -> some View {
+    private func statusLine(_ icon: String, _ text: String, color: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: icon)
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(text)
-                    .foregroundStyle(color == AppColors.red ? color : AppColors.white)
-                if let detail {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(AppColors.textPrimary)
-                        .monospacedDigit()
-                }
-            }
+            Text(text)
+                .foregroundStyle(color == AppColors.red ? color : AppColors.white)
         }
         .font(.footnote.weight(.semibold))
         .accessibilityElement(children: .combine)
@@ -397,26 +379,27 @@ private struct StorePackPanel: View {
 
     @ViewBuilder
     private var actionButton: some View {
-        if item.downloading {
-            DownloadRing(progress: item.progress ?? item.decodeProgress, percent: item.percent)
-                .frame(width: MainLayout.playButtonSize, height: MainLayout.playButtonSize)
-                .accessibilityElement()
-                .accessibilityLabel(String(localized: item.installing ? "importing" : "downloading"))
-                .accessibilityValue(item.percent.map { "\($0)%" } ?? "")
-                .accessibilityIdentifier("store.pack.progress")
-        } else if item.downloaded {
+        if item.downloaded && !item.downloading {
             roundButton("play.fill", label: String(localized: "unipack_play"), identifier: "store.pack.play",
                         nudge: 2, action: onPlay)
                 .accessibilityValue(item.title)
-        } else if item.downloadFailed {
+        } else if item.downloadFailed && !item.downloading {
             roundButton("arrow.clockwise", label: String(localized: "retry"), identifier: "store.pack.download",
                         action: onDownload)
                 .accessibilityValue(item.title)
         } else {
-            roundButton("arrow.down", label: String(localized: "download"), identifier: "store.pack.download",
-                        action: onDownload)
-                .accessibilityValue(item.title)
+            // The same button before and during the download, so nothing moves and VoiceOver stays on it.
+            roundButton("arrow.down", label: downloadLabel, identifier: "store.pack.download", action: onDownload)
+                .accessibilityValue(item.downloading ? item.percent.map { "\($0)%" } ?? "" : item.title)
+                .disabled(item.downloading)
+                // On top of the dimming a disabled plain button has by itself.
+                .opacity(item.downloading ? 0.75 : 1)
         }
+    }
+
+    private var downloadLabel: String {
+        guard item.downloading else { return String(localized: "download") }
+        return String(localized: item.installing ? "importing" : "downloading")
     }
 
     private func roundButton(_ icon: String, label: String, identifier: String, nudge: CGFloat = 0,
@@ -433,36 +416,5 @@ private struct StorePackPanel: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
-    }
-}
-
-/// A download's progress round the corner button's place, with its percent inside; a turning arc
-/// before the size is known and while the pack goes into the library.
-private struct DownloadRing: View {
-    let progress: Double?
-    let percent: Int?
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(AppColors.darkSurfaceHigh, lineWidth: 5)
-            if let progress {
-                Circle()
-                    .trim(from: 0, to: max(progress, 0.02))
-                    .stroke(AppColors.logoCyan, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeInOut(duration: 0.3), value: progress)
-            } else {
-                TurningArc(lineWidth: 5)
-            }
-            if let percent {
-                Text("\(percent)%")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(AppColors.white)
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.6)
-            }
-        }
-        .padding(4)
     }
 }
