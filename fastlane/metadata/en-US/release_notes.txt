@@ -1,6 +1,4 @@
-- New home screen: icons on the left, your packs in the middle, and the selected pack's details on the right.
-- Store and Settings open as tabs beside your packs. Downloads keep going when you switch tabs.
-- Select a pack to hear the start of its AutoPlay before you play it.
-- Pads work while a pack's sounds are still loading, and the chain on screen loads first.
-- The loading status shows only a percentage, and the play menu and its notices are shorter.
-- With Larger Text on, text stops growing at the largest standard size, so screens keep their layout.
+- Organize your packs into folders. Move one pack or several at once.
+- If you delete a folder, its packs are kept and move to Unfiled.
+- Fixed an issue where Step practice advanced when you pressed the same pad position on another chain. You now need to press the pad on the correct chain.
+- The import icon is now a tray with a down arrow, because the folder icon is used for folders.
