@@ -25,7 +25,7 @@ def identifiers_in(source):
     """Every function in one Swift source, named as xcresult names a test: `Outer/Suite/test(label:_:)`."""
     found, suites = set(), []
     for line in source.splitlines():
-        declaration = re.match(r"( *)(?:@\w+(?:\(.*\))? )*(?:[\w()]+ )*?"
+        declaration = re.match(r"( *)(?:(?:@\w+(?:\(.*\))?|[\w()]+) )*?"
                                r"(?:(?:struct|class|extension|enum|actor) (?!(?:func|var|let|subscript)\b)(\w+)"
                                r"|func (\w+)\(((?:[^()]|\([^()]*\))*)\))", line)
         if not declaration:
@@ -78,6 +78,27 @@ final class HeldButtonTests: XCTestCase {
         self.assertEqual(identifiers_in(source), {
             "HeldButtonTests/setUp()", "HeldButtonTests/testAfterANestedType()", "HeldButtonTests/press()",
             "HeldButtonTests/Finger/at(_:)", "HeldButtonTests/labels(first:_:)", "OtherTests/nextSuite()"})
+
+    def test_a_nested_suite_is_reported_under_the_name_the_sources_give(self):
+        source = """
+struct OuterTests {
+    final @MainActor class InnerTests {
+        @Test func one() {}
+    }
+}
+"""
+        self.assertEqual(identifiers_in(source), {"OuterTests/InnerTests/one()"})
+        for reported in ["OuterTests/InnerTests/one()", "unipadTests/OuterTests/InnerTests/one()"]:
+            self.assertEqual(self.status_of("OuterTests/InnerTests/one()", reported), "passed")
+
+    def test_only_a_whole_suite_name_matches(self):
+        for reported in ["OtherSuite/one()", "Suite/one()/more()", "Suite/another()", "one()"]:
+            self.assertEqual(self.status_of("Suite/one()", reported), "unverified")
+        self.assertEqual(self.status_of("Outer/Suite/one()", "Suite/one()"), "unverified")
+
+    def status_of(self, mapped, reported):
+        tree = {"testNodes": [case(reported)], "devices": [{"deviceId": "sim", "osVersion": "27.0"}]}
+        return summarize(tree, {"F-06": {"tests": [mapped]}}, 0)["F-06"]["status"]
 
     def test_raw_bundle_digest_sorts_relative_path_strings(self):
         with tempfile.TemporaryDirectory() as temporary:
