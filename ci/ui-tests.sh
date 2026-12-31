@@ -10,9 +10,12 @@
 # `-testPlan ReleaseFeatures` runs the release basic-feature checks (unit and UI);
 # with UNIPAD_UI_TEST_CONFIGURATION=Release they run against a Release build that
 # compiles in only the test fixtures (README, "Release feature checks").
+# UNIPAD_UI_TEST_REUSE_BUILD=1 builds nothing and tests the finished build in
+# $UNIPAD_UI_TEST_DERIVED_DATA (README, "Testing a finished build"); build.json keeps its hash.
 # Results go to $UNIPAD_UI_TEST_OUTPUT (default build/ui-tests): ui-tests.log,
 # UITests.xcresult and summary.json. The last line printed is
 #   UI tests: <passed> passed, <failed> failed, <skipped> skipped; <total> total; exit <code>
+# or, when no test ran, "UI tests: not started ..." with a non-zero exit (75: try again later).
 set -u
 
 if (( $# < 1 )); then
@@ -70,7 +73,22 @@ output=${UNIPAD_UI_TEST_OUTPUT:-build/ui-tests}
 mkdir -p $output
 output=${output:A}
 derived=${UNIPAD_UI_TEST_DERIVED_DATA:-$output/DerivedData}
-rm -rf $output/UITests.xcresult $output/summary.json
+rm -rf $output/UITests.xcresult $output/summary.json $output/build.json
+
+# Before anything touches the simulator: a build that is not this checkout's proves nothing.
+action=test
+if [[ ${UNIPAD_UI_TEST_REUSE_BUILD:-} == 1 ]]; then
+  action=test-without-building
+  kind=debug plan=AllTests
+  [[ $configuration == Release ]] && kind=release
+  at=${selection[(I)-testPlan]}
+  (( at )) && plan=${selection[$((at + 1))]}
+  if ! python3 ci/finished_build.py check --kind $kind --derived-data $derived --plan $plan >$output/build.json; then
+    rm -f $output/build.json
+    print "UI tests: not started, the finished build cannot be used; exit 1"
+    exit 1
+  fi
+fi
 
 # Each test launch gets its own library and generated packs (see ReleaseTestSupport).
 # Clear what earlier runs left on this simulator: only the test-owned folders, after
@@ -90,7 +108,7 @@ trap "ci/same-name-folder.sh remove $udid" EXIT
 trap 'exit 130' INT TERM HUP
 
 export TEST_RUNNER_UNIPAD_RELEASE_SUITE=1
-ci/host-keys.sh $udid $derived test \
+ci/host-keys.sh $udid $derived $action \
   -project unipad.xcodeproj -scheme unipad -configuration $configuration \
   -onlyUsePackageVersionsFromResolvedFile \
   $selection $not_run \
@@ -99,7 +117,12 @@ ci/host-keys.sh $udid $derived test \
   UNIPAD_WARNINGS_AS_ERRORS=YES >$output/ui-tests.log 2>&1
 xcodebuild_exit=$?
 
-if xcrun xcresulttool get test-results summary --path $output/UITests.xcresult --compact \
+if (( xcodebuild_exit == 75 )) && [[ ! -e $output/UITests.xcresult ]]; then
+  # EX_TEMPFAIL: something in front of xcodebuild asked to try again later, so nothing was
+  # tested. That is neither a pass nor a failed test.
+  counts="UI tests: not started, try again later (see $output/ui-tests.log)"
+  code=75
+elif xcrun xcresulttool get test-results summary --path $output/UITests.xcresult --compact \
     >$output/summary.json 2>>$output/ui-tests.log \
     && counts=$(python3 ci/check_ui_results.py $output/summary.json 2>/dev/null); then
   code=0

@@ -17,10 +17,13 @@ import sys
 import time
 
 from check_ui_results import check_summary
+import finished_build
 
 ROOT = Path(__file__).resolve().parents[1]
 # How long a stage may clean up (e.g. stop its MIDI tools) after a stop request.
 STOP_GRACE_SECONDS = 45
+# EX_TEMPFAIL: a stage's xcodebuild was told to try again later and tested nothing.
+NOT_STARTED = 75
 MIDI_SUITES = (
     "unipadTests/PlayUsageRecordTests/MidiInputPathTests",
     "unipadTests/PlayUsageRecordTests/MidiDeviceSelectionTests",
@@ -151,6 +154,7 @@ class ReleaseChecks:
         # Never replace evidence from an earlier attempt.
         self.output.mkdir(parents=True, exist_ok=False)
         self.derived = args.derived_data.resolve()
+        self.reuse_build = getattr(args, "reuse_build", False)
         self.report = {"device": args.device, "simulator": args.simulator, "stages": [],
                        "requested_stage": getattr(args, "stage", "all"),
                        "screen_group": getattr(args, "screen_group", "all"),
@@ -244,6 +248,9 @@ class ReleaseChecks:
         if self.stop_signal is not None:
             raise InterruptedError(f"interrupted by signal {self.stop_signal}")
         if code:
+            if code == NOT_STARTED:
+                record["result"] = "not_started"
+                self.save()
             raise subprocess.CalledProcessError(code, command)
         record["result"] = "passed"
         self.save()
@@ -260,15 +267,34 @@ class ReleaseChecks:
     def plan_command(self, plan, selection):
         return ["ci/ui-tests.sh", self.args.simulator, "-testPlan", plan, *selection]
 
+    def build_folder(self, kind):
+        """Builds of its own overwrite each other in one folder; finished ones each need their own."""
+        return self.derived / kind if self.reuse_build else self.derived
+
+    def check_builds(self, plan, stage):
+        """Before any stage: every finished build the requested stages will test."""
+        needed = []
+        if stage in {"all", "screen", "unit"}:
+            needed.append(("release", [plan]))
+        if self.args.device != "ipad" and stage in {"all", "midi"}:
+            needed.append(("debug", ["AllTests"]))
+        if self.args.device != "ipad" and stage in {"all", "roundtrip"}:
+            needed.append(("virtual-midi", ["AllTests"]))
+        self.report["builds"] = [finished_build.check(kind, self.build_folder(kind), plans) for kind, plans in needed]
+        self.save()
+
     def plan_env(self, name):
         return dict(os.environ, UNIPAD_UI_TEST_CONFIGURATION="Release", UNIPAD_UI_TEST_DEVICE=self.args.device,
-                    UNIPAD_UI_TEST_OUTPUT=str(self.output / name), UNIPAD_UI_TEST_DERIVED_DATA=str(self.derived))
+                    UNIPAD_UI_TEST_OUTPUT=str(self.output / name), UNIPAD_UI_TEST_DERIVED_DATA=str(self.build_folder("release")),
+                    UNIPAD_UI_TEST_REUSE_BUILD="1" if self.reuse_build else "")
 
     def execute(self):
         plan = "IPadReleaseFeatures" if self.args.device == "ipad" else "ReleaseFeatures"
         stage = getattr(self.args, "stage", "all")
         group = getattr(self.args, "screen_group", "all")
         part = getattr(self.args, "screen_part", None)
+        if self.reuse_build:
+            self.check_builds(plan, stage)
         if stage in {"all", "screen"}:
             required = required_ui_tests(plan)
             selection = []
@@ -300,18 +326,21 @@ class ReleaseChecks:
         # These suites need one shared live CoreMIDI client. Build the Debug fixture
         # host once, then run them all against the same virtual-device session.
         if stage in {"all", "midi"}:
-            self.stage("midi-build", ["xcodebuild", "build-for-testing", "-project", "unipad.xcodeproj",
-                                 "-scheme", "unipad", "-configuration", "Debug", "-testPlan", "AllTests",
-                                 "-destination", f"platform=iOS Simulator,id={self.args.simulator},arch=arm64",
-                                 "-derivedDataPath", str(self.derived), "-onlyUsePackageVersionsFromResolvedFile",
-                                 "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "UNIPAD_WARNINGS_AS_ERRORS=YES",
-                                 *["-only-testing:" + suite for suite in MIDI_SUITES]])
+            if not self.reuse_build:
+                self.stage("midi-build", ["xcodebuild", "build-for-testing", "-project", "unipad.xcodeproj",
+                                     "-scheme", "unipad", "-configuration", "Debug", "-testPlan", "AllTests",
+                                     "-destination", f"platform=iOS Simulator,id={self.args.simulator},arch=arm64",
+                                     "-derivedDataPath", str(self.derived), "-onlyUsePackageVersionsFromResolvedFile",
+                                     "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "UNIPAD_WARNINGS_AS_ERRORS=YES",
+                                     *["-only-testing:" + suite for suite in MIDI_SUITES]])
             midi = self.output / "midi"
-            self.stage("midi", ["ci/midi-input-tests.sh", self.args.simulator, str(self.derived), str(midi), *MIDI_SUITES])
+            self.stage("midi", ["ci/midi-input-tests.sh", self.args.simulator, str(self.build_folder("debug")), str(midi),
+                                *MIDI_SUITES])
             self.check_bundle(midi / "MidiInput.xcresult", required_midi_tests())
         if stage in {"all", "roundtrip"}:
             self.stage("roundtrip", [sys.executable, "ci/virtual_launchpad_roundtrip.py", "--simulator", self.args.simulator,
-                                 "--output", str(self.output / "roundtrip"), "--derived-data", str(self.derived)])
+                                 "--output", str(self.output / "roundtrip"), "--derived-data",
+                                 str(self.build_folder("virtual-midi")), *(["--reuse-build"] if self.reuse_build else [])])
             for order in ["midi", "screen"]:
                 self.check_bundle(self.output / "roundtrip" / order / "UI.xcresult",
                                   ["VirtualLaunchpadRoundTripUITests/testRoundTrip()"])
@@ -335,6 +364,9 @@ def main():
                         help="split iPad screens into shared release screens and iPad-only additions")
     parser.add_argument("--screen-part", type=screen_part,
                         help="run INDEX/COUNT of a screen stage; every part is required for complete coverage")
+    parser.add_argument("--reuse-build", action="store_true",
+                        help="build nothing: test the finished builds in the release, debug and virtual-midi "
+                             "folders of --derived-data (ci/finished_build.py)")
     args = parser.parse_args()
     if args.device == "ipad" and args.stage not in {"all", "screen"}:
         parser.error("iPad checks have only the screen stage")
@@ -357,8 +389,10 @@ def main():
         run.report["result"] = "passed"
     except Exception as error:
         interrupted = run.stop_signal is not None
-        run.report.update(result="interrupted" if interrupted else "failed", error=str(error))
-        code = 128 + run.stop_signal if interrupted else 1
+        not_started = not interrupted and getattr(error, "returncode", None) == NOT_STARTED
+        run.report.update(result="interrupted" if interrupted else "not_started" if not_started else "failed",
+                          error=str(error))
+        code = 128 + run.stop_signal if interrupted else NOT_STARTED if not_started else 1
     finally:
         run.save()
     print(json.dumps(run.report, indent=2))

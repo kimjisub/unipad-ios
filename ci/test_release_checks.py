@@ -11,6 +11,8 @@ import time
 import unittest
 from unittest.mock import patch
 
+import finished_build
+import release_checks
 from release_checks import (MIDI_SUITES, ReleaseChecks, midi_suite_tests, required_midi_tests, required_ui_tests,
                             required_unit_suites, screen_part, verify_results)
 
@@ -238,9 +240,11 @@ class ReleaseRunnerTests(unittest.TestCase):
             args = argparse.Namespace(simulator="leased-device", device=family,
                                       output=Path(folder) / "results", derived_data=Path(folder) / "dd",
                                       stage=options.get("stage", "all"), screen_group=options.get("screen_group", "all"),
-                                      screen_part=options.get("screen_part"))
+                                      screen_part=options.get("screen_part"),
+                                      reuse_build=options.get("reuse_build", False))
             run = ReleaseChecks(args)
             self.report = run.report
+            self.derived = run.derived
             calls = []
 
             def stage(name, command, **kwargs):
@@ -304,6 +308,69 @@ class ReleaseRunnerTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 calls = self.exercise("iphone", stage=stage)
                 self.assertEqual([x[0] for x in calls], expected)
+
+    def test_finished_builds_replace_every_build_and_nothing_else(self):
+        needs = {("iphone", "all"): ["release", "debug", "virtual-midi"], ("iphone", "screen"): ["release"],
+                 ("iphone", "unit"): ["release"], ("iphone", "midi"): ["debug"],
+                 ("iphone", "roundtrip"): ["virtual-midi"], ("ipad", "all"): ["release"], ("ipad", "screen"): ["release"]}
+        for (family, stage), kinds in needs.items():
+            with self.subTest(family=family, stage=stage):
+                building = self.exercise(family, stage=stage)
+                checks = self.checked_bundles
+                own = str(self.derived)
+                with patch("release_checks.finished_build.check", side_effect=lambda kind, *_: {"kind": kind}) as check:
+                    calls = self.exercise(family, stage=stage, reuse_build=True)
+                plan = "IPadReleaseFeatures" if family == "ipad" else "ReleaseFeatures"
+                self.assertEqual([tuple(call.args) for call in check.call_args_list],
+                                 [(kind, self.derived / kind, [plan] if kind == "release" else ["AllTests"])
+                                  for kind in kinds])
+                self.assertEqual(self.report["builds"], [{"kind": kind} for kind in kinds])
+                self.assertEqual([name for name, *_ in calls], [name for name, *_ in building if name != "midi-build"])
+                self.assertFalse([command for _, command, _ in calls if "build-for-testing" in command])
+                # The same tests are required of the results.
+                self.assertEqual([call.args[1:] for call in checks], [call.args[1:] for call in self.checked_bundles])
+                for name, command, options in calls:
+                    kind = {"midi": "debug", "roundtrip": "virtual-midi"}.get(name, "release")
+                    if kind == "release":
+                        self.assertEqual(options["env"]["UNIPAD_UI_TEST_REUSE_BUILD"], "1")
+                        self.assertEqual(options["env"]["UNIPAD_UI_TEST_DERIVED_DATA"], str(self.derived / kind))
+                    else:
+                        self.assertIn(str(self.derived / kind), command)
+                        self.assertEqual("--reuse-build" in command, name == "roundtrip")
+                for name, command, options in building:
+                    self.assertNotIn("--reuse-build", command)
+                    self.assertTrue(own in command or options["env"]["UNIPAD_UI_TEST_DERIVED_DATA"] == own)
+                    self.assertFalse(options.get("env", {}).get("UNIPAD_UI_TEST_REUSE_BUILD"))
+
+    def test_one_unusable_finished_build_stops_before_any_stage(self):
+        def check(kind, *_):
+            if kind == "virtual-midi":
+                raise finished_build.UnusableBuild("it was not made from the current sources")
+            return {"kind": kind}
+
+        with tempfile.TemporaryDirectory(dir=os.environ.get("UNIPAD_TEST_TMPDIR")) as folder:
+            run = ReleaseChecks(argparse.Namespace(simulator="leased-device", device="iphone", reuse_build=True,
+                                                   output=Path(folder) / "results", derived_data=Path(folder) / "dd"))
+            with patch("release_checks.finished_build.check", side_effect=check), patch.object(run, "stage") as stage, \
+                    self.assertRaisesRegex(finished_build.UnusableBuild, "not made from the current sources"):
+                run.execute()
+            stage.assert_not_called()
+
+    def test_a_stage_told_to_try_again_later_is_reported_as_not_started(self):
+        devices = json.dumps({"devices": {"iOS": [{"udid": "leased-device", "state": "Booted", "name": "iPhone 17 Pro",
+                                                   "deviceTypeIdentifier": "com.apple.iPhone-17-Pro"}]}})
+        for script, code, result, record in [("exit 75", 75, "not_started", "not_started"),
+                                             ("exit 65", 1, "failed", "incomplete")]:
+            with self.subTest(script=script), tempfile.TemporaryDirectory(
+                    dir=os.environ.get("UNIPAD_TEST_TMPDIR")) as folder:
+                argv = ["release_checks.py", "--device", "iphone", "--stage", "unit", "--simulator", "leased-device",
+                        "--output", folder + "/results", "--derived-data", folder + "/dd"]
+                with patch.object(sys, "argv", argv), patch("release_checks.install_stop_handlers"), \
+                        patch("release_checks.subprocess.check_output", return_value=devices), patch("builtins.print"), \
+                        patch.object(ReleaseChecks, "plan_command", return_value=["sh", "-c", script]):
+                    self.assertEqual(release_checks.main(), code)
+                report = json.loads((Path(folder) / "results/result.json").read_text())
+                self.assertEqual((report["result"], report["stages"][0]["result"]), (result, record))
 
     def test_ipad_groups_cover_every_screen_once(self):
         required = set(required_ui_tests("IPadReleaseFeatures"))

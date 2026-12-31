@@ -332,6 +332,49 @@ chains while listening, unplug and replug it during play, lock and unlock the
 device and switch to another app and back during play, download a pack from the
 live store and play it, and open an old share-code link from another app.
 
+## Testing a finished build
+
+The UI and release commands build the app themselves. They can also test a build
+made earlier, for example on another Mac with the same Xcode, and then build nothing.
+Without the options below they build as before.
+
+Make each kind of build once, in its own folder. This needs no simulator:
+
+```bash
+python3 ci/finished_build.py make --kind release --derived-data <builds>/release
+python3 ci/finished_build.py make --kind debug --derived-data <builds>/debug
+python3 ci/finished_build.py make --kind virtual-midi --derived-data <builds>/virtual-midi
+```
+
+| Kind | Used by |
+| --- | --- |
+| `release` | the `screen` and `unit` stages, and `ci/ui-tests.sh` with `UNIPAD_UI_TEST_CONFIGURATION=Release` |
+| `debug` | the `midi` stage, and `ci/ui-tests.sh` by default |
+| `virtual-midi` | the `roundtrip` stage and `ci/virtual_launchpad_roundtrip.py` |
+
+A build made elsewhere needs only its `Build/Products` folder copied to the same
+place under `<builds>/<kind>`. The tests read their fixtures by the path they were
+compiled at, so that path must exist on the testing Mac as a link to this checkout.
+
+```bash
+python3 ci/release_checks.py --device iphone --stage screen --simulator <iphone-udid> \
+  --output <scratch>/iphone-screen --derived-data <builds> --reuse-build
+UNIPAD_UI_TEST_REUSE_BUILD=1 UNIPAD_UI_TEST_DERIVED_DATA=<builds>/debug ci/ui-tests.sh <simulator-udid>
+python3 ci/virtual_launchpad_roundtrip.py --simulator <simulator-udid> \
+  --output <scratch>/roundtrip --derived-data <builds>/virtual-midi --reuse-build
+```
+
+Before touching the simulator each command checks the builds it needs, and stops with
+the reason when one is missing or incomplete, is of another kind, has other settings,
+app identifiers or test plans, or was made from sources that differ from this checkout.
+Sources are compared by content, not by file time. `python3 ci/finished_build.py check`
+runs the same check alone. The hash of the tested build is kept in `result.json`
+(`builds`, or `build` for the round trip) and in `build.json` beside the UI results.
+Results are judged exactly as for a build the command made itself.
+
+If a wrapper around `xcodebuild` exits with 75 (try again later) before testing starts,
+the commands exit with 75 too and report `not started`: neither a pass nor a failure.
+
 ## Open source notices
 
 Settings > Open Source License shows every third-party component built into the

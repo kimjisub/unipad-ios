@@ -2,7 +2,10 @@
 """Check virtual Launchpad MK2 connection, input order, and returning lights.
 
 Usage: python3 ci/virtual_launchpad_roundtrip.py --simulator UDID --output DIR
-       --derived-data DIR
+       --derived-data DIR [--reuse-build]
+With --reuse-build it builds nothing and tests the finished virtual-midi build in
+--derived-data (ci/finished_build.py), once that is shown to be this checkout's.
+Exits 75, with the result not_started, when xcodebuild was told to try again later.
 The caller must acquire/release UDID through its device harness. Runs in the
 foreground; all children are owned, bounded, and stopped by recorded PID on exit.
 Installs a separate test app, uses an isolated fixture library, then uninstalls it.
@@ -29,8 +32,15 @@ import time
 import uuid
 import wave
 from check_ui_results import check_summary
+import finished_build
 
 ROOT = Path(__file__).resolve().parents[1]
+# EX_TEMPFAIL: xcodebuild was told to try again later and tested nothing.
+NOT_STARTED = 75
+
+
+class NotStarted(Exception):
+    pass
 
 
 def packets(text):
@@ -190,7 +200,7 @@ class Run:
             self.report['scope'] = 'virtual original Pro; initialization order and MIDI round trip, no physical USB or hardware latency'
         # Stable across invocations so changing a bundle ID does not rebuild every package.
         # A pre-existing installation is preserved and rejected before doing any device work.
-        self.bundle = 'io.unipad.tests.virtual-midi'
+        self.bundle = finished_build.MIDI_APP
         self.install_attempts = set()
         self.sim = ['xcrun', 'simctl']
 
@@ -254,6 +264,8 @@ class Run:
     def command(self, command, name, seconds=180, env=None):
         child = self.start(command, name, env)
         self.wait(lambda: child.poll() is not None, seconds, name)
+        if child.returncode == NOT_STARTED and command[0] == 'xcodebuild':
+            raise NotStarted(f'{name}: xcodebuild asked to try again later')
         if child.returncode:
             raise RuntimeError(f'{name}: exit {child.returncode}')
         return (self.output / name).read_text()
@@ -297,6 +309,9 @@ class Run:
 
     def execute(self):
         self.report['commit'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+        reuse_build = getattr(self.args, 'reuse_build', False)
+        if reuse_build:
+            self.report['build'] = finished_build.check('virtual-midi', self.args.derived_data, ['AllTests'])
         for bundle in [self.bundle, self.bundle + '.xctrunner']:
             if self.container(bundle, required=False) is not None:
                 raise RuntimeError(f'{bundle} already installed; refusing to replace its data. A run stopped '
@@ -320,7 +335,8 @@ class Run:
                 '-onlyUsePackageVersionsFromResolvedFile', '-parallel-testing-enabled', 'NO',
                 'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', 'UNIPAD_WARNINGS_AS_ERRORS=YES',
                 f'PRODUCT_BUNDLE_IDENTIFIER={self.bundle}']
-        self.command(base + ['build-for-testing'], 'build.log', 600)
+        if not reuse_build:
+            self.command(base + ['build-for-testing'], 'build.log', 600)
         app = self.args.derived_data.resolve() / 'Build/Products/Debug-iphonesimulator/unipad.app'
         self.install_attempts.add(self.bundle)
         self.command(self.sim + ['install', self.args.simulator, str(app)], 'install.log')
@@ -382,6 +398,8 @@ class Run:
             if helper:
                 self.stop_device()
                 self.stop(helper)
+            if test.returncode == NOT_STARTED and not (directory / 'UI.xcresult').exists():
+                raise NotStarted(f'{order}: xcodebuild asked to try again later; see ui.log')
             if test.returncode:
                 raise RuntimeError(f'{order} UI failed ({test.returncode}); {self.report.get("waiting_for", "connection wait")}; see ui.log')
             # Keep xcresulttool notices out of the JSON it prints.
@@ -482,6 +500,7 @@ def main():
     parser.add_argument('--simulator', required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--derived-data', type=Path, required=True)
+    parser.add_argument('--reuse-build', action='store_true', help='build nothing: test the finished build')
     parser.add_argument('--timeout', type=int, default=1200)
     parser.add_argument('--without-device', action='store_true', help='negative control: connection must fail')
     parser.add_argument('--controller', choices=['mk2', 'pro'], default='mk2')
@@ -499,6 +518,10 @@ def main():
     try:
         run.execute()
         run.report['result'] = 'passed'
+    except NotStarted as error:
+        run.report['result'] = 'not_started'
+        run.report['error'] = str(error)
+        status = NOT_STARTED
     except Exception as error:
         run.report['result'] = 'failed'
         run.report['error'] = str(error)
@@ -516,7 +539,7 @@ def main():
             run.save()
             status = 1
     print(json.dumps({key: run.report[key] for key in [
-        'result', 'error', 'cleanup_error', 'checks', 'shared_unchanged', 'test_app_removed'
+        'result', 'error', 'build', 'cleanup_error', 'checks', 'shared_unchanged', 'test_app_removed'
     ] if key in run.report}, indent=2))
     return status
 

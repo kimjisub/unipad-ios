@@ -9,6 +9,9 @@ import textwrap
 import time
 import unittest
 
+from finished_build import products_folder
+from test_finished_build import finished
+
 
 # Stands in for the key arrival probe build: writes the requested output file.
 FAKE_PROBE_BUILD = ('if [ "$1" = --sdk ]; then\n'
@@ -425,7 +428,8 @@ class UIHostKeysTests(unittest.TestCase):
                 except (ProcessLookupError, PermissionError):
                     pass
 
-    def run_script(self, exit_code=0, summary=None, args=(), container=None, inspect=None, environment=None):
+    def run_script(self, exit_code=0, summary=None, args=(), container=None, inspect=None, environment=None,
+                   finished_build=None):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(dir=os.environ.get("UNIPAD_TEST_TMPDIR")) as directory:
             folder = Path(directory)
@@ -453,11 +457,27 @@ class UIHostKeysTests(unittest.TestCase):
                 path = fake / name
                 path.write_text(content)
                 path.chmod(0o755)
+            if finished_build is not None:
+                derived = folder / "finished"
+                finished_build(derived)
+                environment = {**(environment or {}), "UNIPAD_UI_TEST_REUSE_BUILD": "1",
+                               "UNIPAD_UI_TEST_DERIVED_DATA": str(derived)}
+                # Every simulator and Xcode call leaves a trace, whatever becomes of its output.
+                for name in ("xcodebuild", "xcrun"):
+                    first, rest = (fake / name).read_text().split("\n", 1)
+                    trace = f"echo '{name}' >> '{folder}/calls'\n"
+                    if "python" in first:
+                        trace = f"open({str(folder / 'calls')!r}, 'a').write('{name}\\n')\n"
+                    (fake / name).write_text(first + "\n" + trace + rest)
             output = folder / "out"
             env = dict(os.environ, PATH=str(fake) + os.pathsep + os.environ["PATH"],
                        UNIPAD_TEST_TMPDIR=str(folder), UNIPAD_UI_TEST_OUTPUT=str(output), **(environment or {}))
             result = subprocess.run(["ci/ui-tests.sh", "leased-device", *args],
                                     cwd=root, env=env, capture_output=True, text=True, timeout=15)
+            self.build = json.loads((output / "build.json").read_text()) if (output / "build.json").exists() else None
+            self.calls = (folder / "calls").read_text().split() if (folder / "calls").exists() else []
+            if not (output / "ui-tests.log").exists():
+                return result, None
             log = (output / "ui-tests.log").read_text()
             probe = next(json.loads(line) for line in log.splitlines() if line.startswith("{"))
             if inspect:
@@ -550,6 +570,65 @@ class UIHostKeysTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         args = probe["args"]
         self.assertEqual(args[args.index("-derivedDataPath") + 1], "/caller/derived-data")
+
+    def test_without_a_finished_build_the_command_builds_as_before(self):
+        result, probe = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(probe["args"][0], "test")
+        self.assertIsNone(self.build)
+
+    def test_a_finished_build_is_tested_without_building_and_its_hash_is_kept(self):
+        for kind, plan, environment in [("debug", None, {}),
+                                        ("release", "ReleaseFeatures", {"UNIPAD_UI_TEST_CONFIGURATION": "Release"}),
+                                        ("release", "IPadReleaseFeatures", {"UNIPAD_UI_TEST_CONFIGURATION": "Release",
+                                                                           "UNIPAD_UI_TEST_DEVICE": "ipad"})]:
+            args = ["-testPlan", plan] if plan else []
+            with self.subTest(kind=kind, plan=plan):
+                _, built = self.run_script(args=args, environment=environment)
+                result, probe = self.run_script(args=args, environment=environment,
+                                                finished_build=lambda derived: finished(kind, derived))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(probe["args"][0], "test-without-building")
+                # Only the action (and the caller's folders) may differ from a run that builds.
+                paths = ("/", "id=")
+                self.assertEqual([arg for arg in probe["args"][1:] if not arg.startswith(paths)],
+                                 [arg for arg in built["args"][1:] if not arg.startswith(paths)])
+                self.assertEqual(self.build["kind"], kind)
+                self.assertRegex(self.build["sha256"], r"^[0-9a-f]{64}$")
+
+    def test_an_unusable_finished_build_stops_before_the_simulator_is_touched(self):
+        def without_plan(derived):
+            finished("release", derived)
+            next(products_folder(derived).glob("unipad_ReleaseFeatures_*")).unlink()
+
+        for name, build, reason in [("missing", lambda derived: None, "there is no Build/Products"),
+                                    ("wrong kind", lambda derived: finished("debug", derived), "its kind is debug"),
+                                    ("lost plan", without_plan, "ReleaseFeatures")]:
+            with self.subTest(name):
+                result, probe = self.run_script(args=["-testPlan", "ReleaseFeatures"], finished_build=build,
+                                                environment={"UNIPAD_UI_TEST_CONFIGURATION": "Release"})
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(reason, result.stderr)
+                self.assertEqual(result.stdout.strip().splitlines()[-1],
+                                 "UI tests: not started, the finished build cannot be used; exit 1")
+                self.assertEqual((probe, self.calls, self.build), (None, [], None))
+
+    def test_a_finished_build_does_not_hide_failed_or_skipped_tests(self):
+        for code, summary, expected in [
+                (65, dict(totalTestCount=3, passedTests=2, failedTests=1, skippedTests=0), 65),
+                (0, dict(totalTestCount=3, passedTests=2, failedTests=0, skippedTests=1), 1),
+                (0, dict(totalTestCount=0, passedTests=0, failedTests=0, skippedTests=0), 1)]:
+            with self.subTest(summary=summary):
+                result, _ = self.run_script(exit_code=code, summary=summary,
+                                            finished_build=lambda derived: finished("debug", derived))
+                self.assertEqual(result.returncode, expected)
+
+    def test_a_run_told_to_try_again_later_is_neither_passed_nor_failed(self):
+        result, _ = self.run_script(exit_code=75)
+        self.assertEqual(result.returncode, 75)
+        last = result.stdout.strip().splitlines()[-1]
+        self.assertTrue(last.startswith("UI tests: not started, try again later"), last)
+        self.assertTrue(last.endswith("exit 75"), last)
 
     def test_skipped_test_fails_the_run_even_when_xcodebuild_succeeds(self):
         result, _ = self.run_script(summary=dict(totalTestCount=3, passedTests=2, failedTests=0, skippedTests=1))

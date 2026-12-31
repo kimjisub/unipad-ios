@@ -9,7 +9,8 @@ import signal
 import subprocess
 import sys
 import tempfile
-from virtual_launchpad_roundtrip import assess, assess_pro_initialization, main, Run, snapshot, scoped_log
+import finished_build
+from virtual_launchpad_roundtrip import assess, assess_pro_initialization, main, NotStarted, Run, snapshot, scoped_log
 
 
 class ProInitializationTests(unittest.TestCase):
@@ -126,6 +127,51 @@ class SafetyTests(unittest.TestCase):
                 self.assertFalse(any('uninstall' in call.args[0] for call in commands.call_args_list))
                 self.assertEqual(build.call_count, 0 if existing else 1)
                 self.assertIn('already installed' if existing else 'build failed', str(failure.exception))
+
+    def run_with_finished_build(self, check, command):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        run = Run(argparse.Namespace(output=Path(temporary.name) / 'result', timeout=30, simulator='test-device',
+                                     derived_data=Path(temporary.name) / 'dd', reuse_build=True))
+        with patch('virtual_launchpad_roundtrip.finished_build.check', side_effect=check) as checked, \
+                patch.object(run, 'container', return_value=None) as container, \
+                patch.object(run, 'command', side_effect=command) as commands, \
+                patch('virtual_launchpad_roundtrip.subprocess.check_output', return_value='test-commit'):
+            with self.assertRaises(Exception) as failure:
+                run.execute()
+        return run, checked, container, commands, failure.exception
+
+    def test_a_finished_build_is_installed_without_building(self):
+        run, checked, _, commands, error = self.run_with_finished_build(
+            lambda *_: {'sha256': 'abc'}, RuntimeError('stop at the install'))
+        self.assertEqual(str(error), 'stop at the install')
+        self.assertEqual(checked.call_args.args, ('virtual-midi', run.args.derived_data, ['AllTests']))
+        self.assertEqual([call.args[1] for call in commands.call_args_list], ['install.log'])
+        self.assertEqual(run.report['build'], {'sha256': 'abc'})
+
+    def test_an_unusable_finished_build_stops_before_the_simulator_is_touched(self):
+        _, _, container, commands, error = self.run_with_finished_build(
+            finished_build.UnusableBuild('its kind is debug'), None)
+        self.assertEqual(str(error), 'its kind is debug')
+        container.assert_not_called()
+        commands.assert_not_called()
+
+    def test_a_run_told_to_try_again_later_is_neither_passed_nor_failed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Run(argparse.Namespace(output=Path(temporary) / 'result', timeout=30))
+            later = Mock(returncode=75)
+            later.poll.return_value = 75
+            with patch.object(run, 'start', return_value=later):
+                with self.assertRaises(NotStarted):
+                    run.command(['xcodebuild', 'build-for-testing'], 'build.log')
+                with self.assertRaisesRegex(RuntimeError, 'exit 75'):
+                    run.command(['xcrun', 'simctl'], 'install.log')
+            with patch.object(sys, 'argv', ['roundtrip', '--simulator', 'test-device', '--output',
+                                            str(Path(temporary) / 'main'), '--derived-data', temporary]), \
+                    patch.object(Run, 'execute', side_effect=NotStarted('later')), patch.object(Run, 'cleanup'), \
+                    patch('virtual_launchpad_roundtrip.signal'), patch('builtins.print') as printed:
+                self.assertEqual(main(), 75)
+            self.assertEqual(json.loads(printed.call_args.args[0])['result'], 'not_started')
 
     def test_failed_install_removes_only_the_app_it_left_installed(self):
         with tempfile.TemporaryDirectory() as temporary:
