@@ -214,6 +214,14 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
             app.buttons["midi.status.action"].tap()
             XCTAssertTrue(waitForStatus(containing: labels.openFailed))
             UITestSupport.attachScreenshot("\(language)-open-failed", to: self)
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                UITestSupport.resizeWindow(of: app, to: CGSize(width: 375, height: 375))
+                UITestSupport.attachScreenshot("\(language)-open-failed-narrow", to: self)
+                try UITestSupport.assertDrawnText(labels.openFailed, in: app,
+                    languages: language == "ko" ? ["ko-KR", "en-US"] : ["en-US"], name: "\(language)-open-failed-narrow-text", to: self)
+                XCTAssertTrue(UITestSupport.isFullyVisible(app.buttons["midi.status.action"], in: app))
+                UITestSupport.resizeWindow(of: app, to: UITestSupport.screenSize)
+            }
             app.terminate()
         }
     }
