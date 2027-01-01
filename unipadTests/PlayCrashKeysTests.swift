@@ -10,7 +10,6 @@ struct PlayCrashKeysTests {
         private(set) var writes = 0
         var onWrite: () -> Void = {}
 
-        func setCrashlyticsCollectionEnabled(_ enabled: Bool) {}
         func log(_ message: String) {}
         func record(_ error: Error) {}
 

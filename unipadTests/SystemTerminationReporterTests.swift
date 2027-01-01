@@ -5,7 +5,6 @@ import Testing
 private final class RecordingCrashlytics: CrashlyticsServiceProtocol, @unchecked Sendable {
     private(set) var recorded: [NSError] = []
 
-    func setCrashlyticsCollectionEnabled(_ enabled: Bool) {}
     func log(_ message: String) {}
 
     func record(_ error: Error) {

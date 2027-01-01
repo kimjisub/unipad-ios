@@ -5,7 +5,7 @@ import Testing
 /// What the app may conclude from a Remote Config refresh, without Firebase.
 @MainActor
 struct RemoteConfigServiceTests {
-    private final class Client: RemoteConfigClient {
+    final class Client: RemoteConfigClient {
         var configured = 0
         var fetches = 0
         var result: Result<Bool, any Error> = .success(true)
@@ -27,7 +27,7 @@ struct RemoteConfigServiceTests {
     private func make(_ values: [String: Bool] = ["key": true]) -> (Client, RemoteConfigServiceLive) {
         let client = Client()
         client.values = values
-        return (client, RemoteConfigServiceLive(client: client))
+        return (client, RemoteConfigServiceLive(client: client, gate: DataCollectionGate(.open)))
     }
 
     @Test func aConfirmedValueCarriesTheTimeOfItsFetch() async {

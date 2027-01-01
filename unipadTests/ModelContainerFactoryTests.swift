@@ -233,7 +233,6 @@ private final class RecordingCrashlytics: CrashlyticsServiceProtocol, @unchecked
     private(set) var messages: [String] = []
     private(set) var recorded: [any Error] = []
 
-    func setCrashlyticsCollectionEnabled(_ enabled: Bool) {}
 
     func log(_ message: String) {
         messages.append(message)
