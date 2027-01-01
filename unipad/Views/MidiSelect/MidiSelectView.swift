@@ -156,9 +156,9 @@ struct MidiSelectView: View {
         }
         return VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 4) {
+                HStack(spacing: 0) {
                     HStack(spacing: 8) {
-                        statusIcon(status, color: iconColor)
+                        MidiStatusIcon(status: status, color: iconColor)
                         statusTitle(status).fixedSize()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,7 +166,7 @@ struct MidiSelectView: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        statusIcon(status, color: iconColor)
+                        MidiStatusIcon(status: status, color: iconColor)
                         Spacer(minLength: 0)
                         webGuideButton
                     }
@@ -216,20 +216,6 @@ struct MidiSelectView: View {
             .minimumScaleFactor(0.8)
             .accessibilityLabel(status.accessibilityLabel)
             .accessibilityIdentifier("midi.status")
-    }
-
-    private func statusIcon(_ status: MidiConnectionStatus, color: Color) -> some View {
-        Image(systemName: status.symbol)
-            .font(.system(size: 24))
-            .foregroundStyle(color)
-            .overlay(alignment: .bottomTrailing) {
-                if status.tone == .attention {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppColors.orange, AppColors.darkSurface)
-                }
-            }
-            .accessibilityHidden(true)
     }
 
     private var webGuideButton: some View {
@@ -394,6 +380,34 @@ struct MidiSelectView: View {
             showModel(of: driver)
         }
         MidiManager.shared.listener = midiListener
+    }
+}
+
+// MARK: - Status Icon
+
+/// The cable of the status box. States that need one tap carry an exclamation badge, so colour is not the only sign.
+struct MidiStatusIcon: View {
+    let status: MidiConnectionStatus
+    let color: Color
+
+    var body: some View {
+        Image(systemName: status.symbol)
+            .font(.system(size: 24))
+            .foregroundStyle(color)
+            .frame(width: 20)
+            .overlay {
+                if status.tone == .attention {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .resizable()
+                        .frame(width: 13, height: 13)
+                        .foregroundStyle(AppColors.darkSurface, AppColors.orange)
+                        // The ring separates the badge from the cable behind it.
+                        .padding(1.5)
+                        .background(AppColors.darkSurface, in: Circle())
+                        .offset(x: 6, y: 8)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 

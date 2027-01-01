@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import unipad
 
@@ -27,6 +28,47 @@ struct MidiConnectionHelpTests {
         #expect(Self.waiting.title == (korean ? "연결됨" : "Connected"))
         #expect(MidiConnectionStatus.padReceived(device: "LPX MIDI").title == (korean ? "신호 받음" : "Pad signal"))
         #expect(MidiConnectionStatus.unknownModel(device: "USB MIDI Device").title == (korean ? "기종 모름" : "Unknown model"))
+    }
+
+    // MARK: - Status icon
+
+    /// Red, green and blue of the icon drawn on the status box, `x` and `y` points from its centre.
+    @MainActor private static func iconColor(_ status: MidiConnectionStatus, x: CGFloat, y: CGFloat) throws -> [Int] {
+        let canvas = CGSize(width: 60, height: 60)
+        let renderer = ImageRenderer(content: MidiStatusIcon(status: status, color: AppColors.orange)
+            .frame(width: canvas.width, height: canvas.height)
+            .background(AppColors.darkSurface))
+        renderer.scale = 1
+        let icon = try #require(renderer.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try #require(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                             space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        // Bitmap contexts start at the bottom left.
+        context.draw(icon, in: CGRect(x: -(canvas.width / 2 + x), y: -(canvas.height / 2 - y - 1),
+                                      width: canvas.width, height: canvas.height))
+        return pixel.prefix(3).map(Int.init)
+    }
+
+    private static func matches(_ drawn: [Int], _ color: Color) -> Bool {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return zip(drawn, [red, green, blue]).allSatisfy { abs($0 - Int(($1 * 255).rounded())) <= 12 }
+    }
+
+    /// The badge is an orange disc beside the cable, not an exclamation mark on a disc the colour of the box.
+    @MainActor @Test(arguments: [MidiConnectionStatus.openFailed(device: "LPX MIDI"), .unknownModel(device: "USB MIDI Device")])
+    func attentionIconHasAnOrangeBadge(_ status: MidiConnectionStatus) throws {
+        for x: CGFloat in [2, 9] {
+            let drawn = try Self.iconColor(status, x: x, y: 8)
+            #expect(Self.matches(drawn, AppColors.orange), "\(x) points right of the cable: \(drawn)")
+        }
+    }
+
+    @MainActor @Test func connectedIconHasNoBadge() throws {
+        for status in [Self.waiting, .padReceived(device: "LPX MIDI")] {
+            #expect(Self.matches(try Self.iconColor(status, x: 9, y: 8), AppColors.darkSurface))
+        }
     }
 
     // MARK: - Automatic confirmation
