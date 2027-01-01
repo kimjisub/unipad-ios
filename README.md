@@ -266,9 +266,9 @@ and recreate a virtual Launchpad MK2 twice while play stays open, including a pa
 held when unplugged, and require fresh input and returning press/release lights.
 
 The iPad command runs `IPadReleaseFeatures.xctestplan`: every UI test selected by
-`ReleaseFeatures`, all `WindowControlsBackButtonTests` and
-`StoreBackButtonStatusBarTests`, the pointer click/drag/chain check and
-`PlayPadLayoutTests`. It checks the pad grid's centre, space for chains and the
+`ReleaseFeatures`, all `WindowControlsBackButtonTests`,
+`StoreBackButtonStatusBarTests` and `MainPanelNarrowWindowTests`, the pointer
+click/drag/chain check and `PlayPadLayoutTests`. It checks the pad grid's centre, space for chains and the
 menu, and reachable controls at iPad size. The iPhone-only exclusion list is not
 applied to these iPad checks.
 

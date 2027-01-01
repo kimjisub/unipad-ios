@@ -230,6 +230,7 @@ class ResultTests(unittest.TestCase):
         self.assertIn("StoreBackButtonStatusBarTests/testFillScreenRestoresFullWidthWindowWithShorterHeight()", required)
         self.assertIn("PlayInputEdgeUITests/testPointerClicksDragsAndChangesChain()", required)
         self.assertIn("PlayPadLayoutTests/testPadsAreCentredAndReachable()", required)
+        self.assertIn("MainPanelNarrowWindowTests/testTileValuesKeepTheirRoomInTheNarrowestWindow()", required)
 
 
 class ReleaseRunnerTests(unittest.TestCase):

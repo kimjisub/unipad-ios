@@ -58,6 +58,8 @@ if [[ ${UNIPAD_UI_TEST_DEVICE:-iphone} != ipad ]]; then
   -skip-testing:unipadUITests/StoreBackButtonStatusBarTests
   # Only an iPad window can be resized; use the iPad release command.
   -skip-testing:unipadUITests/WindowControlsBackButtonTests
+  # Only an iPad window can be resized; use the iPad release command.
+  -skip-testing:unipadUITests/MainPanelNarrowWindowTests
   )
 fi
 

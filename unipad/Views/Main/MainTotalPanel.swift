@@ -53,7 +53,7 @@ struct MainTotalPanel: View {
                 MainPanelTile(icon: "rectangle.stack", label: String(localized: "MTP_count"),
                               value: unipackCount.map(String.init) ?? "-")
                 MainPanelTile(icon: "internaldrive", label: String(localized: "MTP_size"),
-                              value: unipackCapacity.map { "\($0) MB" } ?? "-")
+                              value: unipackCapacity ?? "-")
                 MainPanelTile(icon: "play", label: String(localized: "MPT_playCount"),
                               value: "\(openCount)", identifier: "main.total.playCount")
                 if let themeName {

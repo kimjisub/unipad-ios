@@ -7,20 +7,20 @@ import Testing
 struct MainRailSortValueTests {
     private static let keys = ["main_sort_ascending %@", "main_sort_descending %@"]
 
-    @Test func theSpokenValueNamesTheMethodAndTheDirection() {
-        let ascending = MainRail.sortValue("Title", ascending: true)
-        let descending = MainRail.sortValue("Title", ascending: false)
-        #expect(ascending.contains("Title"))
-        #expect(descending.contains("Title"))
-        #expect(ascending != "Title")
-        #expect(descending != "Title")
-        #expect(ascending != descending)
+    private static func bundle(_ language: String) throws -> Bundle {
+        let url = try #require(Bundle.main.url(forResource: language, withExtension: "lproj"), "\(language)")
+        return try #require(Bundle(url: url), "\(language)")
     }
 
-    @Test func englishSaysAscendingOrDescending() throws {
-        let table = try #require(LocalizationBundleTests.strings(for: "en"))
-        #expect(String(format: try #require(table[Self.keys[0]]), "Title") == "Title, ascending")
-        #expect(String(format: try #require(table[Self.keys[1]]), "Title") == "Title, descending")
+    /// The whole value, read through the app's own lookup: a missing key would read back as the key itself.
+    @Test(arguments: [
+        ("en", true, "Title, ascending"),
+        ("en", false, "Title, descending"),
+        ("ko", true, "Title, 오름차순"),
+        ("ko", false, "Title, 내림차순"),
+    ])
+    func theSpokenValueNamesTheMethodAndTheDirection(language: String, ascending: Bool, expected: String) throws {
+        #expect(MainRail.sortValue("Title", ascending: ascending, bundle: try Self.bundle(language)) == expected)
     }
 
     @Test func everyLanguageHasBothDirections() throws {

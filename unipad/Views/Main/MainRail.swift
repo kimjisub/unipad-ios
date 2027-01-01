@@ -203,8 +203,15 @@ struct MainRail: View {
                     // The set always picks the method: for the one in use that flips the order.
                     Toggle(isOn: Binding(get: { method == sortMethod }, set: { _ in onSort(method) })) {
                         if method == sortMethod {
-                            Label(Self.sortValue(method.displayName, ascending: sortAscending),
-                                  systemImage: sortAscending ? "arrow.up" : "arrow.down")
+                            // The arrow shows the direction; VoiceOver says it in words. Inside a menu
+                            // section the system keeps only the text's own label: one on the Label or the
+                            // Toggle is dropped.
+                            Label {
+                                Text(method.displayName)
+                                    .accessibilityLabel(Text(Self.sortValue(method.displayName, ascending: sortAscending)))
+                            } icon: {
+                                Image(systemName: sortAscending ? "arrow.up" : "arrow.down")
+                            }
                         } else {
                             Text(method.displayName)
                         }
@@ -220,8 +227,9 @@ struct MainRail: View {
     }
 
     /// The sort in use as it is spoken and listed: the method and which way it runs.
-    nonisolated static func sortValue(_ method: String, ascending: Bool) -> String {
-        String(format: String(localized: ascending ? "main_sort_ascending %@" : "main_sort_descending %@"), method)
+    nonisolated static func sortValue(_ method: String, ascending: Bool, bundle: Bundle = .main) -> String {
+        String(format: String(localized: ascending ? "main_sort_ascending %@" : "main_sort_descending %@",
+                              bundle: bundle), method)
     }
 }
 

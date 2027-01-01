@@ -13,6 +13,8 @@ struct MainPackPanel: View {
     var onPlay: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Room for the icon and a short value such as "8 × 8" or "Today" at full size.
+    @ScaledMetric(relativeTo: .callout) private var minimumTileWidth: CGFloat = 96
     @State private var hasMoreBelow = false
 
     private var unipack: UniPack { item.unipack }
@@ -34,7 +36,7 @@ struct MainPackPanel: View {
     private var fileSizeString: String? {
         let bytes = unipack.getByteSize()
         guard bytes > 0 else { return nil }
-        return FileManagerExtensions.byteToShortMB(bytes) + " MB"
+        return FileManagerExtensions.byteToShortSize(bytes)
     }
 
     /// The facts the panel shows, at most six, in order.
@@ -90,7 +92,8 @@ struct MainPackPanel: View {
         HStack(alignment: .bottom, spacing: 0) {
             details {
                 heading(titleLines: 1)
-                MainPanelTiles(columns: dynamicTypeSize >= .xxLarge ? 2 : 3) { facts }
+                MainPanelTiles(columns: dynamicTypeSize >= .xxLarge ? 2 : 3,
+                               minimumTileWidth: minimumTileWidth) { facts }
             }
             VStack {
                 moreMenu
@@ -191,7 +194,7 @@ struct MainPackPanel: View {
         switch fact {
         case .padSize:
             MainPanelTile(icon: "square.grid.3x3", label: String(localized: "MPP_padSize"),
-                          value: "\(unipack.buttonX) × \(unipack.buttonY)")
+                          value: "\(unipack.buttonX) × \(unipack.buttonY)", identifier: "main.pack.padSize")
         case .chain:
             MainPanelTile(icon: "link", label: String(localized: "MPP_chain"), value: "\(unipack.chain)")
         case .sounds:
