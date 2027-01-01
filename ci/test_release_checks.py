@@ -232,6 +232,7 @@ class ResultTests(unittest.TestCase):
         self.assertIn("PlayInputEdgeUITests/testPointerClicksDragsAndChangesChain()", required)
         self.assertIn("PlayPadLayoutTests/testPadsAreCentredAndReachable()", required)
         self.assertIn("MainPanelNarrowWindowTests/testTileValuesKeepTheirRoomInTheNarrowestWindow()", required)
+        self.assertIn("MidiConnectionHelpTests/testStatusAndControlsStayWholeInANarrowAndShortIPadWindow()", required)
 
 
 class ReleaseRunnerTests(unittest.TestCase):
