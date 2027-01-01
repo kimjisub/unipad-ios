@@ -11,8 +11,11 @@ import UIKit
 /// themselves. Crash collection has no such key: it would leave out the first launch's session,
 /// which Crashlytics counts only if collection is on when Firebase starts.
 final class FirebaseDataCollection: DataCollectionServices {
+    private let uploads = UploadQueue(folder: .cachesDirectory.appending(path: "google-sdks-events"))
+
     func deleteStoredReports() {
         try? FileManager.default.removeItem(at: .cachesDirectory.appending(path: "com.crashlytics.data"))
+        uploads.block()
     }
 
     func start() {
@@ -20,14 +23,13 @@ final class FirebaseDataCollection: DataCollectionServices {
     }
 
     func setCollecting(_ isCollecting: Bool) {
+        isCollecting ? uploads.unblock() : uploads.block()
         Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(isCollecting)
         Analytics.setAnalyticsCollectionEnabled(isCollecting)
         // Push registration is turned on once the device token arrives (AppDelegate).
         guard !isCollecting else { return }
         Messaging.messaging().isAutoInitEnabled = false
         UIApplication.shared.unregisterForRemoteNotifications()
-        // Firebase queues uploads here and would still send them, even in a launch that never starts it.
-        try? FileManager.default.removeItem(at: .cachesDirectory.appending(path: "google-sdks-events"))
     }
 
     func deleteUsageData() {

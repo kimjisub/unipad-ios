@@ -362,6 +362,75 @@ struct DataCollectionTests {
         }
     }
 
+    /// A device that did not send and turns out to belong to someone of 13 or older is set up in
+    /// that same launch, without what was recorded before.
+    @Test func launchWorkOutlivesAClosedGate() async {
+        let device = Device(Self.off)
+        device.launch(Case.atLeast13.ages)
+        var made: [String] = []
+        device.gate.runWhenOpened { made.append("set up") }
+        device.gate.run { made.append("record") }
+        await device.settle()
+        #expect(made == ["set up"])
+
+        let gate = DataCollectionGate()
+        made = []
+        gate.run { made.append("record") }
+        gate.runWhenOpened { made.append("set up") }
+        gate.open()
+        gate.open()
+        #expect(made == ["set up", "record"])
+    }
+
+    // MARK: - Records waiting to be sent
+
+    @Test func aBlockedQueueTakesNothingUntilItIsUnblocked() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appending(path: "UploadQueue-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: folder) }
+        let queue = UploadQueue(folder: folder)
+        // What the sender does for each record.
+        func enqueue() throws {
+            let target = folder.appending(path: "Storage/event_data/1001")
+            try files.createDirectory(at: target, withIntermediateDirectories: true)
+            try Data("record".utf8).write(to: target.appending(path: "1"), options: .atomic)
+        }
+        func waiting() -> Int { (files.subpaths(atPath: folder.path) ?? []).filter { $0.hasSuffix("/1") }.count }
+
+        try enqueue()
+        queue.unblock()
+        #expect(waiting() == 1, "a device that sends lost what was waiting")
+        for _ in 0..<2 {
+            queue.block()
+            #expect(waiting() == 0)
+            #expect(throws: (any Error).self) { try enqueue() }
+            #expect(waiting() == 0)
+        }
+        queue.unblock()
+        try enqueue()
+        #expect(waiting() == 1)
+    }
+
+    /// The sender puts its folder back whenever it looks for records.
+    @Test func aQueueIsBlockedWhileTheSenderUsesIt() async {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "UploadQueue-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let sender = Task.detached {
+            while !Task.isCancelled {
+                try? FileManager.default.createDirectory(at: folder.appending(path: "a"), withIntermediateDirectories: true)
+            }
+        }
+        let queue = UploadQueue(folder: folder)
+        for _ in 0..<50 {
+            queue.block()
+            #expect(queue.isBlocked)
+            queue.unblock()
+            await Task.yield()
+        }
+        sender.cancel()
+        await sender.value
+    }
+
     @Test func aClosedGateKeepsRemoteConfigFromFetching() async {
         for state in [DataCollectionGate.State.waiting, .closed] {
             let client = RemoteConfigServiceTests.Client()

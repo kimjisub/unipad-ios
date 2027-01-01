@@ -470,7 +470,7 @@ final class FirebaseManager: ObservableObject {
 
     /// Runs once this launch may send, before anything else the app recorded meanwhile.
     func configureOnAppLaunch() {
-        gate.run { [self] in
+        gate.runWhenOpened { [self] in
             analytics.setUserProperty(value: "ios", forName: "platform")
             crashlytics.log("Firebase app launch configured")
             MetricKitExitSubscriber.start(reportingTo: crashlytics)

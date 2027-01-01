@@ -29,14 +29,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         let manager = FirebaseManager.shared
         manager.configureOnAppLaunch()
-        manager.gate.run {
+        manager.gate.runWhenOpened {
             ReviewRequestCoordinator.shared.appLaunched(
                 afterCrash: manager.crashlytics.didCrashDuringPreviousExecution()
             )
         }
         guard !FirebaseRuntime.isLocalOnly else { return true }
 #if canImport(FirebaseMessaging) && canImport(UserNotifications)
-        manager.gate.run {
+        manager.gate.runWhenOpened {
             UNUserNotificationCenter.current().delegate = self
             Messaging.messaging().delegate = self
             application.registerForRemoteNotifications()

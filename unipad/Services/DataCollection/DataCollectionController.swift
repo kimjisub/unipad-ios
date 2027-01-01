@@ -2,7 +2,8 @@ import Foundation
 
 /// The third-party services that record use, crashes and push registrations.
 protocol DataCollectionServices: AnyObject {
-    /// Crash records of earlier launches. Only before `start`: from then on the services use them.
+    /// Crash records of earlier launches, and records still waiting to be sent. Only before
+    /// `start`: from then on the services use them.
     func deleteStoredReports()
     /// Starting already makes an installation ID. Safe to call again.
     func start()

@@ -11,6 +11,7 @@ final class DataCollectionGate {
     }
 
     private(set) var state: State
+    private var launchWork: [() -> Void] = []
     private var held: [() -> Void] = []
 
     init(_ state: State = .waiting) {
@@ -18,6 +19,12 @@ final class DataCollectionGate {
     }
 
     var isOpen: Bool { state == .open }
+
+    /// Work that sets the services up, made before any held call. Unlike those it records nothing
+    /// about the person, so closing keeps it for a launch that opens later after all.
+    func runWhenOpened(_ work: @escaping () -> Void) {
+        if isOpen { work() } else { launchWork.append(work) }
+    }
 
     func run(_ call: @escaping () -> Void) {
         switch state {
@@ -29,7 +36,8 @@ final class DataCollectionGate {
 
     func open() {
         state = .open
-        let calls = held
+        let calls = launchWork + held
+        launchWork = []
         held = []
         calls.forEach { $0() }
     }
