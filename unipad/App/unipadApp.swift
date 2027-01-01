@@ -95,6 +95,7 @@ struct unipadApp: App {
         do { try ReleaseTestSupport.prepare() }
         catch { fatalError("Release test fixture could not be prepared: \(error)") }
         let opened = ModelContainerFactory.make(storeURL: ReleaseTestSupport.storeURL)
+        ReleaseTestSupport.datePacks(in: opened.container)
 #else
         let opened = ModelContainerFactory.make()
 #endif

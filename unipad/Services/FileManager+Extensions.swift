@@ -222,11 +222,17 @@ nonisolated enum FileManagerExtensions {
         String(format: format, Double(bytes) / bytesPerMB)
     }
 
-    /// Megabytes with three significant digits (9.87, 39.7, 397), so a size fits a small tile on one line.
-    static func byteToShortMB(_ bytes: Int64) -> String {
+    /// A size with its unit and three significant digits (9.87 MB, 39.7 MB, 397 MB, 1.25 GB), so it fits a
+    /// small tile on one line. From what would read 1000 MB on, it counts in gigabytes.
+    static func byteToShortSize(_ bytes: Int64) -> String {
         let mb = Double(bytes) / bytesPerMB
-        let format = mb < 9.995 ? "%.2f" : (mb < 99.95 ? "%.1f" : "%.0f")
-        return String(format: format, mb)
+        if mb < 999.5 { return threeDigits(mb) + " MB" }
+        return threeDigits(mb / 1024) + " GB"
+    }
+
+    private static func threeDigits(_ value: Double) -> String {
+        let format = value < 9.995 ? "%.2f" : (value < 99.95 ? "%.1f" : "%.0f")
+        return String(format: format, value)
     }
 
     static func getFolderSize(at url: URL) async -> Int64 {

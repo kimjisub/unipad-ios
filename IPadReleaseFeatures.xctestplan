@@ -60,6 +60,9 @@
             "name": "ImportResultDialogFlowTests"
           },
           {
+            "name": "MainPanelNarrowWindowTests"
+          },
+          {
             "name": "MultiTouchPlayUITests"
           },
           {

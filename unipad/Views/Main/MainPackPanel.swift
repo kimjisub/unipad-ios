@@ -1,9 +1,41 @@
 import SwiftUI
 
+/// The panel under the list: the columns its tiles take and the height it gets. Neither depends on the
+/// pack, so choosing another one moves nothing.
+nonisolated struct NarrowPackPanelLayout: Equatable {
+    let columns: Int
+    let height: CGFloat
+
+    /// Room for the icon and a short value such as "8 × 8" at full size.
+    private static let minimumTileWidth: CGFloat = 96
+
+    /// - Parameters:
+    ///   - panelWidth: the width of the whole panel.
+    ///   - screenHeight: what the list and the panel share.
+    ///   - textScale: how much larger text is than at the default size.
+    init(panelWidth: CGFloat, screenHeight: CGFloat, textScale: CGFloat, hasLargeText: Bool) {
+        let spacing = MainPanelTile.spacing
+        let padding = MainPackPanel.detailsPadding
+        let tilesWidth = panelWidth - padding.leading - padding.trailing
+            - MainLayout.playButtonSize - MainPackPanel.cornerPadding
+        let third = (tilesWidth - spacing * 2) / 3
+        columns = !hasLargeText && third >= Self.minimumTileWidth * textScale ? 3 : 2
+
+        // A pack has at most five short facts, and its date has a row of its own.
+        let rows = CGFloat((5 + columns - 1) / columns + 1)
+        let heading = 40 * textScale
+        let tiles = rows * MainPanelTile.height * textScale + (rows - 1) * spacing
+        let everything = padding.top + heading + MainPackPanel.detailsSpacing + tiles + padding.bottom
+        // A tall window shows every fact. A short one keeps the list its room, and the facts scroll.
+        height = min(max(150 * textScale, min(everything, screenHeight / 3)), screenHeight / 2)
+    }
+}
+
 /// The selected pack: what it is, and the one button that plays it.
 struct MainPackPanel: View {
     let item: UniPackItem
-    let isNarrow: Bool
+    /// Set when the panel is under the list instead of beside it.
+    let narrowLayout: NarrowPackPanelLayout?
     var onBookmarkToggle: () -> Void
     var onDelete: () -> Void
     var onMoveToFolder: () -> Void
@@ -12,10 +44,10 @@ struct MainPackPanel: View {
     var onWebsite: (() -> Void)?
     var onPlay: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var hasMoreBelow = false
 
     private var unipack: UniPack { item.unipack }
+    private var isNarrow: Bool { narrowLayout != nil }
 
     /// Today and yesterday by name, other days by date: the tiles are small.
     private static let dateFormatter: DateFormatter = {
@@ -34,12 +66,14 @@ struct MainPackPanel: View {
     private var fileSizeString: String? {
         let bytes = unipack.getByteSize()
         guard bytes > 0 else { return nil }
-        return FileManagerExtensions.byteToShortMB(bytes) + " MB"
+        return FileManagerExtensions.byteToShortSize(bytes)
     }
 
     /// The facts the panel shows, at most six, in order.
     nonisolated enum Fact: Equatable {
         case padSize, chain, sounds, leds, playCount, lastPlayed, fileSize, downloaded
+
+        var isDate: Bool { self == .lastPlayed || self == .downloaded }
     }
 
     /// A pack that was played shows how often and when; one that never was shows its size and when it arrived
@@ -59,8 +93,8 @@ struct MainPackPanel: View {
     }
 
     var body: some View {
-        if isNarrow {
-            narrowBody
+        if let narrowLayout {
+            narrowBody(columns: narrowLayout.columns)
         } else {
             wideBody
         }
@@ -71,7 +105,7 @@ struct MainPackPanel: View {
             details {
                 heading(titleLines: 2)
                 features
-                MainPanelTiles { facts }
+                MainPanelTiles { tiles(shownFacts) }
             }
 
             HStack(spacing: 8) {
@@ -86,34 +120,42 @@ struct MainPackPanel: View {
     }
 
     /// Under the list: the bookmark and YouTube move into the menu, and play stays in the corner.
-    private var narrowBody: some View {
-        HStack(alignment: .bottom, spacing: 0) {
+    private func narrowBody(columns: Int) -> some View {
+        let facts = shownFacts
+        return HStack(alignment: .bottom, spacing: 0) {
             details {
                 heading(titleLines: 1)
-                MainPanelTiles(columns: dynamicTypeSize >= .xxLarge ? 2 : 3) { facts }
+                VStack(spacing: MainPanelTile.spacing) {
+                    MainPanelTiles(columns: columns) { tiles(facts.filter { !$0.isDate }) }
+                    // A full date is longer than a column here, so it takes the whole row.
+                    tiles(facts.filter(\.isDate))
+                }
             }
             VStack {
                 moreMenu
                 Spacer(minLength: 0)
                 playButton
             }
-            .padding(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 12))
+            .padding(EdgeInsets(top: 4, leading: 0, bottom: Self.cornerPadding, trailing: Self.cornerPadding))
         }
     }
 
-    private static let detailsBottomPadding: CGFloat = 16
+    nonisolated static let detailsPadding = EdgeInsets(top: 12, leading: 14, bottom: 16, trailing: 14)
+    nonisolated static let detailsSpacing: CGFloat = 10
+    /// From the play button to the panel's edges when the panel is narrow.
+    nonisolated static let cornerPadding: CGFloat = 12
 
     /// Scrolls only when it does not fit. A row can end exactly at the faded edge, so an arrow says
     /// that more follows.
     private func details<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Self.detailsSpacing) {
                 content()
             }
-            .padding(EdgeInsets(top: 12, leading: 14, bottom: Self.detailsBottomPadding, trailing: 14))
+            .padding(Self.detailsPadding)
             .onGeometryChange(for: Bool.self) { proxy in
                 guard let visible = proxy.bounds(of: .scrollView) else { return false }
-                return visible.maxY < proxy.size.height - Self.detailsBottomPadding
+                return visible.maxY < proxy.size.height - Self.detailsPadding.bottom
             } action: { hasMoreBelow = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -176,14 +218,14 @@ struct MainPackPanel: View {
         .foregroundStyle(AppColors.textPrimary)
     }
 
-    @ViewBuilder
-    private var facts: some View {
-        let shown = Self.facts(openCount: item.openCount, lastOpenedAt: item.lastOpenedAt,
-                               hasLed: unipack.keyLedExist, hasFileSize: fileSizeString != nil,
-                               createdAt: item.createdAt)
-        ForEach(shown.indices, id: \.self) { index in
-            tile(shown[index])
-        }
+    private var shownFacts: [Fact] {
+        Self.facts(openCount: item.openCount, lastOpenedAt: item.lastOpenedAt,
+                   hasLed: unipack.keyLedExist, hasFileSize: fileSizeString != nil,
+                   createdAt: item.createdAt)
+    }
+
+    private func tiles(_ facts: [Fact]) -> some View {
+        ForEach(facts, id: \.self) { tile($0) }
     }
 
     @ViewBuilder
@@ -191,7 +233,7 @@ struct MainPackPanel: View {
         switch fact {
         case .padSize:
             MainPanelTile(icon: "square.grid.3x3", label: String(localized: "MPP_padSize"),
-                          value: "\(unipack.buttonX) × \(unipack.buttonY)")
+                          value: "\(unipack.buttonX) × \(unipack.buttonY)", identifier: "main.pack.padSize")
         case .chain:
             MainPanelTile(icon: "link", label: String(localized: "MPP_chain"), value: "\(unipack.chain)")
         case .sounds:
