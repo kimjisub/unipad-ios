@@ -39,7 +39,7 @@ final class StoreDownloadTests: XCTestCase {
         UITestSupport.attachScreenshot("store-download-selected", to: self)
         downloadButton.tap()
 
-        let progress = app.descendants(matching: .any)["store.pack.progress"]
+        let progress = UITestSupport.downloadProgress(in: list)
         if progress.waitForExistence(timeout: 30) {
             UITestSupport.attachScreenshot("store-download-progress", to: self)
         }
@@ -148,7 +148,9 @@ final class StoreDownloadTests: XCTestCase {
         let shown = progress.waitForExistence(timeout: 10)
         UITestSupport.attachScreenshot("store-return-after-return", to: self)
         XCTAssertTrue(shown, "the running download is no longer shown")
-        XCTAssertFalse(app.buttons["store.pack.download"].exists, "the running pack can be downloaded again")
+        let button = app.buttons["store.pack.download"]
+        XCTAssertTrue(button.exists, "the panel lost its button")
+        XCTAssertFalse(button.isEnabled, "the running pack can be downloaded again")
 
         let done = row.staticTexts["Downloaded"].waitForExistence(timeout: 180)
         UITestSupport.attachScreenshot(done ? "store-return-installed" : "store-return-not-installed", to: self)
@@ -173,6 +175,71 @@ final class StoreDownloadTests: XCTestCase {
         XCTAssertTrue(row.staticTexts["Downloaded"].waitForExistence(timeout: 10), "the store does not show the pack downloaded")
         XCTAssertTrue(app.buttons["store.pack.play"].waitForExistence(timeout: 5), "the panel cannot play the downloaded pack")
         UITestSupport.attachScreenshot("store-after-library", to: self)
+    }
+
+    /// While a pack downloads only its row says how far it is. The panel keeps its button in place,
+    /// switched off, until it plays the pack.
+    @MainActor
+    func testRunningDownloadIsShownOnceAndTheButtonStays() throws {
+        try checkShownOnce(extraArguments: [])
+    }
+
+    @MainActor
+    func testRunningDownloadIsShownOnceWithLargeText() throws {
+        try checkShownOnce(extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+    }
+
+    @MainActor
+    private func checkShownOnce(extraArguments: [String]) throws {
+        let (app, row, progress) = startSlowDownload(extraArguments: ["-UniPadReleaseSlowDownloadMB", "8"] + extraArguments)
+        defer { app.terminate() }
+        let button = app.buttons["store.pack.download"]
+        XCTAssertTrue(button.exists, "the panel lost its button")
+        let percentShown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in progress.label.hasSuffix("%") }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [percentShown], timeout: 10), .completed, "the row reads \(progress.label)")
+        XCTAssertTrue(progress.isHittable)
+        XCTAssertLessThanOrEqual(progress.frame.maxX, row.frame.maxX, "the row cuts its progress")
+        let texts = try staticTexts(in: app.snapshot()).filter {
+            $0.contains("%") || $0.contains(" / ") || $0.contains("Downloading") || $0.contains("Importing")
+        }
+        XCTAssertEqual(texts.count, 1, "the download is shown in \(texts)")
+        XCTAssertFalse(button.isEnabled, "the running pack can be downloaded again")
+        XCTAssertEqual(button.label, "Downloading")
+        XCTAssertTrue((button.value as? String ?? "").hasSuffix("%"), "the button does not say how far it is")
+        let place = button.frame
+        UITestSupport.attachScreenshot("shown-once", to: self)
+
+        XCTAssertTrue(row.staticTexts["Downloaded"].waitForExistence(timeout: 90), "the pack was not installed")
+        let play = app.buttons["store.pack.play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "the panel cannot play the downloaded pack")
+        XCTAssertTrue(play.isEnabled)
+        XCTAssertEqual(play.frame, place, "the button moved when the download ended")
+        UITestSupport.attachScreenshot("shown-once-done", to: self)
+    }
+
+    /// Two packs downloading together each show their own progress in their own row.
+    @MainActor
+    func testTwoDownloadsEachShowInTheirRow() throws {
+        let (app, row, progress) = startSlowDownload(extraArguments: ["-UniPadReleaseSlowDownloadMB", "12"])
+        defer { app.terminate() }
+        let other = UITestSupport.storeRows(in: app.scrollViews["store.list"])
+            .containing(NSPredicate(format: "label == %@", "Store Fixture 2")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.tap()
+        let ready = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@ AND enabled == true",
+                                                     "store.pack.download", "Download")).firstMatch
+        XCTAssertTrue(ready.waitForExistence(timeout: 5), "another pack cannot be downloaded meanwhile")
+        ready.tap()
+        XCTAssertTrue(UITestSupport.downloadProgress(in: other).waitForExistence(timeout: 15),
+                      "the second row does not show its download")
+        XCTAssertTrue(progress.exists, "the first row lost its progress")
+        UITestSupport.attachScreenshot("two-downloads", to: self)
+        XCTAssertTrue(row.staticTexts["Downloaded"].waitForExistence(timeout: 90))
+        XCTAssertTrue(other.staticTexts["Downloaded"].waitForExistence(timeout: 90))
+    }
+
+    private func staticTexts(in snapshot: XCUIElementSnapshot) -> [String] {
+        (snapshot.elementType == .staticText ? [snapshot.label] : []) + snapshot.children.flatMap(staticTexts(in:))
     }
 
     @MainActor
@@ -214,7 +281,7 @@ final class StoreDownloadTests: XCTestCase {
         let decline = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
             .matching(NSPredicate(format: "label IN %@", ["Don't Allow", "허용 안 함"])).firstMatch
         if decline.waitForExistence(timeout: 3) { decline.tap() }
-        let progress = app.descendants(matching: .any)["store.pack.progress"]
+        let progress = UITestSupport.downloadProgress(in: row)
         XCTAssertTrue(progress.waitForExistence(timeout: 15))
         UITestSupport.attachScreenshot("slow-download-in-progress", to: self)
         return (app, row, progress)

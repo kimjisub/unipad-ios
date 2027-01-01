@@ -5,8 +5,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Holds only the isolated sound-failure UI fixture, on the loader's worker, until connection
-/// screen is on top and Play has relinquished the performance. No file count or decoding duration establishes the ordering.
+/// Holds only the isolated sound-failure UI fixture, on the loader's worker, until the connection
+/// screen is on top and Play has finished pausing. No file count or decoding duration establishes the ordering.
 nonisolated final class ReleaseTestSoundLoadGate: @unchecked Sendable {
     private let condition = NSCondition()
     private var released = false

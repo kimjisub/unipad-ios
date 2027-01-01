@@ -50,7 +50,7 @@ class MatrixEvidenceTests(unittest.TestCase):
                               '/shared-app' if bundle == 'kim.jisub.unipad' else None), \
                     patch('matrix_roundtrip.subprocess.check_output', return_value='test-commit'), \
                     patch('matrix_roundtrip.subprocess.run', return_value=stopped), \
-                    patch('matrix_roundtrip.snapshot', return_value={}), \
+                    patch.object(run, 'shared_snapshot', return_value={}), \
                     patch.object(run, 'command', side_effect=RuntimeError('reached build')):
                 with self.assertRaisesRegex(RuntimeError, 'reached build'):
                     run.execute()

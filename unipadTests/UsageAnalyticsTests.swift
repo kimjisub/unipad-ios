@@ -47,6 +47,23 @@ struct UsageAnalyticsTests {
         #expect(sink.events[0].parameters == ["result": "success", "import_source": "store"])
     }
 
+    @Test func storeInstallReportsItsEditionAndCoarseDurations() {
+        let sink = RecordingAnalytics()
+        let analytics = UsageAnalytics(sink: sink)
+
+        analytics.packImportSucceeded(source: .store, install: .init(edition: .mp3, receiving: 12.3, decoding: 0.8))
+        analytics.packImportSucceeded(source: .store, install: .init(edition: .original, receiving: 700, decoding: nil))
+        analytics.packImportSucceeded(source: .store, install: .init(edition: .originalAfterMp3, receiving: 2, decoding: nil))
+
+        let common = ["result": "success", "import_source": "store"]
+        #expect(sink.events.map(\.parameters) == [
+            ["edition": "mp3", "receive_bucket": "10s_30s", "decode_bucket": "lt_1s"],
+            ["edition": "original", "receive_bucket": "10m_30m"],
+            ["edition": "original_after_mp3", "receive_bucket": "1s_3s"],
+        ].map { $0.merging(common) { $1 } })
+        #expect(sink.events.allSatisfy { $0.name == "pack_import" })
+    }
+
     @Test func importFailureReportsClassifiedErrorWithoutItsText() {
         let sink = RecordingAnalytics()
         let analytics = UsageAnalytics(sink: sink)
@@ -223,6 +240,9 @@ struct UsageAnalyticsTests {
         let analytics = UsageAnalytics(sink: sink)
 
         analytics.packImportSucceeded(source: .openIn)
+        for edition in [PackInstallReport.Edition.mp3, .original, .originalAfterMp3] {
+            analytics.packImportSucceeded(source: .store, install: .init(edition: edition, receiving: 5, decoding: 5))
+        }
         analytics.packImportFailed(source: .file, error: CocoaError(.fileReadNoPermission, userInfo: [NSFilePathErrorKey: "/tmp/pack.zip"]))
         session.screenLayoutChanged(ScreenLayout(windowSize: CGSize(width: 1210, height: 834), screenSize: CGSize(width: 1210, height: 834)))
         session.loadStarted()
@@ -234,7 +254,8 @@ struct UsageAnalyticsTests {
         let categorical = Set(
             ["success", "failure", "cancelled", "file", "open_in", "store", "pad", "autoplay", "screen", "midi",
              "lt_1s", "1s_3s", "3s_10s", "10s_30s", "30s_2m", "2m_10m", "10m_30m", "30m_plus",
-             "landscape", "portrait", "lt_600dp", "600dp_839dp", "840dp_plus", "full_screen", "multi_window"]
+             "landscape", "portrait", "lt_600dp", "600dp_839dp", "840dp_plus", "full_screen", "multi_window",
+             "mp3", "original", "original_after_mp3"]
         ).union([
             "invalid_pack", "corrupt_archive", "file_access", "storage", "not_found", "server", "network",
             "network_timeout", "network_lost", "network_offline", "sound_engine", "unknown",
@@ -383,12 +404,12 @@ struct UsageAnalyticsTests {
         #expect(FirebaseManager.shared.analytics is AnalyticsServiceStub)
     }
 
-    /// Collection stays on by default but is never forced on in code, so a persisted
-    /// `setAnalyticsCollectionEnabled(false)` or `FIREBASE_ANALYTICS_COLLECTION_DEACTIVATED` still wins.
-    /// Advertising consent and ad identifiers are off.
+    /// Nothing is collected until the app turns it on (`DataCollectionController`). Advertising
+    /// consent and ad identifiers are off.
     @Test func infoPlistKeepsAdvertisingSignalsOff() {
         let info = Bundle.main.infoDictionary ?? [:]
-        #expect(info["FIREBASE_ANALYTICS_COLLECTION_ENABLED"] as? Bool == true)
+        #expect(info["FIREBASE_ANALYTICS_COLLECTION_ENABLED"] as? Bool == false)
+        #expect(info["FirebaseMessagingAutoInitEnabled"] as? Bool == false)
         #expect(info["FIREBASE_ANALYTICS_COLLECTION_DEACTIVATED"] == nil)
         #expect(info["GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE"] as? Bool == true)
         #expect(info["GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE"] as? Bool == false)

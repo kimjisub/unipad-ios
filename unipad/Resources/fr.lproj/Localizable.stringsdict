@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>folder_count %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_packs %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_chosen %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld sélectionné</string>
+			<key>other</key>
+			<string>%lld sélectionnés</string>
+		</dict>
+	</dict>
+	<key>folder_chosen_packs %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack sélectionné</string>
+			<key>other</key>
+			<string>%lld packs sélectionnés</string>
+		</dict>
+	</dict>
+	<key>folder_moved %lld %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld pack déplacé vers %2$@</string>
+			<key>other</key>
+			<string>%1$lld packs déplacés vers %2$@</string>
+		</dict>
+	</dict>
+	<key>folder_deleted_kept %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Dossier supprimé · %lld pack est sans dossier</string>
+			<key>other</key>
+			<string>Dossier supprimé · %lld packs sont sans dossier</string>
+		</dict>
+	</dict>
+	<key>folder_restored %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack restauré</string>
+			<key>other</key>
+			<string>%lld packs restaurés</string>
+		</dict>
+	</dict>
+	<key>folder_unverified %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Choisissez de nouveau un dossier pour %lld pack</string>
+			<key>other</key>
+			<string>Choisissez de nouveau un dossier pour %lld packs</string>
+		</dict>
+	</dict>
+	<key>folder_restored_kept %lld %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@packs@ · %2$#@kept@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack restauré</string>
+			<key>other</key>
+			<string>%lld packs restaurés</string>
+		</dict>
+		<key>kept</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack déplacé reste dans son dossier actuel</string>
+			<key>other</key>
+			<string>%lld packs déplacés restent dans leur dossier actuel</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

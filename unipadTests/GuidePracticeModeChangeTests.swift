@@ -156,6 +156,64 @@ extension PlayUsageRecordTests {
                 #expect(recorder.inputs.isEmpty)
             }
         }
+
+        /// A guide draws a shrinking dark square from `padGuideTargets` over its light. Each way of
+        /// removing every guide takes the squares with it, and the next guide brings both back.
+        enum GuideRemoval: String, CaseIterable, Sendable {
+            case pause, seekBack, seekForward, autoPlay, noMode, leaveTheApp, soundOutputLost
+        }
+
+        @Test(arguments: GuideRemoval.allCases)
+        func removingTheGuidesRemovesTheirCountdowns(_ removal: GuideRemoval) async throws {
+            // Seeking moves 40 lines, so the third note stands more than 40 lines after the start.
+            let text = "d 300\no 1 1\nd 100\no 1 2\n" + String(repeating: "d 100\n", count: 40) + "o 2 1\nd 1000\n"
+            try await PlayUsageScenario.run(keySound: Self.keySound, autoPlay: text, grid: Self.grid) { s in
+                let screen = GatedScreen(s)
+                try await s.loadReady()
+                defer { screen.stop() }
+                @MainActor func countdowns() -> Set<Pad> {
+                    Set((0..<2).flatMap { x in (0..<2).map { Pad(x: x, y: $0) } }.filter { s.vm.padGuideTargets[$0.x][$0.y] > 0 })
+                }
+                let both: Set = [Pad(x: 0, y: 0), Pad(x: 0, y: 1)]
+                let tick = try await Self.start(.guidePlay, on: screen)
+                try await tick(100)
+                try #require(countdowns() == both, "the guide did not show the first two pads")
+
+                switch removal {
+                case .pause:
+                    s.vm.autoPlayPause()
+                    try await tick(100)
+                    // The paused guide offers its first pad as a step, which has no countdown.
+                    #expect(screen.isGuided(Pad(x: 0, y: 0)))
+                    #expect(!screen.isGuided(Pad(x: 0, y: 1)))
+                case .seekBack: s.vm.autoPlayPrev()
+                case .seekForward: s.vm.autoPlayNext()
+                case .autoPlay:
+                    s.vm.switchPlayMode(.autoPlay)
+                    try await tick(100)
+                case .noMode: s.vm.switchPlayMode(.none)
+                case .leaveTheApp: s.vm.onPause()
+                case .soundOutputLost: try #require(s.vm.soundEngine).onOutputRecovery?(false)
+                }
+                #expect(countdowns().isEmpty, "a countdown stayed on a pad whose guide is gone")
+
+                switch removal {
+                case .pause: try await screen.resume()
+                case .seekBack, .seekForward: break
+                case .autoPlay, .noMode: s.vm.switchPlayMode(.guidePlay)
+                case .leaveTheApp:
+                    s.vm.onResume()
+                    try await screen.resume()
+                case .soundOutputLost:
+                    try #require(s.vm.soundEngine).onOutputRecovery?(true)
+                    s.vm.switchPlayMode(.guidePlay)
+                }
+                for _ in 0..<3 { try await tick(100) }
+                let guided = removal == .seekForward ? [Pad(x: 1, y: 0)] : both
+                #expect(countdowns() == guided, "the guide did not come back with its countdown")
+                for pad in guided { #expect(screen.isGuided(pad)) }
+            }
+        }
     }
 }
 #endif

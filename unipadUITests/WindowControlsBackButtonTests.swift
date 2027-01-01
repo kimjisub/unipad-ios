@@ -184,9 +184,31 @@ final class WindowControlsBackButtonTests: XCTestCase {
         openLicenses()
         touchBack(upright: upright, arrivingAt: licensesRow, "licenses")
 
+        // The licenses lead back into the settings tab; the store is opened from the library's card.
+        XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back from settings")
         _ = UITestSupport.openStore(in: app, testCase: self)
-        XCTAssertFalse(backButton.exists, "the store tab draws a back chevron")
+        // Every tab stays built, so a narrow settings tab's category header is still in the tree
+        // behind the store and can come before a chevron the store draws; only one that can be
+        // touched belongs to the store, so each of them is checked.
+        let chevrons = UITestSupport.backButtons(in: app).allElementsBoundByIndex
+        let touchable = chevrons.filter { $0.exists && $0.isHittable }.map(\.frame)
+        XCTContext.runActivity(named: "store: \(chevrons.count) back chevrons in the tree, touchable at \(touchable)") { _ in }
+        XCTAssertTrue(touchable.isEmpty, "the store tab draws a back chevron at \(touchable)")
         XCTAssertTrue(UITestSupport.showLibrary(in: app), "the library tab did not come back from the store")
+        touchWayToFolders(upright: upright)
+    }
+
+    /// The pack list's own chevron, which leads up to the folders.
+    private func touchWayToFolders(upright: Bool) {
+        let folders = app.buttons["main.folder.back"]
+        for (edge, offset) in Self.chevronTouches {
+            XCTAssertTrue(folders.waitForExistence(timeout: 5), "the pack list has no way to the folders")
+            screenOrigin.withOffset(screenPoint(of: folders, offset: offset, upright: upright)).tap()
+            let opened = app.buttons["main.folders.create"].waitForExistence(timeout: 5)
+            UITestSupport.attachScreenshot("folders-\(upright ? "upright" : "landscape")-\(edge)", to: self)
+            XCTAssertTrue(opened, "the \(edge) of the chevron to the folders did not respond to a touch")
+            app.buttons["main.folders.all"].tap()
+        }
     }
 
     /// Compares snapshot frames, which stay in the app's own coordinates when the iPad is upright.

@@ -7,7 +7,11 @@ struct MainPanelTile: View {
     let value: String
     var identifier: String?
 
-    @ScaledMetric(relativeTo: .callout) private var height: CGFloat = 36
+    nonisolated static let height: CGFloat = 36
+    /// Between tiles.
+    nonisolated static let spacing: CGFloat = 8
+
+    @ScaledMetric(relativeTo: .callout) private var height: CGFloat = MainPanelTile.height
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// One line, so tiles of the same kind stay the same height; a second line only at the largest sizes.
@@ -27,7 +31,8 @@ struct MainPanelTile: View {
                 .accessibilityLabel(label)
                 .accessibilityValue(value)
                 .accessibilityIdentifier(identifier ?? "")
-            Spacer(minLength: 0)
+                // A spacer here would take another gap from the value.
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 10)
         .frame(minHeight: height, maxHeight: .infinity)
@@ -41,7 +46,8 @@ struct MainPanelTiles<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: MainPanelTile.spacing), count: columns),
+                  spacing: MainPanelTile.spacing) {
             content
         }
     }

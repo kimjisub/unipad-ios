@@ -31,6 +31,7 @@ final class StoreDownloadFailureUITests: XCTestCase {
 
         let download = app.buttons["Download"].firstMatch
         XCTAssertTrue(download.waitForExistence(timeout: 5), "selecting the pack did not offer a download")
+        let place = download.frame
         download.tap()
         UITestSupport.dismissSystemAlerts()
 
@@ -42,7 +43,10 @@ final class StoreDownloadFailureUITests: XCTestCase {
         // Nothing else happens until the user acts, so the mark must still be there a while later.
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: failed)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 3), .timedOut, "the failure mark disappeared on its own")
-        XCTAssertTrue(app.buttons["store.pack.download"].isHittable, "the pack can no longer be downloaded again")
+        let retry = app.buttons["store.pack.download"]
+        XCTAssertTrue(retry.isHittable && retry.isEnabled, "the pack can no longer be downloaded again")
+        XCTAssertEqual(retry.label, "Try again")
+        XCTAssertEqual(retry.frame, place, "the button moved when the download failed")
         XCTAssertEqual(UITestSupport.storeTab(in: app).value as? String ?? "", "",
                        "a failure seen in the store marked the store tab")
     }

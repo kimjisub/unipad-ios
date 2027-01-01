@@ -2,6 +2,7 @@ import unittest
 import hashlib
 import json
 import plistlib
+import re
 from types import SimpleNamespace
 from pathlib import Path
 import tempfile
@@ -17,7 +18,88 @@ def case(name, result="Passed", children=None):
             "result": result, "children": children or []}
 
 
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def identifiers_in(source):
+    """Every function in one Swift source, named as xcresult names a test: `Outer/Suite/test(label:_:)`."""
+    found, suites = set(), []
+    for line in source.splitlines():
+        declaration = re.match(r"( *)(?:(?:@\w+(?:\(.*\))?|[\w()]+) )*?"
+                               r"(?:(?:struct|class|extension|enum|actor) (?!(?:func|var|let|subscript)\b)(\w+)"
+                               r"|func (\w+)\(((?:[^()]|\([^()]*\))*)\))", line)
+        if not declaration:
+            continue
+        indent, suite, function, parameters = declaration.groups()
+        # A type at this depth or deeper has ended, so what follows it belongs to the type around it.
+        suites = [s for s in suites if s[0] < len(indent)]
+        if suite:
+            suites.append((len(indent), suite))
+        elif suites:
+            # A tuple or generic type has commas of its own.
+            parameters = re.sub(r"\([^()]*\)|<[^<>]*>", "", parameters)
+            labels = "".join(part.split()[0].rstrip(":") + ":" for part in parameters.split(",") if part.strip())
+            found.add("/".join([name for _, name in suites] + [f"{function}({labels})"]))
+    return found
+
+
+def source_test_identifiers():
+    paths = [*ROOT.glob("unipadTests/**/*.swift"), *ROOT.glob("unipadUITests/**/*.swift")]
+    return set().union(*(identifiers_in(path.read_text()) for path in paths))
+
+
 class NativeGrammarResultsTests(unittest.TestCase):
+    def test_every_mapped_test_exists_in_the_sources(self):
+        # A renamed test would otherwise leave its rule unverified without saying why.
+        mapping = json.loads((ROOT / "ci/native_grammar_mapping.json").read_text())
+        mapped = {name for entry in mapping.values() for name in entry["tests"]}
+        self.assertEqual(mapped - source_test_identifiers(), set())
+
+    def test_a_test_belongs_to_the_type_around_it(self):
+        source = """
+final class HeldButtonTests: XCTestCase {
+    private struct WaitFailed: Error {}
+    @MainActor override class func setUp() {
+    }
+    func testAfterANestedType() async throws {
+        func press() {}
+    }
+    private enum Finger {
+        case first
+        static func at(_ index: Int) -> Finger { .first }
+    }
+    class var shared: Int { 0 }
+    @Test("two (packs)", arguments: [1]) func labels(first: Int, _ second: (a: Int, b: Int)) {}
+}
+@Suite struct OtherTests {
+    @Test func nextSuite() {}
+}
+"""
+        self.assertEqual(identifiers_in(source), {
+            "HeldButtonTests/setUp()", "HeldButtonTests/testAfterANestedType()", "HeldButtonTests/press()",
+            "HeldButtonTests/Finger/at(_:)", "HeldButtonTests/labels(first:_:)", "OtherTests/nextSuite()"})
+
+    def test_a_nested_suite_is_reported_under_the_name_the_sources_give(self):
+        source = """
+struct OuterTests {
+    final @MainActor class InnerTests {
+        @Test func one() {}
+    }
+}
+"""
+        self.assertEqual(identifiers_in(source), {"OuterTests/InnerTests/one()"})
+        for reported in ["OuterTests/InnerTests/one()", "unipadTests/OuterTests/InnerTests/one()"]:
+            self.assertEqual(self.status_of("OuterTests/InnerTests/one()", reported), "passed")
+
+    def test_only_a_whole_suite_name_matches(self):
+        for reported in ["OtherSuite/one()", "Suite/one()/more()", "Suite/another()", "one()"]:
+            self.assertEqual(self.status_of("Suite/one()", reported), "unverified")
+        self.assertEqual(self.status_of("Outer/Suite/one()", "Suite/one()"), "unverified")
+
+    def status_of(self, mapped, reported):
+        tree = {"testNodes": [case(reported)], "devices": [{"deviceId": "sim", "osVersion": "27.0"}]}
+        return summarize(tree, {"F-06": {"tests": [mapped]}}, 0)["F-06"]["status"]
+
     def test_raw_bundle_digest_sorts_relative_path_strings(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

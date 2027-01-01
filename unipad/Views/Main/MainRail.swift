@@ -113,7 +113,7 @@ struct MainRail: View {
                 sortMenu
             }
 
-            RailButton(icon: "folder", label: String(localized: "guide_import_external"), action: onImport)
+            RailButton(icon: "square.and.arrow.down", label: String(localized: "guide_import_external"), action: onImport)
                 .accessibilityIdentifier("main.rail.import")
         }
     }
@@ -137,10 +137,24 @@ struct MainRail: View {
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
+    enum DownloadMark: Equatable {
+        case ring(StoreViewModel.DownloadsProgress)
+        case failure
+    }
+
     /// A ring round the basket while downloads run, and a red dot after one failed out of sight.
+    /// No ring while the store is shown: its rows say how far each download is.
+    nonisolated static func downloadMark(progress: StoreViewModel.DownloadsProgress?, hasUnseenFailure: Bool,
+                                         selectedTab: HomeTab) -> DownloadMark? {
+        if let progress { return selectedTab == .store ? nil : .ring(progress) }
+        return hasUnseenFailure ? .failure : nil
+    }
+
     @ViewBuilder
     private var downloadMark: some View {
-        if let downloadsProgress {
+        switch Self.downloadMark(progress: downloadsProgress, hasUnseenFailure: hasUnseenDownloadFailure,
+                                 selectedTab: selectedTab) {
+        case .ring(let downloadsProgress):
             ZStack {
                 Circle()
                     .stroke(AppColors.darkSurfaceHigh, lineWidth: 2.5)
@@ -158,13 +172,15 @@ struct MainRail: View {
             .frame(width: 34, height: 34)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        } else if hasUnseenDownloadFailure {
+        case .failure:
             Circle()
                 .fill(AppColors.red)
                 .frame(width: 9, height: 9)
                 .offset(x: 11, y: -11)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+        case nil:
+            EmptyView()
         }
     }
 
@@ -187,8 +203,15 @@ struct MainRail: View {
                     // The set always picks the method: for the one in use that flips the order.
                     Toggle(isOn: Binding(get: { method == sortMethod }, set: { _ in onSort(method) })) {
                         if method == sortMethod {
-                            Label(Self.sortValue(method.displayName, ascending: sortAscending),
-                                  systemImage: sortAscending ? "arrow.up" : "arrow.down")
+                            // The arrow shows the direction; VoiceOver says it in words. Inside a menu
+                            // section the system keeps only the text's own label: one on the Label or the
+                            // Toggle is dropped.
+                            Label {
+                                Text(method.displayName)
+                                    .accessibilityLabel(Text(Self.sortValue(method.displayName, ascending: sortAscending)))
+                            } icon: {
+                                Image(systemName: sortAscending ? "arrow.up" : "arrow.down")
+                            }
                         } else {
                             Text(method.displayName)
                         }
@@ -204,8 +227,9 @@ struct MainRail: View {
     }
 
     /// The sort in use as it is spoken and listed: the method and which way it runs.
-    nonisolated static func sortValue(_ method: String, ascending: Bool) -> String {
-        String(format: String(localized: ascending ? "main_sort_ascending %@" : "main_sort_descending %@"), method)
+    nonisolated static func sortValue(_ method: String, ascending: Bool, bundle: Bundle = .main) -> String {
+        String(format: String(localized: ascending ? "main_sort_ascending %@" : "main_sort_descending %@",
+                              bundle: bundle), method)
     }
 }
 

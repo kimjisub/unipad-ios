@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>folder_chosen %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld चुना गया</string>
+			<key>other</key>
+			<string>%lld चुने गए</string>
+		</dict>
+	</dict>
+	<key>folder_chosen_packs %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld चुना गया पैक</string>
+			<key>other</key>
+			<string>%lld चुने गए पैक</string>
+		</dict>
+	</dict>
+	<key>folder_moved %lld %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld पैक %2$@ में ले जाया गया</string>
+			<key>other</key>
+			<string>%1$lld पैक %2$@ में ले जाए गए</string>
+		</dict>
+	</dict>
+	<key>folder_deleted_kept %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>फ़ोल्डर हटाया गया · %lld पैक बिना फ़ोल्डर में है</string>
+			<key>other</key>
+			<string>फ़ोल्डर हटाया गया · %lld पैक बिना फ़ोल्डर में हैं</string>
+		</dict>
+	</dict>
+	<key>folder_restored %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld पैक वापस लाया गया</string>
+			<key>other</key>
+			<string>%lld पैक वापस लाए गए</string>
+		</dict>
+	</dict>
+	<key>folder_unverified %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@packs@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld पैक का फ़ोल्डर फिर से चुनें</string>
+			<key>other</key>
+			<string>%lld पैक के फ़ोल्डर फिर से चुनें</string>
+		</dict>
+	</dict>
+	<key>folder_restored_kept %lld %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@packs@ · %2$#@kept@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld पैक वापस लाया गया</string>
+			<key>other</key>
+			<string>%lld पैक वापस लाए गए</string>
+		</dict>
+		<key>kept</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>अलग से ले जाया गया %lld पैक मौजूदा फ़ोल्डर में रहा</string>
+			<key>other</key>
+			<string>अलग से ले जाए गए %lld पैक मौजूदा फ़ोल्डर में रहे</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

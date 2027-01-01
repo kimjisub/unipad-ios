@@ -2,6 +2,7 @@
 import Foundation
 import AVFoundation
 import Security
+import SwiftData
 
 /// Compiled only in Debug or explicit release checks, never by a store/archive build.
 /// Every UI test gets its own library and database. Existing simulator packs are left intact.
@@ -12,6 +13,11 @@ nonisolated enum ReleaseTestSupport {
         return WorkspaceManager.documentsDirectory.appendingPathComponent("ReleaseTests/\(token)")
     }
     static var storeURL: URL? { root?.appendingPathComponent("history.sqlite") }
+    /// Keep real screen gestures in one runner interval, without delaying the main actor.
+    static var practiceTickDelay: TimeInterval? {
+        guard root != nil, UserDefaults.standard.string(forKey: "UniPadUITestLibrary") == "step-chain" else { return nil }
+        return 20
+    }
     /// A guide lookahead longer than UI-test input and capture delays, so a check can act inside a
     /// chain hint's remaining delay and still tell it apart from no delay.
     static var guideLookaheadMs: Int64? {
@@ -70,6 +76,19 @@ nonisolated enum ReleaseTestSupport {
                                                   ("Spring", "봄날", "방탄소년단")] {
                     try makePack(at: library.appendingPathComponent(folder), title: title, producer: producer)
                 }
+            case "folders":
+                for (title, hasLed, hasAutoPlay) in [
+                    ("Pulse Study", true, true), ("Night Session", true, true), ("Warm Up", false, false),
+                    ("Quiet Pattern", true, true), ("Morning Loop", true, true), ("Soft Steps", true, true),
+                    ("Blue Hour", true, false), ("First Set", false, false),
+                ] {
+                    let pack = library.appendingPathComponent(title)
+                    try makePack(at: pack, title: title, producer: "UniPad")
+                    try "on 1 1\ndelay 500\noff 1 1\non 1 2\ndelay 500\noff 1 2\n"
+                        .write(to: pack.appendingPathComponent("autoPlay"), atomically: true, encoding: .utf8)
+                    if !hasLed { try fm.removeItem(at: pack.appendingPathComponent("keyLed")) }
+                    if !hasAutoPlay { try fm.removeItem(at: pack.appendingPathComponent("autoPlay")) }
+                }
             case "play-usage":
                 let pack = library.appendingPathComponent("PlayUsage")
                 try makePack(at: pack, title: "First Input Fixture", producer: "Tester")
@@ -82,6 +101,19 @@ nonisolated enum ReleaseTestSupport {
                     try contents.write(to: pack.appendingPathComponent(name), atomically: true, encoding: .utf8)
                 }
                 try fm.removeItem(at: pack.appendingPathComponent("keyLed/1 1 1 1"))
+            case "step-chain":
+                let pack = library.appendingPathComponent("StepChain")
+                try makePack(at: pack, title: "Step Chain Fixture", chains: 2)
+                try "1 1 1 silence.wav\n1 1 2 silence.wav\n2 1 1 silence.wav\n"
+                    .write(to: pack.appendingPathComponent("keySound"), atomically: true, encoding: .utf8)
+                try fm.removeItem(at: pack.appendingPathComponent("keyLed"))
+                try "o 1 1\nd 1000\no 1 2\nd 1000\n"
+                    .write(to: pack.appendingPathComponent("autoPlay"), atomically: true, encoding: .utf8)
+            case "practice-real-pack":
+                guard let path = UserDefaults.standard.string(forKey: "UniPadReleasePracticePackPath") else {
+                    throw CocoaError(.fileReadNoSuchFile)
+                }
+                try fm.unzipItem(at: URL(fileURLWithPath: path), to: library.appendingPathComponent("PracticePack"))
             case "step-resume":
                 let pack = library.appendingPathComponent("StepResume")
                 try makePack(at: pack, title: "Step Resume Fixture", chains: 1)
@@ -300,6 +332,22 @@ nonisolated enum ReleaseTestSupport {
 
     /// Keep picker contents independent of earlier tests on a reused simulator.
     /// Only this explicit test namespace is cleared; user archives stay untouched.
+    /// Packs of a new library arrive now, and read "Today". A test of a full date asks for an older one,
+    /// in seconds since 1970.
+    @MainActor static func datePacks(in container: ModelContainer) {
+        let seconds = UserDefaults.standard.double(forKey: "UniPadReleasePackDate")
+        guard seconds > 0, let library = root?.appendingPathComponent("UniPack") else { return }
+        do {
+            let repository = UnipackRepository(modelContainer: container)
+            for folder in try FileManager.default.contentsOfDirectory(atPath: library.path) {
+                try repository.getOrCreate(id: folder).createdAt = Date(timeIntervalSince1970: seconds)
+            }
+            try container.mainContext.save()
+        } catch {
+            fatalError("Release test packs could not be dated: \(error)")
+        }
+    }
+
     private static func exposePickerArchive(in root: URL) throws {
         guard UserDefaults.standard.bool(forKey: "UniPadReleaseFile"), let token else { return }
         let fm = FileManager.default

@@ -49,6 +49,7 @@ struct MainView: View {
     /// Something of this screen's is over the list.
     private var isListCovered: Bool {
         vm.isImporting || vm.isImportingInProgress || showImportResult || showDeleteConfirmation || vm.deleteFailed
+            || vm.folders.isCovering
     }
 
     var body: some View {
@@ -61,7 +62,8 @@ struct MainView: View {
                 // Every tab stays built, so each keeps its scroll position and selection.
                 ZStack {
                     content(layout, size: geometry.size, bottomInset: geometry.safeAreaInsets.bottom)
-                        .homeTabLayer(.library, router: router, reduceMotion: reduceMotion)
+                        .homeTabLayer(.library, router: router, reduceMotion: reduceMotion,
+                                      isCovered: vm.folders.isCovering)
                     StoreTabView(
                         vm: store,
                         layout: layout,
@@ -78,8 +80,13 @@ struct MainView: View {
             }
         }
         .background(AppColors.background1)
+        .overlay { PackFolderDialogs(folders: vm.folders) }
         .platformNavigationBarHidden(true)
         .onKeyPress(.escape) {
+            if vm.folders.selection != nil {
+                vm.folders.endChoosing()
+                return .handled
+            }
             if router.homeTab == .library, vm.selectedItem != nil {
                 vm.toggleSelection(vm.selectedItem!)
                 return .handled
@@ -99,8 +106,8 @@ struct MainView: View {
             if router.isHomeListInView {
                 vm.setupMidiController()
             }
-            store.onInstalled = { _ in
-                vm.refreshList()
+            store.onInstalled = { folder in
+                vm.packInstalled(at: folder)
                 vm.updateStats()
             }
         }
@@ -134,9 +141,18 @@ struct MainView: View {
             } else {
                 vm.preview.stop()
                 vm.removeMidiController()
+                vm.folders.leave()
             }
         }
+        // Another list starts without the last one's search.
+        .onChange(of: vm.folders.location) { left, _ in
+            // Search opened from the folders goes to all packs, and stays open there.
+            if left != .overview { showSearch = false }
+        }
         #if canImport(UIKit)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            vm.folders.leave()
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
             vm.onPause(listInView: router.isHomeListInView)
         }
@@ -222,12 +238,12 @@ struct MainView: View {
                 ZStack {
                     Color.black.opacity(0.5).ignoresSafeArea()
                         .onTapGesture {
-                            dismissImportResult()
+                            closeImportResult()
                         }
 
                     ImportResultDialog(
                         result: result,
-                        onDismiss: dismissImportResult,
+                        onDismiss: closeImportResult,
                         onPlayNow: playImportedPack
                     )
                 }
@@ -264,6 +280,11 @@ struct MainView: View {
         vm.importResult = nil
     }
 
+    private func closeImportResult() {
+        dismissImportResult()
+        vm.showImportedPack()
+    }
+
     private func playImportedPack(_ unipack: UniPack) {
         dismissImportResult()
         vm.recordOpen(unipack)
@@ -272,7 +293,7 @@ struct MainView: View {
 
     /// The library's entry for a pack the store put there, once the list has read it.
     private func libraryItem(for storeItem: StoreViewModel.StoreItem) -> UniPackItem? {
-        vm.unipackItems.first { $0.unipack.id == storeItem.id }
+        vm.loadedItems.first { $0.unipack.id == storeItem.id }
     }
 
     private func playStorePack(_ storeItem: StoreViewModel.StoreItem) {
@@ -290,6 +311,7 @@ struct MainView: View {
         // Clears a search that would hide the pack.
         if showSearch { toggleSearch() }
         guard let item = libraryItem(for: storeItem) else { return }
+        if vm.folders.selection != nil || !vm.folders.shows(item.id) { vm.folders.open(.all) }
         if vm.selectedItem?.id != item.id { vm.toggleSelection(item) }
         vm.scrollToItemId = item.id
     }
@@ -316,6 +338,8 @@ struct MainView: View {
     }
 
     private func toggleSearch() {
+        // The folders have no packs to search in, so searching starts from all of them.
+        if vm.folders.location == .overview { vm.folders.open(.all) }
         withAnimation(.easeInOut(duration: 0.2)) {
             showSearch.toggle()
             if !showSearch {
@@ -328,28 +352,38 @@ struct MainView: View {
 
     @State private var showSearch = false
     @FocusState private var isSearchFocused: Bool
-    @ScaledMetric(relativeTo: .headline) private var narrowPanelHeight: CGFloat = 150
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// 100 at the default text size.
+    @ScaledMetric(relativeTo: .headline) private var textPercent: CGFloat = 100
 
     private var isLibraryEmpty: Bool {
-        vm.unipackItems.isEmpty && !vm.isRefreshing && vm.searchQuery.isEmpty
+        vm.loadedItems.isEmpty && !vm.isRefreshing && vm.searchQuery.isEmpty
     }
 
     @ViewBuilder
     private func content(_ layout: MainLayout, size: CGSize, bottomInset: CGFloat) -> some View {
         if isLibraryEmpty {
             emptyStateView(layout)
+        } else if vm.folders.selection != nil {
+            listColumn(layout, bottomInset: bottomInset)
+                .padding(.leading, 8)
+                .padding(.trailing, layout.padding)
         } else if layout.isNarrow {
+            let sidePadding: CGFloat = 8
+            let panelLayout = NarrowPackPanelLayout(
+                panelWidth: size.width - layout.railWidth - sidePadding * 2, screenHeight: size.height,
+                textScale: textPercent / 100, hasLargeText: dynamicTypeSize >= .xxLarge)
             VStack(spacing: 8) {
                 listColumn(layout, bottomInset: 0)
-                panel(layout)
-                    .frame(height: min(narrowPanelHeight, size.height / 2))
+                panel(narrowLayout: panelLayout)
+                    .frame(height: panelLayout.height)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, sidePadding)
             .padding(.bottom, 8)
         } else {
             HStack(spacing: 8) {
                 listColumn(layout, bottomInset: bottomInset)
-                panel(layout)
+                panel(narrowLayout: nil)
                     .frame(width: layout.panelWidth)
                     .padding(.vertical, layout.padding)
                     // The keyboard covers the panel instead of squeezing it.
@@ -362,6 +396,8 @@ struct MainView: View {
 
     private func listColumn(_ layout: MainLayout, bottomInset: CGFloat) -> some View {
         VStack(spacing: 0) {
+            PackListHeader(folders: vm.folders)
+                .padding(.top, layout.padding)
             if showSearch {
                 SearchBar(
                     text: Binding(
@@ -371,30 +407,39 @@ struct MainView: View {
                     placeholder: String(localized: "main_search"),
                     isFocused: $isSearchFocused
                 )
-                .padding(.top, layout.padding)
-                .padding(.bottom, 4)
+                .padding(.vertical, 4)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            if vm.unipackItems.isEmpty && !vm.searchQuery.isEmpty {
+            if vm.folders.location == .overview {
+                PackFolderList(folders: vm.folders)
+            } else if vm.unipackItems.isEmpty && !vm.searchQuery.isEmpty {
                 searchEmptyView
+            } else if vm.unipackItems.isEmpty && !vm.loadedItems.isEmpty {
+                PackFolderEmptyView(onChoose: vm.folders.folder.map { folder in
+                    { vm.folders.choosePacks(for: folder) }
+                })
             } else {
                 packList(bottomInset: bottomInset)
             }
+            // Under the list, never over its last row.
+            PackListFooter(folders: vm.folders)
         }
         .frame(maxWidth: .infinity)
     }
 
     // MARK: - Panel
 
-    private func panel(_ layout: MainLayout) -> some View {
+    private func panel(narrowLayout: NarrowPackPanelLayout?) -> some View {
         let _ = vm.detailLoadVersion
         return Group {
             if let selected = vm.selectedItem {
                 MainPackPanel(
                     item: selected,
-                    isNarrow: layout.isNarrow,
+                    narrowLayout: narrowLayout,
                     onBookmarkToggle: { vm.toggleBookmark(selected) },
                     onDelete: { confirmDelete(selected) },
+                    onMoveToFolder: { vm.folders.askWhereToMove([selected.id]) },
+                    onChoosePacks: { vm.folders.choosePacks(startingWith: selected.id) },
                     onYouTube: {
                         let query = "UniPad \(selected.unipack.title) \(selected.unipack.producerName)"
                             .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
@@ -417,12 +462,9 @@ struct MainView: View {
                     unipackCapacity: vm.unipackCapacity,
                     themeName: vm.currentThemeName,
                     updateAvailable: vm.updateAvailable,
-                    recentPacks: MainRecentPacks.select(from: vm.unipackItems),
-                    isNarrow: layout.isNarrow,
-                    onRecentPackClick: { item in
-                        vm.toggleSelection(item)
-                        vm.scrollToItemId = item.id
-                    },
+                    recentPacks: vm.recentPacks,
+                    isNarrow: narrowLayout != nil,
+                    onRecentPackClick: vm.selectRecentPack,
                     onUpdateClick: openAppStore
                 )
                 .transition(.opacity)
@@ -445,50 +487,13 @@ struct MainView: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(vm.unipackItems) { item in
-                        let isSelected = vm.selectedItem?.id == item.id
-                        MainPackRow(
-                            title: item.unipack.criticalError
-                                ? String(localized: "errOccur")
-                                : item.unipack.displayTitle,
-                            subtitle: item.unipack.criticalError
-                                ? item.unipack.getPathString()
-                                : item.unipack.producerName,
-                            hasLed: item.unipack.keyLedExist,
-                            hasAutoPlay: item.unipack.autoPlayExist,
-                            isBookmarked: item.isBookmarked,
-                            isSelected: isSelected,
-                            hasError: item.unipack.criticalError,
-                            canPreview: !vm.preview.silentPackIDs.contains(item.id),
-                            isListening: vm.preview.listeningPackID == item.id,
-                            onTap: {
-                                isSearchFocused = false
-                                vm.toggleSelection(item)
-                            },
-                            onPreview: { vm.togglePreview(item) }
-                        )
-                        .id(item.id)
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) {
-                                confirmDelete(item)
-                            } label: {
-                                Label(String(localized: "delete"), systemImage: "trash")
-                            }
-                        }
-                        .swipeActions(edge: .leading) {
-                            Button {
-                                vm.toggleBookmark(item)
-                            } label: {
-                                Label(
-                                    item.isBookmarked ? String(localized: "remove_bookmark") : String(localized: "add_bookmark"),
-                                    systemImage: item.isBookmarked ? "bookmark.slash" : "bookmark.fill"
-                                )
-                            }
-                            .tint(AppColors.logoCyan)
-                        }
+                        packRow(item)
                     }
 
-                    guidingActionsRow
-                        .padding(.vertical, 8)
+                    if vm.folders.selection == nil {
+                        guidingActionsRow
+                            .padding(.vertical, 8)
+                    }
                 }
                 .padding(.vertical, 8)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { offset in
@@ -508,13 +513,71 @@ struct MainView: View {
             .refreshable {
                 vm.refreshList()
             }
-            .onChange(of: vm.scrollToItemId) { _, itemId in
+            // At first too: the pack may be chosen where there is no list, which then opens at it.
+            .onChange(of: vm.scrollToItemId, initial: true) { _, itemId in
                 guard let itemId else { return }
                 vm.listWillScrollItself()
                 withAnimation {
                     proxy.scrollTo(itemId, anchor: .center)
                 }
                 vm.scrollToItemId = nil
+            }
+        }
+    }
+
+    /// The producer, and the pack's folder where packs of several are listed together.
+    private func subtitle(_ item: UniPackItem) -> String {
+        guard !item.unipack.criticalError else { return item.unipack.getPathString() }
+        guard vm.folders.showsMembership else { return item.unipack.producerName }
+        return [item.unipack.producerName, vm.folders.folder(of: item.id)?.name ?? PackFolderText.unfiled]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func packRow(_ item: UniPackItem) -> some View {
+        let title = item.unipack.criticalError ? String(localized: "errOccur") : item.unipack.displayTitle
+        if let selection = vm.folders.selection {
+            PackChoiceRow(title: title, subtitle: subtitle(item), isChosen: selection.itemIDs.contains(item.id)) {
+                isSearchFocused = false
+                vm.folders.toggle(item.id)
+            }
+            .id(item.id)
+        } else {
+            let isSelected = vm.selectedItem?.id == item.id
+            MainPackRow(
+                title: title,
+                subtitle: subtitle(item),
+                hasLed: item.unipack.keyLedExist,
+                hasAutoPlay: item.unipack.autoPlayExist,
+                isBookmarked: item.isBookmarked,
+                isSelected: isSelected,
+                hasError: item.unipack.criticalError,
+                canPreview: !vm.preview.silentPackIDs.contains(item.id),
+                isListening: vm.preview.listeningPackID == item.id,
+                onTap: {
+                    isSearchFocused = false
+                    vm.toggleSelection(item)
+                },
+                onPreview: { vm.togglePreview(item) }
+            )
+            .id(item.id)
+            .swipeActions(edge: .trailing) {
+                Button(role: .destructive) {
+                    confirmDelete(item)
+                } label: {
+                    Label(String(localized: "delete"), systemImage: "trash")
+                }
+            }
+            .swipeActions(edge: .leading) {
+                Button {
+                    vm.toggleBookmark(item)
+                } label: {
+                    Label(
+                        item.isBookmarked ? String(localized: "remove_bookmark") : String(localized: "add_bookmark"),
+                        systemImage: item.isBookmarked ? "bookmark.slash" : "bookmark.fill"
+                    )
+                }
+                .tint(AppColors.logoCyan)
             }
         }
     }
@@ -585,7 +648,7 @@ struct MainView: View {
             .accessibilityIdentifier("main.guide.download")
 
             GuidingChip(
-                icon: "folder",
+                icon: "square.and.arrow.down",
                 text: String(localized: "guide_import_external")
             ) {
                 vm.isImporting = true
@@ -633,7 +696,7 @@ private struct FirstPackGuide: View {
                 capsule("basket", String(localized: "guide_download_new"), prominent: true,
                         background: AppColors.logoOrange, foreground: AppColors.onLogoOrange, action: onStore)
                     .accessibilityIdentifier("main.guide.download")
-                capsule("folder", String(localized: "guide_import_external"),
+                capsule("square.and.arrow.down", String(localized: "guide_import_external"),
                         background: AppColors.darkSurfaceHigh, foreground: AppColors.white, action: onImport)
                     .accessibilityIdentifier("main.guide.import")
             }
@@ -764,8 +827,10 @@ extension MainView {
 private extension View {
     /// One tab's content in the area beside the rail. The tab being left fades out; the one coming
     /// in fades in a moment later, settling a few points from the side of the rail it sits on.
-    func homeTabLayer(_ tab: HomeTab, router: AppRouter, reduceMotion: Bool) -> some View {
-        modifier(HomeTabLayer(tab: tab, selected: router.homeTab, reduceMotion: reduceMotion))
+    /// A dialog over the tab takes it out of the accessibility tree too, or its rows would answer
+    /// for the dialog in front of them.
+    func homeTabLayer(_ tab: HomeTab, router: AppRouter, reduceMotion: Bool, isCovered: Bool = false) -> some View {
+        modifier(HomeTabLayer(tab: tab, selected: router.homeTab, reduceMotion: reduceMotion, isCovered: isCovered))
     }
 }
 
@@ -773,6 +838,7 @@ private struct HomeTabLayer: ViewModifier {
     let tab: HomeTab
     let selected: HomeTab
     let reduceMotion: Bool
+    let isCovered: Bool
 
     private var isShown: Bool { tab == selected }
 
@@ -794,8 +860,8 @@ private struct HomeTabLayer: ViewModifier {
             }
             .allowsHitTesting(isShown)
             // Hiding alone leaves a hidden tab's scroll views and labelled values in the tree.
-            .accessibilityElement(children: isShown ? .contain : .ignore)
-            .accessibilityHidden(!isShown)
+            .accessibilityElement(children: isShown && !isCovered ? .contain : .ignore)
+            .accessibilityHidden(!isShown || isCovered)
             .zIndex(isShown ? 1 : 0)
     }
 }

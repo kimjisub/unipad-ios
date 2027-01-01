@@ -57,4 +57,58 @@ struct LocalizationBundleTests {
             #expect(empty.isEmpty, "\(localization) has empty values: \(empty)")
         }
     }
+
+    // MARK: - Folder words
+
+    /// What the app shows for a key in one language, with the plural rules of that language.
+    private static func text(_ key: String, in localization: String, _ arguments: CVarArg...) throws -> String {
+        let path = try #require(Bundle.main.path(forResource: localization, ofType: "lproj"))
+        let format = try #require(Bundle(path: path)).localizedString(forKey: key, value: nil, table: table)
+        return String(format: format, locale: Locale(identifier: localization), arguments: arguments)
+    }
+
+    @Test func folderSentencesAreTranslated() throws {
+        let english = try #require(Self.strings(for: "en"))
+        let sentences = english.keys.filter { $0.hasPrefix("folder_") && (english[$0] ?? "").split(separator: " ").count > 2 }
+        #expect(sentences.count > 15)
+        for localization in Self.translations {
+            let table = try #require(Self.strings(for: localization))
+            let untranslated = sentences.filter { table[$0] == english[$0] }.sorted()
+            #expect(untranslated.isEmpty, "\(localization) is still English: \(untranslated)")
+        }
+    }
+
+    @Test(arguments: [
+        ("en", "1 pack", "2 packs"), ("de", "1 Pack", "2 Packs"), ("es", "1 pack", "2 packs"),
+        ("fr", "1 pack", "2 packs"), ("pt-BR", "1 pack", "2 packs"), ("it", "1 pack", "2 pack"),
+        ("id", "1 pack", "2 pack"), ("tr", "1 paket", "2 paket"), ("ru", "Паков: 1", "Паков: 2"),
+        ("ja", "1個", "2個"), ("ko", "1개", "2개"),
+    ])
+    func folderCountsAgreeWithTheNumber(localization: String, one: String, two: String) throws {
+        #expect(try Self.text("folder_count %lld", in: localization, 1) == one)
+        #expect(try Self.text("folder_count %lld", in: localization, 2) == two)
+    }
+
+    @Test func folderResultsNameTheirNumbersInEveryLanguage() throws {
+        #expect(try Self.text("folder_moved %lld %@", in: "fr", 1, "Live") == "1 pack déplacé vers Live")
+        #expect(try Self.text("folder_moved %lld %@", in: "fr", 3, "Live") == "3 packs déplacés vers Live")
+        #expect(try Self.text("folder_restored_kept %lld %lld", in: "de", 2, 1)
+            == "2 Packs wiederhergestellt · 1 verschobenes Pack bleibt in seinem Ordner")
+        for localization in Self.translations + ["en"] {
+            for (one, two) in [(1, 2), (2, 1), (5, 21)] {
+                // Some languages write numbers in their own digits.
+                let digits = { (number: Int) in String(format: "%lld", locale: Locale(identifier: localization), number) }
+                let moved = try Self.text("folder_moved %lld %@", in: localization, one, "Live")
+                #expect(moved.contains(digits(one)) && moved.contains("Live"), "\(localization): \(moved)")
+                let kept = try Self.text("folder_restored_kept %lld %lld", in: localization, one, two)
+                let first = try #require(kept.range(of: digits(one)), "\(localization): \(kept)")
+                #expect(kept[first.upperBound...].contains(digits(two)), "\(localization): \(kept)")
+                for key in ["folder_packs %lld", "folder_chosen %lld", "folder_chosen_packs %lld",
+                            "folder_deleted_kept %lld", "folder_restored %lld", "folder_unverified %lld"] {
+                    let shown = try Self.text(key, in: localization, one)
+                    #expect(shown.contains(digits(one)) && !shown.contains("%"), "\(localization): \(shown)")
+                }
+            }
+        }
+    }
 }

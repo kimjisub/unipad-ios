@@ -214,7 +214,11 @@ final class AutoPlayRunner {
     private var pendingAutoplayStep: PendingAutoplayStep?
 
     // Pad presses are drained by the next tick on the main actor.
-    private var _pressedKeysQueue: [Int] = []
+    private struct StepPress {
+        let key: Int
+        let chain: Int
+    }
+    private var _pressedKeysQueue: [StepPress] = []
 
     private var suspendedTime = SuspendedTime()
     /// Found by appReturned() before the run's next tick, which skips it.
@@ -234,7 +238,11 @@ final class AutoPlayRunner {
         self.unipack = unipack
         self.listener = listener
         self.chain = chain
+        #if DEBUG || UNIPAD_RELEASE_TESTS
+        self.loopDelay = ReleaseTestSupport.practiceTickDelay ?? loopDelay
+        #else
         self.loopDelay = loopDelay
+        #endif
         self.clock = clock
         self.sleep = sleep
     }
@@ -766,7 +774,7 @@ final class AutoPlayRunner {
     func stepPadPressed(x: Int, y: Int) {
         guard !isSuspended else { return }
         let key = guideKey(x: x, y: y)
-        _pressedKeysQueue.append(key)
+        _pressedKeysQueue.append(StepPress(key: key, chain: chain.value))
     }
 
     private func drainPressedKeys() {
@@ -774,7 +782,9 @@ final class AutoPlayRunner {
         _pressedKeysQueue.removeAll()
 
         var removedKeys: [Int] = []
-        for key in keys {
+        // Match the displayed group, even if the user changed chains again before this tick.
+        for press in keys where press.chain == _stepChainValue {
+            let key = press.key
             if _stepPendingPads.remove(key) != nil {
                 removedKeys.append(key)
             }

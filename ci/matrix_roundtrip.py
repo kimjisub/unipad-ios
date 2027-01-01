@@ -14,7 +14,7 @@ import subprocess
 import time
 import uuid
 
-from virtual_launchpad_roundtrip import Run, ROOT, fixture, packets, snapshot
+from virtual_launchpad_roundtrip import Run, ROOT, fixture, packets
 
 
 def release_error(sent, received, observed_until):
@@ -59,7 +59,7 @@ class MatrixRun(Run):
             if stopped.returncode and not any(message in stopped.stderr.lower()
                                               for message in ['no such process', 'not running', 'nothing to terminate']):
                 raise RuntimeError(stopped.stderr)
-        self.before = snapshot(self.shared)
+        self.before = self.shared_snapshot(self.shared)
         self.report['shared_before'] = self.before
         base = ['xcodebuild', '-project', 'unipad.xcodeproj', '-scheme', 'unipad',
                 '-configuration', 'Debug', '-destination', f'platform=iOS Simulator,id={self.args.simulator},arch=arm64',

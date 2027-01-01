@@ -40,13 +40,24 @@ final class MainViewModel {
     // MARK: - Pack List
 
     var unipackItems: [UniPackItem] = []
-    /// Every pack from the last disk scan, before the search filter and sort.
-    private var loadedItems: [UniPackItem] = []
+    /// Every pack from the last disk scan, before the folder, search filter and sort.
+    private(set) var loadedItems: [UniPackItem] = []
     var selectedItem: UniPackItem? {
         didSet { if selectedItem == nil { preview.stop() } }
     }
     var isRefreshing = false
     var searchQuery = ""
+
+    /// The last packs played, of the whole library in every folder. A search narrows them too.
+    var recentPacks: [UniPackItem] {
+        MainRecentPacks.select(from: searched(loadedItems))
+    }
+
+    func selectRecentPack(_ item: UniPackItem) {
+        if !folders.shows(item.id) { folders.open(.all) }
+        toggleSelection(item)
+        scrollToItemId = item.id
+    }
 
     // MARK: - Stats
 
@@ -70,8 +81,14 @@ final class MainViewModel {
     @ObservationIgnored private let updateChecker: AppStoreUpdateChecker
     var updateAvailable: Bool { updateChecker.updateAvailable }
 
-    init(updateChecker: AppStoreUpdateChecker? = nil) {
+    /// Which of the library's packs the list shows, and what is being done with folders.
+    let folders: PackFolderBrowser
+
+    init(updateChecker: AppStoreUpdateChecker? = nil, folders: PackFolderBrowser? = nil) {
         self.updateChecker = updateChecker ?? .shared
+        self.folders = folders ?? PackFolderBrowser()
+        self.folders.onListChange = { [weak self] in self?.folderListChanged(wentElsewhere: $0) }
+        self.folders.onOutdated = { [weak self] in self?.refreshList() }
     }
     var currentThemeName: String? {
         ThemeManager.shared.activeResources.name
@@ -149,8 +166,13 @@ final class MainViewModel {
         lastPlayIndex > 0
     }
 
+    /// Not while packs are being ticked, nor behind a folder dialog.
+    private var controllerHasList: Bool {
+        folders.selection == nil && !folders.isCovering
+    }
+
     func selectByIndex(_ index: Int) {
-        guard index >= 0 && index < unipackItems.count else { return }
+        guard index >= 0 && index < unipackItems.count, controllerHasList else { return }
         lastPlayIndex = index
         selectedItem = unipackItems[index]
         startPreview(unipackItems[index], delayMs: Self.steppingDelayMs)
@@ -171,7 +193,7 @@ final class MainViewModel {
     }
 
     func currentClick() -> UniPackItem? {
-        if haveNow() {
+        if haveNow(), controllerHasList {
             return unipackItems[lastPlayIndex]
         }
         return nil
@@ -271,6 +293,8 @@ final class MainViewModel {
     private nonisolated struct ReadPack {
         let pack: UniPack
         let lastModified: TimeInterval
+        /// Nil for a pack that went away while it was read.
+        let place: PackPlace?
     }
 
     private nonisolated struct ListRead {
@@ -289,7 +313,8 @@ final class MainViewModel {
     ) async -> sending ListRead {
         let packs = listing().map { folder in
             let pack = reading(folder)
-            return ReadPack(pack: pack, lastModified: readModificationTimes ? pack.lastModified() : 0)
+            return ReadPack(pack: pack, lastModified: readModificationTimes ? pack.lastModified() : 0,
+                            place: PackPlace(folderPath: folder.path))
         }
         return ListRead(packs: packs, includesModificationTimes: readModificationTimes)
     }
@@ -309,6 +334,12 @@ final class MainViewModel {
                 lastModified: read.lastModified
             )
         }
+        folders.libraryRead(
+            loadedItems.map { .init(itemID: $0.id, title: $0.unipack.displayTitle) },
+            places: packs.compactMap(\.place),
+            installedHere: installedHere
+        )
+        installedHere.subtract(packs.compactMap { $0.place?.path })
         applyListFilter()
         // The reload replaced the selected pack's object, so its detail has to be read again.
         if let selectedItem {
@@ -316,10 +347,34 @@ final class MainViewModel {
         }
     }
 
+    /// Packs this app installed since the last reading; whatever was there before was another pack.
+    @ObservationIgnored private var installedHere: Set<String> = []
+
+    /// Reads the list again for a pack that was just installed, which starts in Unfiled.
+    func packInstalled(at folder: URL) {
+        installedHere.insert(PackPlace.key(for: folder.path))
+        refreshList()
+    }
+
+    private func folderListChanged(wentElsewhere: Bool) {
+        if wentElsewhere || folders.selection != nil {
+            selectedItem = nil
+            lastPlayIndex = -1
+        }
+        if wentElsewhere { searchQuery = "" }
+        applyListFilter()
+        if midiControllerAdapter != nil { showSelectLPUI() }
+    }
+
     /// Rebuilds the visible list from `loadedItems` without touching the disk.
     private func applyListFilter() {
         let selectedPath = selectedItem?.id
+        let controllerPath = haveNow() ? unipackItems[lastPlayIndex].id : nil
         unipackItems = sortedItems(filterItems(loadedItems))
+        // The controller's place follows its pack, so its play key never opens a neighbour.
+        if let controllerPath {
+            lastPlayIndex = unipackItems.firstIndex { $0.id == controllerPath } ?? -1
+        }
 
         if let selectedPath {
             selectedItem = unipackItems.first { $0.id == selectedPath }
@@ -340,7 +395,7 @@ final class MainViewModel {
 
         Task { @MainActor in
             let sizeBytes = await workspaceManager.getAvailableWorkspacesSize()
-            unipackCapacity = FileManagerExtensions.byteToShortMB(sizeBytes)
+            unipackCapacity = FileManagerExtensions.byteToShortSize(sizeBytes)
         }
     }
 
@@ -391,7 +446,11 @@ final class MainViewModel {
         applyListFilter()
     }
 
-    private func filterItems(_ items: [UniPackItem]) -> [UniPackItem] {
+    private func filterItems(_ allItems: [UniPackItem]) -> [UniPackItem] {
+        searched(folders.location == .all ? allItems : allItems.filter { folders.shows($0.id) })
+    }
+
+    private func searched(_ items: [UniPackItem]) -> [UniPackItem] {
         guard !searchQuery.isEmpty else { return items }
         let query = searchQuery.lowercased()
         return items.filter {
@@ -473,11 +532,12 @@ final class MainViewModel {
     /// Shows a finished import: the reloaded list, then the imported pack's result. The progress
     /// stays up until the result is ready, so the screen is never left with neither.
     func completeImport(importedFolder: URL?) async {
-        refreshList()
         if let importedFolder {
+            packInstalled(at: importedFolder)
             // A later import owns the progress now and takes it down with its own result.
             guard await showImportResult(forImportedFolder: importedFolder) else { return }
         } else {
+            refreshList()
             // A failed completion also supersedes any earlier successful detail read.
             importResultRequests += 1
         }
@@ -488,6 +548,7 @@ final class MainViewModel {
     /// that have no subsequent completion callback.
     func showImportError(_ message: String) {
         importResultRequests += 1
+        importedItemID = nil
         importResult = .error(message)
         isImportingInProgress = false
     }
@@ -510,6 +571,7 @@ final class MainViewModel {
             pack = await Self.readWholePack(folder, reading: readPack)
         }
         guard request == importResultRequests else { return false }
+        importedItemID = folder.path
 
         // The importer already rejected critical errors, so any detail left is a soft parser error:
         // the pack is kept and shown as a warning, as Android does.
@@ -519,6 +581,19 @@ final class MainViewModel {
             importResult = .success(pack)
         }
         return true
+    }
+
+    @ObservationIgnored private var importedItemID: String?
+
+    /// After the result was read and closed: shows someone who keeps folders where the pack is.
+    func showImportedPack() {
+        guard let itemID = importedItemID else { return }
+        importedItemID = nil
+        folders.packImported(itemID)
+        guard folders.notice != nil, let item = unipackItems.first(where: { $0.id == itemID }) else { return }
+        selectedItem = item
+        loadDetailIfNeeded(item)
+        scrollToItemId = item.id
     }
 
     /// Reads a pack's info and detail away from the main actor, for a pack nothing else holds.
@@ -553,6 +628,7 @@ final class MainViewModel {
             // The row goes now; a read that started before the delete would bring it back.
             runningReadIsStale = true
             loadedItems.removeAll { $0.id == item.id }
+            folders.store.packDeleted(atPath: PackPlace.key(for: item.id))
             try recordRemover.delete(id: item.unipack.id)
             deleteTargetItem = nil
         } catch {

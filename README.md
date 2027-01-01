@@ -114,24 +114,28 @@ it waits instead for the runner's load average to stay 20% below its peak for 30
 seconds. Reaching either limit does not fail the job. The step's first line says
 how long it waited and why it ended (settled, or which limit), with the poster
 processes' CPU and the runner's load average for comparison. Its second line
-names the five busiest simulator processes at that moment. `settle.log` in the
-job's results holds every sample.
+names the five busiest simulator processes at that moment. When the job does not
+succeed, `settle.log` in its results holds every sample.
 
 Each job keeps its build's compilation results between runs in the GitHub Actions
 cache (`COMPILATION_CACHE_ENABLE_CACHING`) under its own key, so sources whose
 inputs did not change, mostly the Swift packages, are not compiled again. Each
-cache is capped at 1.5 GB. The same checks also run after changes are merged
-into `main`.
+cache is capped at 1.5 GB. The unit test job saves its cache right after the
+build, before the simulator boots, because a runner can stall once the simulator
+runs. The same checks also run after changes are merged into `main`.
 
 The jobs need no repository secrets or signing credentials. Each replaces the
 Firebase plist only in its disposable checkout with clearly fake values from
 `ci/firebase_fixture.py`; the existing unit-test runtime uses local Firebase
 stubs. App configuration, version, and behavior in normal builds are unchanged.
-Logs and the test result bundle are available for seven days in the run's
-`ios-check-results` (unit tests) and `ios-release-build-results` (Release build)
-artifacts. This workflow does not upload to a store. Branch protection requires
-named checks: add **Release build and tool tests** next to **Build and unit
-tests** so the Release build stays required.
+When the unit test job fails or is cancelled, its logs and test result bundle are
+available for seven days in the run's `ios-check-results` artifact. A successful
+job uploads none, so that an upload cannot run it out of time after its tests
+passed; its log keeps the summary of the results. The Release build's log is
+always in `ios-release-build-results`, also for seven days. This workflow does
+not upload to a store. Branch protection requires named checks: add **Release
+build and tool tests** next to **Build and unit tests** so the Release build
+stays required.
 
 ## UI tests
 
@@ -256,9 +260,9 @@ and recreate a virtual Launchpad MK2 twice while play stays open, including a pa
 held when unplugged, and require fresh input and returning press/release lights.
 
 The iPad command runs `IPadReleaseFeatures.xctestplan`: every UI test selected by
-`ReleaseFeatures`, all `WindowControlsBackButtonTests` and
-`StoreBackButtonStatusBarTests`, the pointer click/drag/chain check and
-`PlayPadLayoutTests`. It checks the pad grid's centre, space for chains and the
+`ReleaseFeatures`, all `WindowControlsBackButtonTests`,
+`StoreBackButtonStatusBarTests` and `MainPanelNarrowWindowTests`, the pointer
+click/drag/chain check and `PlayPadLayoutTests`. It checks the pad grid's centre, space for chains and the
 menu, and reachable controls at iPad size. The iPhone-only exclusion list is not
 applied to these iPad checks.
 
@@ -288,6 +292,7 @@ servers: features marked "fixture" below are checked against them by hand.
 | Feature | Checked by | Not checked on a simulator |
 | --- | --- | --- |
 | Launch, empty and filled pack list, Settings and back | `HomeCardVisibilityTests`, `HomeSettingsEntryTests`, `SettingsBackNavigationTests`, `MainListReadTests` | |
+| Pack folders: create, move, search, rename, delete and undo, relaunch, a folder record that cannot be saved or read | `PackFoldersUITests`, `PackFolderStoreTests`, `PackFolderBrowserTests`, `PackFolderNameTests` | |
 | Import from a file, the result, opening the pack; share codes are retired, and an old share-code link leaves home as it is without a request | `ExternalFileImportTests`, `ImportResultDialogFlowTests`, `FirstPackGuideTests`, `RetiredShareLinkTests`, `AppRouterDeepLinkTests`, importer unit tests | Another app opening a `unipad://` link |
 | Pad sound requests, `keyLed` lights, chain changes, several fingers | `MultiTouchPlayTests`, `MultiTouchPlayUITests`, `PlayChainLayoutTests`, `ChainReleaseTests`, `ChainReleaseUITests`, `LedRunnerTests`, `PlaybackStopTests` | Audible sound and touch latency; several real fingers on screen (synthetic input only) |
 | Autoplay start, pause, resume and stop; practice modes | `ReleaseFeatureUITests`, `AutoPlayRelaunchUITests`, `PlaybackStopUITests`, `AutoPlayRunnerTests`, `AutoPlayRelaunchTests`, `StepReturnAutoplayTests` | |
@@ -528,6 +533,10 @@ physical USB, hardware latency, or models other than MK2.
   `content/docs/en/theme.mdx` and `content/docs/ko/theme.mdx` in
   [kimjisub/unipad.io](https://github.com/kimjisub/unipad.io).
 - `unipad/Database`: SwiftData models for saved unipacks
+- `unipad/Services/PackFolders`: The library's folders, kept in one JSON file in Application
+  Support (`PackFolders/organization.json`). Pack files never move or change for a folder. A
+  pack keeps its folder only while the same directory (file number and creation time) is at the
+  same path; any other install starts in Unfiled. A record that cannot be read is left as it is.
 - `unipad/Views`: UI screens (grid player, store, settings, theme picker, midi picker)
 
 ## License
@@ -590,6 +599,35 @@ installation eligibility, storage, and transport. `AppStoreUpdateUITests` uses
 home/play screens with isolated offline packs. These overrides compile only in
 Debug or `UNIPAD_RELEASE_TESTS` builds and are absent from store builds. Injected
 responses do not verify an actual store installation or TestFlight receipt.
+
+## Store pack editions
+
+A store pack is first asked for as its MP3 edition, which lies beside the original
+(`/store/<name>.zip`) at `/variants/mp3-192k/<name>.zip`. The server alone decides which
+packs have one; any other pack answers 404 there and its original is received. A broken
+connection retries and resumes the edition under the same rules as an original. The original is
+received instead only when the edition is missing, its retries are used up, or it
+cannot be decoded, stored or read as a pack; cancelling never starts it.
+
+Every MP3 under `sounds` is decoded once into a 16-bit PCM WAV of the same name
+(`Mp3EditionExpander`), at most four at a time and in small blocks, and the keySound lines
+naming it are changed to match, all in the staging folder. The pack that enters the
+library opens and exports as the original does. When the time iOS gives in the background
+runs out, the next sound waits until the app returns; if the app is closed meanwhile, the
+next launch deletes the staging folder. Imported files are never changed.
+
+`Mp3EditionPackTests` compares a whole decoded pack with its original, sound by sound.
+It is skipped unless both archives are named:
+
+```sh
+TEST_RUNNER_UNIPAD_MP3_EDITION_ZIP=<edition.zip> TEST_RUNNER_UNIPAD_ORIGINAL_ZIP=<original.zip> \
+TEST_RUNNER_UNIPAD_EDITION_REPORT=<existing file> \
+  xcodebuild test ... -only-testing:unipadTests/Mp3EditionPackTests
+```
+
+The `pack_import` event of a finished store download also carries `edition` (`mp3`,
+`original`, or `original_after_mp3` when an edition was there but failed) and
+the duration ranges `receive_bucket` and, for `mp3`, `decode_bucket`.
 
 ## Store download completion accounting
 

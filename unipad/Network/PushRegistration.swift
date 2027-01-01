@@ -72,8 +72,9 @@ struct PushRegistrationCallbackRecorder {
 
 #if canImport(FirebaseMessaging)
 struct FirebaseMessagingRegistrationClient: MessagingRegistrationClient {
+    /// Read where the SDK reads it, because Firebase may not be started.
     var isInstallationIdEnabled: Bool {
-        Messaging.messaging().isInstallationIdEnabled
+        (Bundle.main.object(forInfoDictionaryKey: "FirebaseMessagingInstallationIdEnabled") as? Bool) ?? false
     }
 
     func registrationToken() async throws -> String? {

@@ -696,12 +696,16 @@ nonisolated class UniPackFolder: UniPack {
     /// A line ends at LF, CRLF or a lone CR (T-05). The other Unicode line breaks (VT, FF, NEL,
     /// U+2028, U+2029) stay inside the line, as Android's and the web's line readers leave them.
     private static func lines(of text: String) -> [Substring] {
-        text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }
+        text.split(omittingEmptySubsequences: false, whereSeparator: isLineEnd)
+    }
+
+    static func isLineEnd(_ character: Character) -> Bool {
+        character == "\n" || character == "\r" || character == "\r\n"
     }
 
     /// Trimmed from both ends of every line. U+FEFF is included: two files joined into one leave a
     /// byte order mark at the start of a line, and Android and the web read that line.
-    private static let lineTrim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
+    static let lineTrim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
 
     /// Accepts one to six unsigned ASCII hexadecimal digits (E-02); rejects signs and other characters.
     private static func hexColor(_ token: String) -> Int? {

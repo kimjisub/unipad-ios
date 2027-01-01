@@ -60,10 +60,16 @@
             "name": "ImportResultDialogFlowTests"
           },
           {
+            "name": "MainPanelNarrowWindowTests"
+          },
+          {
             "name": "MultiTouchPlayUITests"
           },
           {
             "name": "PackDeletionUITests"
+          },
+          {
+            "name": "PackFoldersUITests"
           },
           {
             "name": "PlayChainLayoutTests"

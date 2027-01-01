@@ -43,3 +43,7 @@ INF-008 has neither a title nor a producer; `INF-008-B.zip` is the same file
 under another name, so the two import into folders that differ only in name.
 INF-001 is titled `Conformance Pack`. `testPacksWithoutATitleShowTheirFolderNames`
 checks that the list and the detail heading name the untitled packs by their folders.
+
+`VirtualMIDI.uni` and `PackLight.uni` are generated for `VirtualMidiPlayScreenUITests`.
+VirtualMIDI is an 8x8, 24-chain pack with the same silent sound on every pad and no lights.
+In PackLight, pressing the top-left pad lights the bottom-right pad once and never turns it off.

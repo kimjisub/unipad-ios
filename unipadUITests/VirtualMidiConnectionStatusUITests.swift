@@ -45,10 +45,10 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
 
     @discardableResult
     @MainActor private func openSelection(with name: String?, language: String = "en", extra: [String] = [],
-                               keepCountdown: Bool = false) throws -> Labels {
+                               keepCountdown: Bool = false, voiceOver: Bool = false) throws -> Labels {
         let labels = Labels(language)
         if keepCountdown, let name { try device.run("open \(name)") } else { try device.run("close") }
-        navigation = try VoiceOverNavigation(app: app)
+        if voiceOver { navigation = try VoiceOverNavigation(app: app) }
         app.launchArguments = UITestSupport.launchArguments(language: language, locale: language == "ko" ? "ko_KR" : "en_US")
             + ["-LaunchpadConnectMethod", "0"] + extra
         app.launch()
@@ -135,7 +135,7 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
 
     @MainActor func testUnknownModelOffersTheListWithoutApplyingUntilConfirmation() throws {
         for language in ["en", "ko"] {
-            let labels = try openSelection(with: "USB MIDI Device", language: language)
+            let labels = try openSelection(with: "USB MIDI Device", language: language, voiceOver: true)
             XCTAssertTrue(waitForStatus(containing: labels.unknown))
             let action = app.buttons["midi.status.action"]
             XCTAssertEqual(action.label, language == "ko" ? "기종 고르기" : "Choose model")

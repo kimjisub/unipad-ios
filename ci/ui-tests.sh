@@ -42,6 +42,8 @@ not_run=(
   -skip-testing:unipadUITests/NotificationRoundTripUITests
   # Needs a real sample pack installed and named in UNIPAD_LED_TIMING_VISUAL_PACK.
   -skip-testing:unipadUITests/LedAutoplayUITests
+  # Needs the unchanged real-pack archive named in UNIPAD_PRACTICE_ARCHIVE.
+  -skip-testing:unipadUITests/StepPracticeRealPackUITests
   # Downloads from the real store over the network; this script answers from fixtures.
   -skip-testing:unipadUITests/StoreDownloadTests/testDownloadingAStorePackInstallsIt
   # Requires the local demo Firebase emulators; see "Store download completion accounting".
@@ -58,6 +60,8 @@ if [[ ${UNIPAD_UI_TEST_DEVICE:-iphone} != ipad ]]; then
   -skip-testing:unipadUITests/WindowControlsBackButtonTests
   # Needs a resizable iPad window; use UNIPAD_UI_TEST_DEVICE=ipad on a rented iPad.
   -skip-testing:unipadUITests/MidiConnectionHelpTests/testStatusAndControlsStayWholeInANarrowAndShortIPadWindow
+  # Only an iPad window can be resized; use the iPad release command.
+  -skip-testing:unipadUITests/MainPanelNarrowWindowTests
   )
 fi
 
