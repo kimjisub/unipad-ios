@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import Testing
 @testable import unipad
 
@@ -59,16 +58,32 @@ struct MainPackPanelFactsTests {
         #expect(FileManagerExtensions.byteToShortSize(bytes) == expected)
     }
 
-    /// A 375pt iPad window leaves the narrow panel about 200pt for its tiles: three would be 62pt each.
+    /// A 375pt iPad window leaves the panel 307pt: three columns would be 62pt each. Every fact shows
+    /// without scrolling where that leaves the list two thirds, and a low window scrolls them.
     @Test(arguments: [
-        (3, CGFloat?(203), 2),
-        (3, CGFloat?(303), 2),
-        (3, CGFloat?(304), 3),
-        (3, CGFloat?(423), 3),
-        (2, CGFloat?(120), 2),
-        (3, CGFloat?.none, 3),
+        (CGFloat(307), CGFloat(975), 2, CGFloat(246)),
+        (CGFloat(407), CGFloat(975), 2, CGFloat(246)),
+        (CGFloat(408), CGFloat(975), 3, CGFloat(202)),
+        (CGFloat(307), CGFloat(690), 2, CGFloat(230)),
+        (CGFloat(307), CGFloat(400), 2, CGFloat(150)),
+        (CGFloat(307), CGFloat(240), 2, CGFloat(120)),
     ])
-    func narrowTilesDropAColumnBeforeTheySqueeze(preferred: Int, width: CGFloat?, expected: Int) {
-        #expect(MainPanelTiles<EmptyView>.columns(preferred, width: width, minimumTileWidth: 96) == expected)
+    func theNarrowPanelFitsEveryFactWhereTheWindowIsTall(width: CGFloat, screen: CGFloat, columns: Int, height: CGFloat) {
+        let layout = NarrowPackPanelLayout(panelWidth: width, screenHeight: screen, textScale: 1, hasLargeText: false)
+        #expect(layout.columns == columns)
+        #expect(layout.height == height)
+    }
+
+    @Test func largeTextKeepsTwoColumnsInTheNarrowPanel() {
+        let layout = NarrowPackPanelLayout(panelWidth: 520, screenHeight: 975, textScale: 1.2, hasLargeText: true)
+        #expect(layout.columns == 2)
+    }
+
+    /// The narrow panel gives the date a row under the other facts, so VoiceOver reads them in order.
+    @Test(arguments: [Int64(0), 3], [false, true])
+    func theDateIsTheLastFact(openCount: Int64, hasLed: Bool) {
+        let facts = MainPackPanel.facts(openCount: openCount, lastOpenedAt: openCount > 0 ? day : nil, hasLed: hasLed,
+                                        hasFileSize: true, createdAt: day)
+        #expect(facts.filter(\.isDate) == facts.suffix(1))
     }
 }

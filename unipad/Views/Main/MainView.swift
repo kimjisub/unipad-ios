@@ -352,7 +352,9 @@ struct MainView: View {
 
     @State private var showSearch = false
     @FocusState private var isSearchFocused: Bool
-    @ScaledMetric(relativeTo: .headline) private var narrowPanelHeight: CGFloat = 150
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// 100 at the default text size.
+    @ScaledMetric(relativeTo: .headline) private var textPercent: CGFloat = 100
 
     private var isLibraryEmpty: Bool {
         vm.loadedItems.isEmpty && !vm.isRefreshing && vm.searchQuery.isEmpty
@@ -367,17 +369,21 @@ struct MainView: View {
                 .padding(.leading, 8)
                 .padding(.trailing, layout.padding)
         } else if layout.isNarrow {
+            let sidePadding: CGFloat = 8
+            let panelLayout = NarrowPackPanelLayout(
+                panelWidth: size.width - layout.railWidth - sidePadding * 2, screenHeight: size.height,
+                textScale: textPercent / 100, hasLargeText: dynamicTypeSize >= .xxLarge)
             VStack(spacing: 8) {
                 listColumn(layout, bottomInset: 0)
-                panel(layout)
-                    .frame(height: min(narrowPanelHeight, size.height / 2))
+                panel(narrowLayout: panelLayout)
+                    .frame(height: panelLayout.height)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, sidePadding)
             .padding(.bottom, 8)
         } else {
             HStack(spacing: 8) {
                 listColumn(layout, bottomInset: bottomInset)
-                panel(layout)
+                panel(narrowLayout: nil)
                     .frame(width: layout.panelWidth)
                     .padding(.vertical, layout.padding)
                     // The keyboard covers the panel instead of squeezing it.
@@ -423,13 +429,13 @@ struct MainView: View {
 
     // MARK: - Panel
 
-    private func panel(_ layout: MainLayout) -> some View {
+    private func panel(narrowLayout: NarrowPackPanelLayout?) -> some View {
         let _ = vm.detailLoadVersion
         return Group {
             if let selected = vm.selectedItem {
                 MainPackPanel(
                     item: selected,
-                    isNarrow: layout.isNarrow,
+                    narrowLayout: narrowLayout,
                     onBookmarkToggle: { vm.toggleBookmark(selected) },
                     onDelete: { confirmDelete(selected) },
                     onMoveToFolder: { vm.folders.askWhereToMove([selected.id]) },
@@ -457,7 +463,7 @@ struct MainView: View {
                     themeName: vm.currentThemeName,
                     updateAvailable: vm.updateAvailable,
                     recentPacks: vm.recentPacks,
-                    isNarrow: layout.isNarrow,
+                    isNarrow: narrowLayout != nil,
                     onRecentPackClick: vm.selectRecentPack,
                     onUpdateClick: openAppStore
                 )

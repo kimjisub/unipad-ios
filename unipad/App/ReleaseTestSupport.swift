@@ -2,6 +2,7 @@
 import Foundation
 import AVFoundation
 import Security
+import SwiftData
 
 /// Compiled only in Debug or explicit release checks, never by a store/archive build.
 /// Every UI test gets its own library and database. Existing simulator packs are left intact.
@@ -331,6 +332,22 @@ nonisolated enum ReleaseTestSupport {
 
     /// Keep picker contents independent of earlier tests on a reused simulator.
     /// Only this explicit test namespace is cleared; user archives stay untouched.
+    /// Packs of a new library arrive now, and read "Today". A test of a full date asks for an older one,
+    /// in seconds since 1970.
+    @MainActor static func datePacks(in container: ModelContainer) {
+        let seconds = UserDefaults.standard.double(forKey: "UniPadReleasePackDate")
+        guard seconds > 0, let library = root?.appendingPathComponent("UniPack") else { return }
+        do {
+            let repository = UnipackRepository(modelContainer: container)
+            for folder in try FileManager.default.contentsOfDirectory(atPath: library.path) {
+                try repository.getOrCreate(id: folder).createdAt = Date(timeIntervalSince1970: seconds)
+            }
+            try container.mainContext.save()
+        } catch {
+            fatalError("Release test packs could not be dated: \(error)")
+        }
+    }
+
     private static func exposePickerArchive(in root: URL) throws {
         guard UserDefaults.standard.bool(forKey: "UniPadReleaseFile"), let token else { return }
         let fm = FileManager.default

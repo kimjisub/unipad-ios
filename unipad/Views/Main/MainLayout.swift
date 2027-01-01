@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Sizes of the home screen's columns, in points, for the width left inside the safe area.
 struct MainLayout: Equatable {
-    static let touchSize: CGFloat = 44
-    static let playButtonSize: CGFloat = 64
+    nonisolated static let touchSize: CGFloat = 44
+    nonisolated static let playButtonSize: CGFloat = 64
 
     /// The panel goes under the list instead of beside it.
     let isNarrow: Bool

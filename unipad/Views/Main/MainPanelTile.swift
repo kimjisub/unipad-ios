@@ -7,7 +7,11 @@ struct MainPanelTile: View {
     let value: String
     var identifier: String?
 
-    @ScaledMetric(relativeTo: .callout) private var height: CGFloat = 36
+    nonisolated static let height: CGFloat = 36
+    /// Between tiles.
+    nonisolated static let spacing: CGFloat = 8
+
+    @ScaledMetric(relativeTo: .callout) private var height: CGFloat = MainPanelTile.height
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// One line, so tiles of the same kind stay the same height; a second line only at the largest sizes.
@@ -27,7 +31,8 @@ struct MainPanelTile: View {
                 .accessibilityLabel(label)
                 .accessibilityValue(value)
                 .accessibilityIdentifier(identifier ?? "")
-            Spacer(minLength: 0)
+                // A spacer here would take another gap from the value.
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 10)
         .frame(minHeight: height, maxHeight: .infinity)
@@ -38,29 +43,12 @@ struct MainPanelTile: View {
 /// Lays tiles out in equal columns.
 struct MainPanelTiles<Content: View>: View {
     var columns = 2
-    /// Below this width a tile squeezes its value, so a column is dropped, down to two.
-    var minimumTileWidth: CGFloat?
     @ViewBuilder var content: Content
 
-    @State private var width: CGFloat?
-
-    nonisolated private static var spacing: CGFloat { 8 }
-
-    nonisolated static func columns(_ preferred: Int, width: CGFloat?, minimumTileWidth: CGFloat?) -> Int {
-        guard let width, let minimumTileWidth else { return preferred }
-        var count = preferred
-        while count > 2 && (width - spacing * CGFloat(count - 1)) / CGFloat(count) < minimumTileWidth {
-            count -= 1
-        }
-        return count
-    }
-
     var body: some View {
-        let count = Self.columns(columns, width: width, minimumTileWidth: minimumTileWidth)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: count),
-                  spacing: Self.spacing) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: MainPanelTile.spacing), count: columns),
+                  spacing: MainPanelTile.spacing) {
             content
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
