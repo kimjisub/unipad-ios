@@ -10,15 +10,17 @@ def summarize(tree, mapping, exit_code):
 
     def walk(node):
         if node.get("nodeType") == "Test Case":
-            identifier = node.get("nodeIdentifier", "")
-            # Xcode may prefix a bundle name, but never match a method by substring.
-            identifier = "/".join(identifier.split("/")[-2:])
-            observed.setdefault(identifier, []).append(node)
+            observed.setdefault(node.get("nodeIdentifier", ""), []).append(node)
         for child in node.get("children", []):
             walk(child)
 
     for node in tree.get("testNodes", []):
         walk(node)
+
+    def runs_of(name):
+        # Xcode may prefix a bundle name, but never match part of a suite or method name.
+        return [node for identifier, nodes in observed.items()
+                if f"/{identifier}".endswith(f"/{name}") for node in nodes]
 
     def outcomes(node):
         values = [node.get("result", "unknown")]
@@ -33,7 +35,7 @@ def summarize(tree, mapping, exit_code):
         d.get("deviceId") and d.get("osVersion") for d in tree["devices"])
     result = {}
     for rule, entry in mapping.items():
-        tests = [{"name": name, "runs": observed.get(name, [])} for name in entry["tests"]]
+        tests = [{"name": name, "runs": runs_of(name)} for name in entry["tests"]]
         values = [value for test in tests for run in test["runs"] for value in outcomes(run)]
         complete = bool(tests) and all(t["runs"] for t in tests)
         if not tests:
