@@ -10,6 +10,9 @@ import XCTest
 final class VirtualMidiPlayScreenUITests: XCTestCase {
     private let app = XCUIApplication()
     private var device: VirtualMidiDevice!
+    /// Where this test's messages start. Every test of a run shares one log, and an earlier
+    /// test's controller can end with lights on at notes this one never uses.
+    private var firstMessage = 0
     private var grid: XCUIElement { app.otherElements["playPadGrid"] }
 
     override func setUpWithError() throws {
@@ -29,8 +32,18 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testLaunchpadInputAndLightsReturnAfterUnpluggingDuringPlay() throws {
+        try checkInputAndLightsAfterUnplugging(deviceName: "Launchpad MK2", driverName: "Launchpad MK2")
+    }
+
+    @MainActor
+    func testProMK3InputAndLightsReturnAfterUnpluggingDuringPlay() throws {
+        try checkInputAndLightsAfterUnplugging(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3", archive: "VirtualMIDI")
+    }
+
+    @MainActor
+    private func checkInputAndLightsAfterUnplugging(deviceName: String, driverName: String, archive: String? = nil) throws {
         continueAfterFailure = false
-        let idle = try openPlayScreen(device: "Launchpad MK2", connectedAs: "Launchpad MK2", picture: "unplug")
+        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "unplug", archive: archive)
         let arrivals = device.folder.appendingPathComponent("arrivals")
         func received() throws -> [String] {
             try String(contentsOf: arrivals, encoding: .utf8).split(separator: "\n").map(String.init)
@@ -51,10 +64,10 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
             try expectReply("90 51 03", after: before)
             try device.run("close")
             XCTAssertThrowsError(try device.send(0x90, 81, 0), "input must be unavailable after endpoint removal")
-            waitForConnectionBannerToGo("MIDI disconnected: Launchpad MK2")
+            waitForConnectionBannerToGo("MIDI disconnected: \(driverName)")
             XCTAssertEqual(try waitForLitPads([], comparedWith: idle, picture: "unplug-\(cycle)-disconnected"), [])
             let reconnectStart = try received().count
-            try device.run("open Launchpad MK2")
+            try device.run("open \(deviceName)")
             // New initialization messages prove the app found the new destination.
             // Do not leave play, rescan manually, or relaunch to make it recover.
             let deadline = Date().addingTimeInterval(10)
@@ -62,7 +75,7 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.05)
             }
             XCTAssertGreaterThan(try received().count, reconnectStart, "the app never initialized the recreated endpoint")
-            waitForConnectionBannerToGo("MIDI connected: Launchpad MK2")
+            waitForConnectionBannerToGo("MIDI connected: \(driverName)")
             XCTAssertTrue(grid.exists)
             XCTAssertFalse(app.buttons["gearshape"].exists, "the app left play during reconnect")
             let beforePress = try received().count
@@ -73,6 +86,31 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
             try device.send(0x90, 82, 0)
             XCTAssertEqual(try waitForLitPads([], comparedWith: idle, picture: "unplug-\(cycle)-reconnected-released"), [])
             try expectReply("90 52 00", after: beforeRelease)
+        }
+    }
+
+    /// A pack can leave a pad lit after its press. Only the full redraw sends that light to a
+    /// reconnected controller; the top row and the chain buttons are also sent on their own.
+    @MainActor
+    func testProMK3PackLightReturnsAfterUnpluggingDuringPlay() throws {
+        continueAfterFailure = false
+        let driverName = "Launchpad Pro MK3"
+        _ = try openPlayScreen(device: "LPProMK3 MIDI", connectedAs: driverName, picture: "pack-light",
+                               archive: "PackLight", packTitle: "Pack Light")
+        try device.send(0x90, 81, 100)
+        try device.send(0x90, 81, 0)
+        let lights = try settledDeviceLights()
+        XCTAssertTrue(lights.contains("90 12 05"), "the pack did not leave the bottom-right pad lit: \(lights)")
+        UITestSupport.attachScreenshot("pack-light-1-lit", to: self)
+        for cycle in 1...2 {
+            try device.run("close")
+            waitForConnectionBannerToGo("MIDI disconnected: \(driverName)")
+            let reconnectStart = try deviceMessages().count
+            try device.run("open LPProMK3 MIDI")
+            waitForConnectionBannerToGo("MIDI connected: \(driverName)")
+            UITestSupport.attachScreenshot("pack-light-2-reconnected-\(cycle)", to: self)
+            XCTAssertEqual(try settledDeviceLights(from: reconnectStart), lights,
+                           "the reconnected controller does not show the lights it had")
         }
     }
 
@@ -87,7 +125,21 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testLaunchpadInputAndLightsReturnAfterHome() throws {
-        let idle = try openPlayScreen(device: "Launchpad MK2", connectedAs: "Launchpad MK2", picture: "home-return")
+        try checkInputAndLightsAfterHome(deviceName: "Launchpad MK2", driverName: "Launchpad MK2")
+    }
+
+    @MainActor
+    func testProMK3InputAndLightsReturnAfterHome() throws {
+        try checkInputAndLightsAfterHome(deviceName: "LPProMK3 MIDI", driverName: "Launchpad Pro MK3", archive: "VirtualMIDI")
+    }
+
+    @MainActor
+    private func checkInputAndLightsAfterHome(deviceName: String, driverName: String, archive: String? = nil) throws {
+        let idle = try openPlayScreen(device: deviceName, connectedAs: driverName, picture: "home-return", archive: archive)
+        let arrivalsURL = device.folder.appendingPathComponent("arrivals")
+        // The top row and the selected chain; leaving the app ends every pad light.
+        let lights = try settledDeviceLights()
+        XCTAssertFalse(lights.isEmpty, "the play screen lit nothing on the controller")
         for (step, note) in [UInt32(81), 82, 83].enumerated() {
             if step > 0 {
                 XCUIDevice.shared.press(.home)
@@ -96,11 +148,13 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
                 }, object: app)
                 XCTAssertEqual(XCTWaiter().wait(for: [background], timeout: 10), .completed)
                 UITestSupport.attachScreenshot("home-return-\(step)-home", to: self)
+                XCTAssertEqual(try settledDeviceLights(), [], "leaving the app left lights on the controller")
                 app.activate()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
                 XCTAssertTrue(grid.waitForExistence(timeout: 10))
+                waitForConnectionBannerToGo("MIDI connected: \(driverName)")
+                XCTAssertEqual(try settledDeviceLights(), lights, "the controller's lights did not come back with the app")
             }
-            let arrivalsURL = device.folder.appendingPathComponent("arrivals")
             let previous = try String(contentsOf: arrivalsURL, encoding: .utf8).split(separator: "\n").count
             try device.send(0x90, note, 100)
             XCTAssertEqual(try waitForLitPads(["1,\(step + 1)"], comparedWith: idle, picture: "home-return-\(step)-pressed"),
@@ -127,7 +181,7 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
 
     @MainActor
     func testLaunchpadProMK3SecondPortPressesReleasesAndSelectsAChain() throws {
-        let idle = try openPlayScreen(device: "LPProMK3 MIDI", connectedAs: "Launchpad Pro MK3", picture: "pro-mk3")
+        let idle = try openPlayScreen(device: "LPProMK3 MIDI", connectedAs: "Launchpad Pro MK3", picture: "pro-mk3", archive: "VirtualMIDI")
         try device.send(0x90, 81, 100, port: 1)
         XCTAssertEqual(try waitForLitPads(["1,1"], comparedWith: idle, picture: "pro-mk3-1-note-on"), ["1,1"],
                        "a note on from the second port did not press the top-left pad")
@@ -225,6 +279,7 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
         device name: String, additionalDevices: [String] = [], connectedAs driver: String, picture: String,
         archive: String? = nil, packTitle: String = "Virtual MIDI"
     ) throws -> PadPixels {
+        firstMessage = try deviceMessages().count
         try device.run("open \(name)")
         for name in additionalDevices { try device.run("add \(name)") }
         if let archive {
@@ -255,6 +310,32 @@ final class VirtualMidiPlayScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["line.3.horizontal"].waitForExistence(timeout: 15), "the play screen did not get ready")
         XCTAssertTrue(UITestSupport.waitForHiddenWindowsPillToGo(timeout: 30), "the system pill stayed over the pads")
         return try PadPixels.settled(grid)
+    }
+
+    private func deviceMessages() throws -> [String] {
+        try String(contentsOf: device.folder.appendingPathComponent("arrivals"), encoding: .utf8)
+            .split(separator: "\n").map(String.init)
+    }
+
+    /// The lights the controller shows once messages stop arriving, as "status note color". Later
+    /// messages replace earlier ones, so a light that was cleared and not sent again is missing.
+    /// Counts from this test's first message, or from `start`.
+    private func settledDeviceLights(from start: Int? = nil) throws -> Set<String> {
+        let deadline = Date().addingTimeInterval(10)
+        var messages = try deviceMessages()
+        var lastArrival = Date()
+        while Date().timeIntervalSince(lastArrival) < 1 && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.1)
+            let latest = try deviceMessages()
+            if latest.count != messages.count { lastArrival = Date() }
+            messages = latest
+        }
+        var colors: [String: String] = [:]
+        // Mode messages are logged too; lights are notes and control changes.
+        for message in messages.dropFirst(start ?? firstMessage) where message.hasPrefix("9") || message.hasPrefix("B") {
+            colors[String(message.prefix(5))] = String(message.suffix(2))
+        }
+        return Set(colors.filter { $0.value != "00" }.map { "\($0.key) \($0.value)" })
     }
 
     /// Pads lit now, as "row,column" from 1, with a picture of the whole screen.
