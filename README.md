@@ -114,24 +114,28 @@ it waits instead for the runner's load average to stay 20% below its peak for 30
 seconds. Reaching either limit does not fail the job. The step's first line says
 how long it waited and why it ended (settled, or which limit), with the poster
 processes' CPU and the runner's load average for comparison. Its second line
-names the five busiest simulator processes at that moment. `settle.log` in the
-job's results holds every sample.
+names the five busiest simulator processes at that moment. When the job does not
+succeed, `settle.log` in its results holds every sample.
 
 Each job keeps its build's compilation results between runs in the GitHub Actions
 cache (`COMPILATION_CACHE_ENABLE_CACHING`) under its own key, so sources whose
 inputs did not change, mostly the Swift packages, are not compiled again. Each
-cache is capped at 1.5 GB. The same checks also run after changes are merged
-into `main`.
+cache is capped at 1.5 GB. The unit test job saves its cache right after the
+build, before the simulator boots, because a runner can stall once the simulator
+runs. The same checks also run after changes are merged into `main`.
 
 The jobs need no repository secrets or signing credentials. Each replaces the
 Firebase plist only in its disposable checkout with clearly fake values from
 `ci/firebase_fixture.py`; the existing unit-test runtime uses local Firebase
 stubs. App configuration, version, and behavior in normal builds are unchanged.
-Logs and the test result bundle are available for seven days in the run's
-`ios-check-results` (unit tests) and `ios-release-build-results` (Release build)
-artifacts. This workflow does not upload to a store. Branch protection requires
-named checks: add **Release build and tool tests** next to **Build and unit
-tests** so the Release build stays required.
+When the unit test job fails or is cancelled, its logs and test result bundle are
+available for seven days in the run's `ios-check-results` artifact. A successful
+job uploads none, so that an upload cannot run it out of time after its tests
+passed; its log keeps the summary of the results. The Release build's log is
+always in `ios-release-build-results`, also for seven days. This workflow does
+not upload to a store. Branch protection requires named checks: add **Release
+build and tool tests** next to **Build and unit tests** so the Release build
+stays required.
 
 ## UI tests
 

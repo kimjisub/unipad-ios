@@ -85,6 +85,16 @@ jobs:
             COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_LIMIT_SIZE=1500M \
             2>&1 | tee "$RUNNER_TEMP/unit-tests-build.log"
 
+      # Saved before the simulator boots: runners can stall once it runs, and a save stuck after
+      # passing tests used up the job's time. The tests run without building, so nothing is added
+      # to the cache later.
+      - name: Save compilation cache
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+          key: ios-test-compilation-cache-${{ env.DEVELOPER_DIR }}-${{ github.sha }}
+
       - name: Boot the simulator and wait for it to settle
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
@@ -107,13 +117,6 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/UnitTests.xcresult" \
             2>&1 | tee "$RUNNER_TEMP/unit-tests.log"
 
-      - name: Save compilation cache
-        if: always()
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
-          key: ios-test-compilation-cache-${{ env.DEVELOPER_DIR }}-${{ github.sha }}
-
       - name: Summarize unit test results
         if: always()
         run: |
@@ -123,8 +126,10 @@ jobs:
               | tee "$RUNNER_TEMP/test-summary.json"
           fi
 
+      # Only for a job that did not succeed (cancelled() includes the time limit): an upload after
+      # passing tests could still run the job out of time.
       - name: Save build and test evidence
-        if: always()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ios-check-results
