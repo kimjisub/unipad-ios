@@ -4,7 +4,9 @@ A simulator booting in the background slows every xcodebuild started meanwhile:
 dependency resolution waited minutes for its first output and the Release build
 took up to three times longer. So the simulator boots only after the unit tests
 are built, and the tests start, without building again, once its first-boot work
-has settled. The Release build and the tool tests need no simulator and run in
+has settled. A runner can also stall at any time after the simulator boots, so the
+compilation cache is saved before that and a successful job uploads nothing after
+its tests. The Release build and the tool tests need no simulator and run in
 their own job, so they do not spend the unit test job's time.
 """
 from pathlib import Path
@@ -15,6 +17,9 @@ WORKFLOW = Path(__file__).resolve().parents[1] / '.github/workflows/ios-checks.y
 BUILD_STEP = '- name: Build unit tests'
 SETTLE_STEP = '- name: Boot the simulator and wait for it to settle'
 UNIT_STEP = '- name: Run unit tests without UI tests'
+CACHE_STEP = '- name: Save compilation cache'
+SUMMARY_STEP = '- name: Summarize unit test results'
+EVIDENCE_STEP = '- name: Save build and test evidence'
 BOOT = re.compile(r'simctl\s+boot|simulator_settle\.py|xcodebuild test ')
 
 
@@ -81,6 +86,21 @@ class SimulatorBootWorkflowTests(unittest.TestCase):
             self.assertIn('-derivedDataPath "$RUNNER_TEMP/DerivedData"', command)
             self.assertIn('COMPILATION_CACHE_ENABLE_CACHING=YES', command)
             self.assertIn('COMPILATION_CACHE_LIMIT_SIZE=', command)
+
+    def test_compilation_cache_is_saved_between_the_build_and_the_simulator_boot(self):
+        unit, _ = self.jobs()
+        names = re.findall(r'^      (- name: .+)$', unit, re.MULTILINE)
+        self.assertEqual(names.count(CACHE_STEP), 1)
+        build = names.index(BUILD_STEP)
+        self.assertEqual(names[build:build + 3], [BUILD_STEP, CACHE_STEP, SETTLE_STEP])
+
+    def test_a_successful_unit_test_job_only_summarizes_after_its_tests(self):
+        unit, _ = self.jobs()
+        names = re.findall(r'^      (- name: .+)$', unit, re.MULTILINE)
+        self.assertEqual(names[names.index(UNIT_STEP) + 1:], [SUMMARY_STEP, EVIDENCE_STEP])
+        self.assertIn('\n        if: always()\n', self.step(SUMMARY_STEP))
+        # cancelled() covers the job's time limit, which failure() alone does not.
+        self.assertIn('\n        if: failure() || cancelled()\n', self.step(EVIDENCE_STEP))
 
     def test_release_build_and_tool_tests_run_beside_the_unit_tests(self):
         unit, release = self.jobs()
