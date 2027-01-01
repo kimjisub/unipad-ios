@@ -143,6 +143,8 @@ final class VirtualMidiConnectionStatusUITests: XCTestCase {
             try chooseModelAndCheckVoiceOverFocus(action, language: language)
             XCTAssertTrue(UITestSupport.isFullyVisible(app.buttons["Launchpad S"].firstMatch, in: app),
                           "choosing a model returns to the first card before moving screen-reader focus")
+            XCTAssertGreaterThan(app.buttons["Launchpad S"].firstMatch.frame.minY, app.scrollViews["midi.models"].frame.minY + 8,
+                                 "the outline around the list must not cross the first row")
             UITestSupport.attachScreenshot("\(language)-choose-model", to: self)
             app.buttons["Launchpad MK2"].firstMatch.tap()
             XCTAssertTrue(status.label.contains(labels.unknown), "pending selection does not apply the driver")

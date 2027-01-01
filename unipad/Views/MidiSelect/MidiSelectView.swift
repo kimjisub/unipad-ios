@@ -26,6 +26,8 @@ struct MidiSelectView: View {
     private var status: MidiConnectionStatus { MidiConnectionStatus(midiManager.connectionReport, now: Date()) }
     @State private var midiListener = MidiSelectListener()
 
+    private static let modelListID = "midi.models.list"
+
     private let midiDevices: [MidiDevice] = [
         MidiDevice(id: 0, name: String(localized: "midi_lp_s"), icon: .asset("midi_lp_s"), makeDriver: { LaunchpadSDriver() }),
         MidiDevice(id: 1, name: String(localized: "midi_lp_mk2"), icon: .asset("midi_lp_mk2"), makeDriver: { LaunchpadMK2Driver() }),
@@ -320,10 +322,10 @@ struct MidiSelectView: View {
                             highlightingModels = false
                             pendingModelFocusRequest = nil
                         }
-                        .id(device.id)
                     }
                 }
                 .padding(16)
+                .id(Self.modelListID)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
@@ -333,8 +335,8 @@ struct MidiSelectView: View {
             }
             .accessibilityIdentifier("midi.models")
             .onChange(of: modelSelectionRequest) { _, _ in
-                guard let first = midiDevices.first?.id else { return }
-                proxy.scrollTo(first, anchor: .top)
+                // The whole list, so the outline keeps the space around the first row.
+                proxy.scrollTo(Self.modelListID, anchor: .top)
             }
         }
     }
