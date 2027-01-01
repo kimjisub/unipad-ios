@@ -402,9 +402,9 @@ struct MidiStatusIcon: View {
                         .frame(width: 13, height: 13)
                         .foregroundStyle(AppColors.darkSurface, AppColors.orange)
                         // The ring separates the badge from the cable behind it.
-                        .padding(1.5)
+                        .padding(2)
                         .background(AppColors.darkSurface, in: Circle())
-                        .offset(x: 6, y: 8)
+                        .offset(x: 5, y: 9)
                 }
             }
             .accessibilityHidden(true)

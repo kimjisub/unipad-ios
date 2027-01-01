@@ -38,15 +38,18 @@ struct MidiConnectionHelpTests {
         let renderer = ImageRenderer(content: MidiStatusIcon(status: status, color: AppColors.orange)
             .frame(width: canvas.width, height: canvas.height)
             .background(AppColors.darkSurface))
-        renderer.scale = 1
+        // The pixels of an iPhone screen, so the symbols land where they do in the app.
+        let scale: CGFloat = 3
+        renderer.scale = scale
         let icon = try #require(renderer.cgImage)
         var pixel = [UInt8](repeating: 0, count: 4)
         let context = try #require(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
                                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         // Bitmap contexts start at the bottom left.
-        context.draw(icon, in: CGRect(x: -(canvas.width / 2 + x), y: -(canvas.height / 2 - y - 1),
-                                      width: canvas.width, height: canvas.height))
+        context.draw(icon, in: CGRect(x: -((canvas.width / 2 + x) * scale).rounded(),
+                                      y: -((canvas.height / 2 - y) * scale - 1).rounded(),
+                                      width: canvas.width * scale, height: canvas.height * scale))
         return pixel.prefix(3).map(Int.init)
     }
 
@@ -60,8 +63,13 @@ struct MidiConnectionHelpTests {
     @MainActor @Test(arguments: [MidiConnectionStatus.openFailed(device: "LPX MIDI"), .unknownModel(device: "USB MIDI Device")])
     func attentionIconHasAnOrangeBadge(_ status: MidiConnectionStatus) throws {
         for x: CGFloat in [2, 9] {
-            let drawn = try Self.iconColor(status, x: x, y: 8)
+            let drawn = try Self.iconColor(status, x: x, y: 9)
             #expect(Self.matches(drawn, AppColors.orange), "\(x) points right of the cable: \(drawn)")
+        }
+        // The end of the cable's lead, left of the disc.
+        for (x, y) in [(-1, 12), (-1, 13), (-0.5, 13)] as [(CGFloat, CGFloat)] {
+            let tail = try Self.iconColor(status, x: x, y: y)
+            #expect(Self.matches(tail, AppColors.darkSurface), "a piece of the cable shows at \(x), \(y): \(tail)")
         }
     }
 
