@@ -404,12 +404,12 @@ struct UsageAnalyticsTests {
         #expect(FirebaseManager.shared.analytics is AnalyticsServiceStub)
     }
 
-    /// Collection stays on by default but is never forced on in code, so a persisted
-    /// `setAnalyticsCollectionEnabled(false)` or `FIREBASE_ANALYTICS_COLLECTION_DEACTIVATED` still wins.
-    /// Advertising consent and ad identifiers are off.
+    /// Nothing is collected until the app turns it on (`DataCollectionController`). Advertising
+    /// consent and ad identifiers are off.
     @Test func infoPlistKeepsAdvertisingSignalsOff() {
         let info = Bundle.main.infoDictionary ?? [:]
-        #expect(info["FIREBASE_ANALYTICS_COLLECTION_ENABLED"] as? Bool == true)
+        #expect(info["FIREBASE_ANALYTICS_COLLECTION_ENABLED"] as? Bool == false)
+        #expect(info["FirebaseMessagingAutoInitEnabled"] as? Bool == false)
         #expect(info["FIREBASE_ANALYTICS_COLLECTION_DEACTIVATED"] == nil)
         #expect(info["GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE"] as? Bool == true)
         #expect(info["GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE"] as? Bool == false)

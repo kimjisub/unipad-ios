@@ -36,7 +36,6 @@ protocol AnalyticsServiceProtocol: Sendable {
 
 /// Protocol for Firebase Crashlytics.
 protocol CrashlyticsServiceProtocol: Sendable {
-    func setCrashlyticsCollectionEnabled(_ enabled: Bool)
     func log(_ message: String)
     func record(_ error: Error)
     /// Sets a key on every report from now on. A nil value removes the key.
@@ -202,10 +201,6 @@ final class AnalyticsServiceStub: AnalyticsServiceProtocol {
 }
 
 final class CrashlyticsServiceStub: CrashlyticsServiceProtocol {
-    func setCrashlyticsCollectionEnabled(_ enabled: Bool) {
-        _ = enabled
-    }
-
     func log(_ message: String) {
         _ = message
     }
@@ -230,12 +225,18 @@ final class RemoteConfigServiceStub: RemoteConfigServiceProtocol {
 
 #if canImport(FirebaseAnalytics)
 final class AnalyticsServiceLive: AnalyticsServiceProtocol, @unchecked Sendable {
+    private let gate: DataCollectionGate
+
+    init(gate: DataCollectionGate) {
+        self.gate = gate
+    }
+
     func logEvent(name: String, parameters: [String: Any]?) {
-        Analytics.logEvent(name, parameters: parameters)
+        gate.run { Analytics.logEvent(name, parameters: parameters) }
     }
 
     func setUserProperty(value: String?, forName name: String) {
-        Analytics.setUserProperty(value, forName: name)
+        gate.run { Analytics.setUserProperty(value, forName: name) }
     }
 }
 #endif
@@ -243,37 +244,45 @@ final class AnalyticsServiceLive: AnalyticsServiceProtocol, @unchecked Sendable 
 #if canImport(FirebaseMessaging)
 final class MessagingServiceLive: FCMServiceProtocol, @unchecked Sendable {
     private let registrationClient = FirebaseMessagingRegistrationClient()
+    private let gate: DataCollectionGate
+
+    init(gate: DataCollectionGate) {
+        self.gate = gate
+    }
 
     var usesInstallationID: Bool {
         registrationClient.isInstallationIdEnabled
     }
 
     func register() async throws -> PushRegistration {
-        try await PushRegistrar(client: registrationClient).register()
+        guard gate.isOpen else { throw PushRegistrationError.unavailable }
+        return try await PushRegistrar(client: registrationClient).register()
     }
 }
 #endif
 
 #if canImport(FirebaseCrashlytics)
 final class CrashlyticsServiceLive: CrashlyticsServiceProtocol, @unchecked Sendable {
-    func setCrashlyticsCollectionEnabled(_ enabled: Bool) {
-        Crashlytics.crashlytics().setCrashlyticsCollectionEnabled(enabled)
+    private let gate: DataCollectionGate
+
+    init(gate: DataCollectionGate) {
+        self.gate = gate
     }
 
     func log(_ message: String) {
-        Crashlytics.crashlytics().log(message)
+        gate.run { Crashlytics.crashlytics().log(message) }
     }
 
     func record(_ error: Error) {
-        Crashlytics.crashlytics().record(error: error)
+        gate.run { Crashlytics.crashlytics().record(error: error) }
     }
 
     func setCustomValue(_ value: String?, forKey key: String) {
-        Crashlytics.crashlytics().setCustomValue(value, forKey: key)
+        gate.run { Crashlytics.crashlytics().setCustomValue(value, forKey: key) }
     }
 
     func didCrashDuringPreviousExecution() -> Bool {
-        Crashlytics.crashlytics().didCrashDuringPreviousExecution()
+        gate.isOpen && Crashlytics.crashlytics().didCrashDuringPreviousExecution()
     }
 }
 #endif
@@ -293,32 +302,36 @@ protocol RemoteConfigClient {
 
 final class RemoteConfigServiceLive: RemoteConfigServiceProtocol, @unchecked Sendable {
     private let client: RemoteConfigClient
+    private let gate: DataCollectionGate
     private var isConfigured = false
     private var isRefreshing = false
     private var isConfirmed = false
 
-    init(client: RemoteConfigClient) {
+    /// A fetch makes an installation ID, so there is none unless `gate` is open.
+    init(client: RemoteConfigClient, gate: DataCollectionGate) {
         self.client = client
+        self.gate = gate
     }
 
     func configureForAppLaunch() async {
+        guard gate.isOpen else { return }
         client.configure()
         isConfigured = true
         await refresh()
     }
 
     func refresh() async {
-        guard isConfigured, !isRefreshing else { return }
+        guard gate.isOpen, isConfigured, !isRefreshing else { return }
         isRefreshing = true
         isConfirmed = false
         isConfirmed = (try? await client.fetchAndActivate()) ?? false
         isRefreshing = false
     }
 
-    func getString(_ key: String) -> String { client.string(key) }
+    func getString(_ key: String) -> String { gate.isOpen ? client.string(key) : "" }
 
     func receivedSwitch(_ key: String) -> ReceivedSwitch? {
-        guard isConfirmed, let isOn = client.serverBool(key), let receivedAt = client.lastSuccessfulFetch else { return nil }
+        guard gate.isOpen, isConfirmed, let isOn = client.serverBool(key), let receivedAt = client.lastSuccessfulFetch else { return nil }
         return ReceivedSwitch(isOn: isOn, receivedAt: receivedAt)
     }
 }
@@ -416,8 +429,11 @@ final class FirebaseManager: ObservableObject {
     let analytics: AnalyticsServiceProtocol
     let crashlytics: CrashlyticsServiceProtocol
     let remoteConfig: RemoteConfigServiceProtocol
+    /// Every live service above sends through this.
+    let gate: DataCollectionGate
 
     private init() {
+        gate = DataCollectionGate(FirebaseRuntime.isLocalOnly ? .open : .waiting)
 #if DEBUG || UNIPAD_RELEASE_TESTS
         self.firestore = ReleaseTestSupport.root != nil ? ReleaseStore() : RealtimeDatabaseService()
 #else
@@ -431,34 +447,36 @@ final class FirebaseManager: ObservableObject {
             return
         }
 #if canImport(FirebaseMessaging)
-        self.messaging = MessagingServiceLive()
+        self.messaging = MessagingServiceLive(gate: gate)
 #else
         self.messaging = FCMServiceStub()
 #endif
 #if canImport(FirebaseAnalytics)
-        self.analytics = AnalyticsServiceLive()
+        self.analytics = AnalyticsServiceLive(gate: gate)
 #else
         self.analytics = AnalyticsServiceStub()
 #endif
 #if canImport(FirebaseCrashlytics)
-        self.crashlytics = CrashlyticsServiceLive()
+        self.crashlytics = CrashlyticsServiceLive(gate: gate)
 #else
         self.crashlytics = CrashlyticsServiceStub()
 #endif
 #if canImport(FirebaseRemoteConfig)
-        self.remoteConfig = RemoteConfigServiceLive(client: FirebaseRemoteConfigClient())
+        self.remoteConfig = RemoteConfigServiceLive(client: FirebaseRemoteConfigClient(), gate: gate)
 #else
         self.remoteConfig = RemoteConfigServiceStub()
 #endif
     }
 
+    /// Runs once this launch may send, before anything else the app recorded meanwhile.
     func configureOnAppLaunch() {
-        analytics.setUserProperty(value: "ios", forName: "platform")
-        crashlytics.setCrashlyticsCollectionEnabled(true)
-        crashlytics.log("Firebase app launch configured")
-        MetricKitExitSubscriber.start(reportingTo: crashlytics)
-        Task { [remoteConfig] in
-            await remoteConfig.configureForAppLaunch()
+        gate.run { [self] in
+            analytics.setUserProperty(value: "ios", forName: "platform")
+            crashlytics.log("Firebase app launch configured")
+            MetricKitExitSubscriber.start(reportingTo: crashlytics)
+            Task { [remoteConfig] in
+                await remoteConfig.configureForAppLaunch()
+            }
         }
     }
 

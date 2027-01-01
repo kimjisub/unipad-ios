@@ -14,6 +14,8 @@ import UserNotifications
 #if canImport(UIKit) && canImport(FirebaseCore)
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    private var dataCollection: DataCollectionController?
+
     func application(
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
@@ -25,30 +27,32 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        guard !FirebaseRuntime.isLocalOnly else {
-            configureServices()
-            return true
+        let manager = FirebaseManager.shared
+        manager.configureOnAppLaunch()
+        manager.gate.run {
+            ReviewRequestCoordinator.shared.appLaunched(
+                afterCrash: manager.crashlytics.didCrashDuringPreviousExecution()
+            )
         }
-        FirebaseApp.configure()
-        configureServices()
+        guard !FirebaseRuntime.isLocalOnly else { return true }
 #if canImport(FirebaseMessaging) && canImport(UserNotifications)
-        UNUserNotificationCenter.current().delegate = self
-        Messaging.messaging().delegate = self
-        application.registerForRemoteNotifications()
+        manager.gate.run {
+            UNUserNotificationCenter.current().delegate = self
+            Messaging.messaging().delegate = self
+            application.registerForRemoteNotifications()
+        }
 #endif
+        dataCollection = .live(gate: manager.gate)
+        dataCollection?.launch()
         return true
-    }
-
-    private func configureServices() {
-        FirebaseManager.shared.configureOnAppLaunch()
-        ReviewRequestCoordinator.shared.appLaunched(
-            afterCrash: FirebaseManager.shared.crashlytics.didCrashDuringPreviousExecution()
-        )
     }
 
 #if canImport(FirebaseMessaging)
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        guard FirebaseManager.shared.gate.isOpen else { return }
         Messaging.messaging().apnsToken = deviceToken
+        // Only now: turned on without the device token, it would ask for a registration at once.
+        Messaging.messaging().isAutoInitEnabled = true
     }
 #endif
 }

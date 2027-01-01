@@ -14,6 +14,13 @@ struct ModelStoreOpenResult {
 enum ModelContainerFactory {
     static var schema: Schema { Schema(versionedSchema: UnipadSchemaV1.self) }
 
+    /// Whether the app already ran on this device: every version keeps this store. Read before the
+    /// first `make` creates it.
+    static let hadStoreBeforeLaunch: Bool = {
+        let url = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false).url
+        return FileManager.default.fileExists(atPath: url.path)
+    }()
+
     /// Opens the on-disk store (the default store when `storeURL` is nil) through `UnipadMigrationPlan`.
     ///
     /// If that fails it returns an in-memory container together with the error rather than throwing:
@@ -21,6 +28,7 @@ enum ModelContainerFactory {
     /// UniPack in Documents. The store file is never deleted, moved, or rewritten here, so a later
     /// build that can open it still finds the user's data.
     static func make(storeURL: URL? = nil) -> ModelStoreOpenResult {
+        _ = hadStoreBeforeLaunch
         do {
             return ModelStoreOpenResult(container: try openPersistent(storeURL: storeURL), persistentStoreError: nil)
         } catch {
