@@ -232,6 +232,51 @@ final class PackFoldersUITests: XCTestCase {
         expectTitle("Weekend practice")
     }
 
+    /// VoiceOver says whether packs are being chosen only by "selected" on the button. Its check mark
+    /// icon carries that trait of its own, which must not reach the button.
+    @MainActor
+    func testChooseButtonIsSelectedOnlyWhileChoosing() throws {
+        let choose = button("main.folder.choose")
+        XCTAssertTrue(choose.waitForExistence(timeout: 10), "no Select packs button")
+        expectChoosing(false, "before choosing")
+        tap(choose, "Select packs")
+        expectChoosing(true, "while choosing")
+        tap(choose, "Select packs")
+        expectChoosing(false, "after choosing")
+
+        // Cancel ends it too.
+        tap(choose, "Select packs")
+        expectChoosing(true, "choosing again")
+        tap(button("main.choice.cancel"), "Cancel")
+        expectChoosing(false, "after Cancel")
+    }
+
+    /// The same icon in a pack's own menu, where nothing can be chosen yet.
+    @MainActor
+    func testChooseInThePackMenuIsNotSelected() throws {
+        tapInList(row("Warm Up"), "Warm Up")
+        tap(button("main.pack.more"), "the pack's menu")
+        let choose = button("main.pack.choose")
+        XCTAssertTrue(choose.waitForExistence(timeout: 10), "no Select packs in the menu")
+        UITestSupport.attachScreenshot("pack-menu", to: self)
+        XCTAssertEqual(choose.label, "Select packs")
+        XCTAssertFalse(choose.isSelected, "Select packs reads as selected")
+        tap(choose, "Select packs")
+        expectChoosing(true, "chosen from the menu")
+    }
+
+    @MainActor
+    private func expectChoosing(_ isChoosing: Bool, _ step: String) {
+        let bar = app.staticTexts["main.choice.count"]
+        XCTAssertTrue(isChoosing ? bar.waitForExistence(timeout: 5) : bar.waitForNonExistence(timeout: 5),
+                      "\(step): the choosing bar is wrong")
+        UITestSupport.attachScreenshot("choose-button-\(step)", to: self)
+        let choose = button("main.folder.choose")
+        XCTAssertEqual(choose.label, "Select packs", step)
+        XCTAssertEqual(choose.isSelected, isChoosing, "\(step): Select packs reads as selected: \(choose.isSelected)")
+        expectTouchable(["main.folder.choose"])
+    }
+
     @MainActor
     func testDeletedFolderComesBackWithUndo() throws {
         openFolders()
