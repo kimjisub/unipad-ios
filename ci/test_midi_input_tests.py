@@ -16,9 +16,13 @@ class MidiInputRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=os.environ.get('UNIPAD_TEST_TMPDIR')) as directory:
             folder = Path(directory)
             env = self.fake_tools(folder, exit_code, summary)
+            if any('VirtualMidiConnectionStatusUITests' in name for name in selections):
+                env['REQUIRE_HOST_KEYS'] = '1'
             result = subprocess.run(['zsh', 'ci/midi-input-tests.sh', 'leased-device',
                                      str(folder / 'dd'), str(folder / 'results'), *selections],
                                     cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
+            if result.returncode and (folder / 'results/midi-input-tests.log').exists():
+                result.stderr += (folder / 'results/midi-input-tests.log').read_text()
             args = json.loads((folder / 'args').read_text()) if (folder / 'args').exists() else []
             spawns = (folder / 'spawns').read_text().splitlines() if (folder / 'spawns').exists() else []
             return result, args, spawns
@@ -33,16 +37,22 @@ if sys.argv[1] == '--sdk':
     pathlib.Path(sys.argv[sys.argv.index('-o') + 1]).touch()
 elif sys.argv[1:5] == ['xcresulttool', 'get', 'test-results', 'summary']:
     print(os.environ['SUMMARY'])
+elif sys.argv[1:3] == ['simctl', 'spawn'] and sys.argv[4:6] == ['log', 'show']:
+    pass
 else:
     with open(os.environ['SPAWNS'], 'a') as f: f.write('spawn\\n')
     print('ready: pid=%d' % os.getpid(), flush=True)
     time.sleep(15)
 ''',
             'codesign': '#!/bin/sh\nexit 0\n',
+            'axe': '#!/bin/sh\nexit 0\n',
             'xcodebuild': '''#!/usr/bin/env python3
 import json, os, pathlib, sys
 pathlib.Path(os.environ['ARGS']).write_text(json.dumps(sys.argv[1:]))
 assert pathlib.Path(os.environ['TEST_RUNNER_UNIPAD_VIRTUAL_MIDI_DIR']).is_dir()
+if os.environ.get('REQUIRE_HOST_KEYS') == '1':
+    keys = os.environ.get('TEST_RUNNER_HOST_KEYS_DIR')
+    assert keys and (pathlib.Path(keys) / 'key-arrival-probe.dylib').is_file(), 'VoiceOver activation bridge missing'
 if 'HOLD' in os.environ:
     import time
     pathlib.Path(os.environ['HOLD']).touch()
@@ -99,6 +109,13 @@ sys.exit(int(os.environ['BUILD_EXIT']))
                          ['-only-testing:' + suite for suite in suites])
         self.assertEqual(spawns, ['spawn'])
         self.assertIn('id=leased-device', args)
+
+    def test_connection_walk_also_has_the_accessibility_activation_bridge(self):
+        result, args, spawns = self.run_suites(['unipadUITests/VirtualMidiConnectionStatusUITests'])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(args.count('-destination'), 1)
+        self.assertIn('id=leased-device', args)
+        self.assertEqual(spawns, ['spawn'])
 
     def test_combined_suite_failure_stays_failed(self):
         result, _, spawns = self.run_suites(['unipadTests/First', 'unipadUITests/Second'], 65)

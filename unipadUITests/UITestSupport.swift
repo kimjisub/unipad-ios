@@ -5,6 +5,7 @@
 
 import CryptoKit
 import XCTest
+import Vision
 
 enum UITestSupport {
 
@@ -928,6 +929,41 @@ enum UITestSupport {
                     CGVector(dx: frame.midX + size.width / 2 - 6, dy: frame.midY + size.height / 2 - 6)))
             sleep(2)
         }
+    }
+
+    /// Accessibility retains the full label even when drawing an ellipsis, so inspect the pixels too.
+    @MainActor static func assertDrawnEnglishText(_ expected: String, in app: XCUIApplication,
+                                                  name: String, to testCase: XCTestCase,
+                                                  file: StaticString = #filePath, line: UInt = #line) throws {
+        try assertDrawnText(expected, in: app, languages: ["en-US"], name: name,
+                            to: testCase, file: file, line: line)
+    }
+
+    @MainActor static func assertDrawnText(_ expected: String, in app: XCUIApplication,
+                                           languages: [String], name: String, to testCase: XCTestCase,
+                                           file: StaticString = #filePath, line: UInt = #line) throws {
+        // Read the same encoded screen pixels as the attachments. Extracting cgImage
+        // discards UIImage's display orientation on a rotated or resized iPad window.
+        let screenshot = XCUIScreen.main.screenshot()
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = languages
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(data: screenshot.pngRepresentation, options: [:]).perform([request])
+        let texts = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+        attachText(texts.joined(separator: "\n"), name: name, to: testCase)
+        func normalized(_ text: String) -> String {
+            text.lowercased().filter { $0.isLetter || $0.isNumber }
+        }
+        XCTAssertTrue(texts.contains { normalized($0).contains(normalized(expected)) },
+                      "the whole text must be drawn: \(expected); read \(texts)", file: file, line: line)
+    }
+
+    static func attachText(_ text: String, name: String, to testCase: XCTestCase) {
+        let attachment = XCTAttachment(string: text)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        testCase.add(attachment)
     }
 
     static func attachScreenshot(_ name: String, to testCase: XCTestCase) {

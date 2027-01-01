@@ -10,19 +10,23 @@ struct MidiSelectView: View {
     @Environment(\.closeScreen) private var closeScreen
     @ObservedObject private var midiManager = MidiManager.shared
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.midiBannerBottom) private var midiBannerBottom
-    /// The lowest banner bottom seen while the help is open. The help keeps clear of it until it
-    /// closes, so a banner going away never moves the Close button from under a finger.
-    @State private var helpBannerBottom: CGFloat = 0
+    @Environment(\.openURL) private var openURL
     @State private var selection = MidiSelectState()
-    @AccessibilityFocusState private var helpButtonFocused: Bool
-    /// Advanced when the quiet period after a connection ends, so the status can say so.
-    @State private var now = Date()
+    @State private var reconnecting = false
+    @State private var highlightingModels = false
+    @State private var modelSelectionRequest = 0
+    @State private var linkFailed = false
+    @State private var padPulse = 0
+    @State private var showingPadPulse = false
+    @State private var pendingModelFocusRequest: Int?
+    @ScaledMetric(relativeTo: .subheadline) private var statusFontSize: CGFloat = 15
 
     private var selectedIndex: Int { selection.selectedIndex }
     private var remainingSeconds: Int? { selection.remainingSeconds }
-    private var status: MidiConnectionStatus { MidiConnectionStatus(midiManager.connectionReport, now: now) }
+    private var status: MidiConnectionStatus { MidiConnectionStatus(midiManager.connectionReport, now: Date()) }
     @State private var midiListener = MidiSelectListener()
+
+    private static let modelListID = "midi.models.list"
 
     private let midiDevices: [MidiDevice] = [
         MidiDevice(id: 0, name: String(localized: "midi_lp_s"), icon: .asset("midi_lp_s"), makeDriver: { LaunchpadSDriver() }),
@@ -42,40 +46,14 @@ struct MidiSelectView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                HStack(spacing: 0) {
-                    leftPanel
-                        .frame(width: geometry.size.width * 0.35)
-                    deviceGrid
-                        .frame(width: geometry.size.width * 0.65)
-                }
-                .disabled(selection.isHelpPresented)
-                .accessibilityHidden(selection.isHelpPresented)
-
-                if selection.isHelpPresented {
-                    Color.black.opacity(0.55)
-                        .ignoresSafeArea()
-                    MidiConnectionHelpView(
-                        status: status,
-                        modelName: midiDevices.first(where: { $0.id == selectedIndex })?.name ?? "",
-                        modelSource: status.isConnected ? selection.modelSource : nil,
-                        firstQuestion: status.firstHelpQuestion(customFirmware: midiManager.connectionReport.customFirmware)
-                    ) {
-                        selection.isHelpPresented = false
-                        // Restore focus after the selection controls are visible
-                        // in the accessibility tree again.
-                        DispatchQueue.main.async {
-                            helpButtonFocused = true
-                        }
-                    }
-                    // The connect/disconnect banner is drawn over every screen; keep the
-                    // help's header (and its Close button) below it.
-                    .padding(.top, max(0, helpBannerBottom - geometry.frame(in: .global).minY))
-                    .animation(.easeInOut(duration: 0.2), value: helpBannerBottom)
-#if DEBUG || UNIPAD_RELEASE_TESTS
-                    .onAppear { ReleaseTestSupport.soundLoadGate?.connectionHelpAppeared() }
-#endif
-                }
+            let leftFraction: CGFloat = dynamicTypeSize > .large ? 0.45 : 0.35
+            // Keep room for a readable status while leaving one 100pt card and its padding.
+            let leftWidth = max(geometry.size.width * leftFraction, min(240, geometry.size.width - 132))
+            HStack(spacing: 0) {
+                leftPanel
+                    .frame(width: leftWidth)
+                deviceGrid
+                    .frame(width: geometry.size.width - leftWidth)
             }
         }
         .background(AppColors.background1)
@@ -90,26 +68,38 @@ struct MidiSelectView: View {
             }
             bindMidiListener()
             startAutorunTimer()
-        }
-        .onChange(of: selection.isHelpPresented) { _, presented in
-            helpBannerBottom = presented ? midiBannerBottom : 0
-        }
-        .onChange(of: midiBannerBottom) { _, bottom in
-            if selection.isHelpPresented { helpBannerBottom = max(helpBannerBottom, bottom) }
+#if DEBUG || UNIPAD_RELEASE_TESTS
+            ReleaseTestSupport.soundLoadGate?.connectionScreenAppeared()
+#endif
         }
         .onChange(of: status) { _, newStatus in
             selection.statusChanged(to: newStatus)
+            if !newStatus.isConnected { showingPadPulse = false }
             if let announcement = newStatus.announcement {
                 AccessibilityNotification.Announcement(announcement).post()
             }
         }
-        .task(id: midiManager.connectionReport) {
-            now = Date()
-            guard case .waiting(_, longWait: false) = status,
-                  let connectedAt = midiManager.connectionReport.connectedAt else { return }
-            let remaining = MidiConnectionStatus.quietPeriod - now.timeIntervalSince(connectedAt)
-            try? await Task.sleep(for: .seconds(max(remaining, 0)))
-            if !Task.isCancelled { now = Date() }
+        .onReceive(midiManager.padPresses) {
+            showingPadPulse = true
+            padPulse += 1
+        }
+        .task(id: padPulse) {
+            guard padPulse > 0 else { return }
+            do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            showingPadPulse = false
+        }
+        .task(id: reconnecting) {
+            guard reconnecting else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            reconnecting = false
+        }
+        .task(id: modelSelectionRequest) {
+            guard modelSelectionRequest > 0 else { return }
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            highlightingModels = false
+        }
+        .alert(MidiHelpText.text("midi_help_link_failed"), isPresented: $linkFailed) {
+            Button(String(localized: "settings_ok"), role: .cancel) {}
         }
         .onDisappear {
             cancelAutorun()
@@ -122,37 +112,14 @@ struct MidiSelectView: View {
     // MARK: - Left Panel
 
     private var leftPanel: some View {
-        // The scroll view is its own VoiceOver group, so the status and the help button sit outside
-        // it to be read before the model. At the largest text size the app draws, both scroll with the
-        // model instead, in the same order, so a long status is never cut off on a short landscape screen.
-        let statusScrolls = dynamicTypeSize >= TextSizeCap.largest
-        return VStack(spacing: 0) {
-            if !statusScrolls {
-                statusBox
-                    .accessibilitySortPriority(3)
-            }
-            ScrollView {
-                VStack(spacing: 0) {
-                    if statusScrolls {
-                        statusBox
-                        helpButton
-                            .padding(.horizontal, 16)
-                            .padding(.top, 8)
-                    }
-                    devicePreview
-                }
-            }
-            .frame(maxHeight: .infinity)
-            .accessibilitySortPriority(1)
-            .accessibilityIdentifier("midi.selection.column")
+        VStack(spacing: 0) {
+            statusBox
+                .accessibilitySortPriority(3)
+            devicePreview
+                .frame(maxHeight: .infinity)
+                .accessibilitySortPriority(1)
 
             VStack(spacing: 8) {
-                if !statusScrolls {
-                    helpButton
-                        // Read right after the status it explains, before the model shown above it.
-                        .accessibilitySortPriority(2)
-                }
-
                 Button {
                     cancelAutorun()
                     applySelection()
@@ -180,62 +147,102 @@ struct MidiSelectView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var helpButton: some View {
-        Button {
-            helpButtonFocused = false
-            selection.openHelp()
-        } label: {
-            Text(MidiHelpText.text("midi_help_title"))
-                .font(.body.weight(.semibold))
-                .foregroundStyle(AppColors.orange)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .accessibilityIdentifier("midi.help.open")
-        .accessibilityFocused($helpButtonFocused)
-    }
-
     private var statusBox: some View {
         let status = self.status
-        let dotColor: Color = switch status.tone {
-        case .problem: AppColors.red
+        let iconColor: Color = switch status.tone {
+        case .disconnected: AppColors.textSecondary
         case .attention: AppColors.orange
-        case .neutral: AppColors.textSecondary
-        case .received: AppColors.green
+        case .neutral: showingPadPulse ? AppColors.green : AppColors.white
         }
-        let tags = status.tags(customFirmware: midiManager.connectionReport.customFirmware)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(status.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(status.tone == .problem ? AppColors.red : AppColors.white)
-                MidiStatusStepLine(text: status.nextStep, received: status.tone == .received)
-                    .font(.footnote)
-                ForEach(tags, id: \.self) { tag in
-                    Text(tag)
-                        .font(.caption)
-                        .foregroundStyle(AppColors.orange)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .overlay(Capsule().stroke(AppColors.orange, lineWidth: 1))
+        return VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        MidiStatusIcon(status: status, color: iconColor)
+                        statusTitle(status).fixedSize()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    webGuideButton
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        MidiStatusIcon(status: status, color: iconColor)
+                        Spacer(minLength: 0)
+                        webGuideButton
+                    }
+                    statusTitle(status)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if let action = status.action, let title = status.actionTitle {
+                Button {
+                    cancelAutorun()
+                    switch action {
+                    case .reconnect:
+                        reconnecting = true
+                        midiManager.reconnect()
+                    case .chooseModel:
+                        highlightingModels = true
+                        modelSelectionRequest += 1
+                        pendingModelFocusRequest = modelSelectionRequest
+                    }
+                } label: {
+                    ZStack {
+                        Text(title).opacity(reconnecting ? 0 : 1)
+                        if reconnecting { ProgressView().tint(.white) }
+                    }
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(AppColors.white)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(AppColors.divider)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .disabled(reconnecting)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("midi.status.action")
+            }
         }
         .padding(12)
         .background(AppColors.darkSurface)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 16)
         .padding(.top, 12)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("midi.status")
+    }
+
+    private func statusTitle(_ status: MidiConnectionStatus) -> some View {
+        Text(status.title)
+            .font(.system(size: statusFontSize, weight: .medium))
+            .foregroundStyle(AppColors.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityLabel(status.accessibilityLabel)
+            .accessibilityIdentifier("midi.status")
+    }
+
+    private var webGuideButton: some View {
+        Button(action: openWebGuide) {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 18))
+                .foregroundStyle(AppColors.textPrimary)
+                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(MidiHelpText.text("midi_help_web"))
+        .accessibilityIdentifier("midi.webGuide")
+    }
+
+    private func openWebGuide() {
+        selection.openWebGuide()
+        var opener = openURL
+#if DEBUG || UNIPAD_RELEASE_TESTS
+        if UserDefaults.standard.bool(forKey: "UniPadFirebaseLocalOnly"),
+           ProcessInfo.processInfo.arguments.contains("-UniPadHelpRejectExternalURL") {
+            opener = OpenURLAction { _ in .discarded }
+        }
+#endif
+        opener(ExternalWebLink.url(MidiHelpLinks.guide)) { accepted in
+            if !accepted { linkFailed = true }
+        }
     }
 
     private var devicePreview: some View {
@@ -249,14 +256,15 @@ struct MidiSelectView: View {
                             Image(name)
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
-                                .frame(height: 120)
+                                .frame(maxHeight: 120)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                                 .accessibilityHidden(true)
                         case .system(let systemName):
                             Image(systemName: systemName)
-                                .font(.system(size: 80))
+                                .resizable()
+                                .scaledToFit()
                                 .foregroundStyle(AppColors.blue)
-                                .frame(height: 120)
+                                .frame(maxHeight: 120)
                                 .accessibilityHidden(true)
                         }
                     }
@@ -267,54 +275,56 @@ struct MidiSelectView: View {
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
                         .accessibilityIdentifier("midi.model.name")
 
-                    if status.isConnected, let source = selection.modelSource {
-                        Text(source.text)
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                            .overlay(Capsule().stroke(AppColors.divider, lineWidth: 1))
-                            .accessibilityIdentifier("midi.model.source")
-                    }
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 16)
             .animation(.easeInOut(duration: 0.3), value: selectedIndex)
 
-            Spacer().frame(height: 16)
-
-            Rectangle()
-                .fill(AppColors.divider)
-                .frame(height: 1)
-                .padding(.horizontal, 20)
         }
     }
 
     // MARK: - Device Grid
 
     private var deviceGrid: some View {
-        ScrollView {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 100, maximum: 160), spacing: 12)],
-                spacing: 12
-            ) {
-                ForEach(midiDevices) { device in
-                    DeviceCardView(
-                        device: device,
-                        isSelected: device.id == selectedIndex
-                    ) {
-                        selection.selectModel(device.id)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 100, maximum: 160), spacing: 12)],
+                    spacing: 12
+                ) {
+                    ForEach(midiDevices) { device in
+                        DeviceCardView(
+                            device: device,
+                            isSelected: device.id == selectedIndex,
+                            focusRequest: device.id == midiDevices.first?.id ? pendingModelFocusRequest : nil,
+                            onFocus: { pendingModelFocusRequest = nil }
+                        ) {
+                            selection.selectModel(device.id)
+                            highlightingModels = false
+                            pendingModelFocusRequest = nil
+                        }
                     }
                 }
+                .padding(16)
+                .id(Self.modelListID)
             }
-            .padding(16)
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(highlightingModels ? AppColors.orange : .clear, lineWidth: 2)
+                    .padding(8)
+                    .allowsHitTesting(false)
+            }
+            .accessibilityIdentifier("midi.models")
+            .onChange(of: modelSelectionRequest) { _, _ in
+                // The whole list, so the outline keeps the space around the first row.
+                proxy.scrollTo(Self.modelListID, anchor: .top)
+            }
         }
-        .accessibilityIdentifier("midi.models")
     }
 
     // MARK: - Actions & Autorun Timer
@@ -373,6 +383,34 @@ struct MidiSelectView: View {
     }
 }
 
+// MARK: - Status Icon
+
+/// The cable of the status box. States that need one tap carry an exclamation badge, so colour is not the only sign.
+struct MidiStatusIcon: View {
+    let status: MidiConnectionStatus
+    let color: Color
+
+    var body: some View {
+        Image(systemName: status.symbol)
+            .font(.system(size: 24))
+            .foregroundStyle(color)
+            .frame(width: 20)
+            .overlay {
+                if status.tone == .attention {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .resizable()
+                        .frame(width: 13, height: 13)
+                        .foregroundStyle(AppColors.darkSurface, AppColors.orange)
+                        // The ring separates the badge from the cable behind it.
+                        .padding(2)
+                        .background(AppColors.darkSurface, in: Circle())
+                        .offset(x: 5, y: 9)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Data
 
 struct MidiDevice: Identifiable {
@@ -401,7 +439,10 @@ private final class MidiSelectListener: MidiManagerListener {
 private struct DeviceCardView: View {
     let device: MidiDevice
     let isSelected: Bool
+    let focusRequest: Int?
+    let onFocus: () -> Void
     let action: () -> Void
+    @AccessibilityFocusState private var isFocused: Bool
 
     var body: some View {
         Button(action: action) {
@@ -437,6 +478,22 @@ private struct DeviceCardView: View {
                     .stroke(isSelected ? AppColors.blue : .clear, lineWidth: 2)
             )
             .animation(.easeInOut(duration: 0.3), value: isSelected)
+        }
+        .accessibilityFocused($isFocused)
+        .task(id: focusRequest) {
+            guard focusRequest != nil else { return }
+            // The lazy card owns the focus request once its actual button has appeared.
+            // VoiceOver keeps focus on the button it just activated until that activation
+            // settles, which undoes an immediate move, so hand focus over after it and
+            // repeat briefly until VoiceOver reports the card as focused.
+            if UIAccessibility.isVoiceOverRunning {
+                for _ in 0..<5 where !isFocused {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard !Task.isCancelled else { return }
+                    isFocused = true
+                }
+            }
+            onFocus()
         }
     }
 }

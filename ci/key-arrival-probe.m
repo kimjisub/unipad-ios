@@ -85,7 +85,8 @@ static void activateNavigation(void) {
     }
     NSString *identifier = request[@"identifier"], *label = request[@"label"];
     BOOL allowed = [identifier isEqualToString:@"gearshape"]
-        || [identifier isEqualToString:@"midi.help.open"]
+        || ([identifier isEqualToString:@"midi.status.action"]
+            && ([label isEqualToString:@"Choose model"] || [label isEqualToString:@"기종 고르기"]))
         || (identifier.length == 0 && ([label isEqualToString:@"Reconnect Launchpad"]
             || [label isEqualToString:@"런치패드 다시 연결하기"]));
     if (!allowed || !UIAccessibilityIsVoiceOverRunning()) {

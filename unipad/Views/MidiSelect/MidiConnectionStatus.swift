@@ -1,6 +1,6 @@
 import Foundation
 
-/// One of the approved states of the device screen's status box.
+/// The connection states shown in the device screen's status box.
 nonisolated enum MidiConnectionStatus: Equatable {
     case noDevice
     case openFailed(device: String)
@@ -31,16 +31,32 @@ nonisolated enum MidiConnectionStatus: Equatable {
         }
     }
 
-    enum Tone { case problem, attention, neutral, received }
+    enum Tone { case disconnected, attention, neutral }
 
     var tone: Tone {
         switch self {
-        case .noDevice, .openFailed: .problem
-        case .unknownModel: .attention
-        case .waiting, .disconnected: .neutral
-        case .padReceived: .received
+        case .noDevice, .disconnected: .disconnected
+        case .openFailed, .unknownModel: .attention
+        case .waiting, .padReceived: .neutral
         }
     }
+
+    enum Action { case reconnect, chooseModel }
+
+    var action: Action? {
+        switch self {
+        case .noDevice, .openFailed, .disconnected: .reconnect
+        case .unknownModel: .chooseModel
+        case .waiting, .padReceived: nil
+        }
+    }
+
+    var actionTitle: String? {
+        action.map { MidiHelpText.text($0 == .reconnect ? "midi_help_reconnect" : "midi_help_choose_model") }
+    }
+
+    var symbol: String { isConnected || action == .chooseModel || tone == .attention
+        ? "cable.connector" : "cable.connector.slash" }
 
     var isConnected: Bool {
         switch self {
@@ -60,106 +76,39 @@ nonisolated enum MidiConnectionStatus: Equatable {
     }
 
     var title: String {
+        let key: String = switch self {
+        case .noDevice: "none"
+        case .openFailed: "openfail"
+        case .unknownModel: "unknown"
+        case .waiting: "connected"
+        case .padReceived: "input"
+        case .disconnected: "disc"
+        }
+        return MidiHelpText.text("midi_help_status_" + key + "_title")
+    }
+
+    /// Device names remain available to screen readers without taking space from the status.
+    var accessibilityLabel: String {
         switch self {
-        case .noDevice: MidiHelpText.text("midi_help_status_none_title")
-        case .openFailed: MidiHelpText.text("midi_help_status_openfail_title")
-        case .disconnected: MidiHelpText.text("midi_help_status_disc_title")
-        case .unknownModel(let device), .waiting(let device, _), .padReceived(let device):
-            String(format: MidiHelpText.text("midi_help_status_connected_title"), device)
+        case .openFailed(let device), .unknownModel(let device), .waiting(let device, _), .padReceived(let device):
+            device.isEmpty ? title : title + ", " + device
+        case .noDevice, .disconnected: title
         }
     }
 
-    var nextStep: String {
-        switch self {
-        case .noDevice: MidiHelpText.text("midi_help_status_none_next")
-        case .openFailed(let device): String(format: MidiHelpText.text("midi_help_status_openfail_next"), device)
-        case .unknownModel: MidiHelpText.text("midi_help_status_unknown_next")
-        case .waiting(_, let longWait):
-            MidiHelpText.text(longWait ? "midi_help_status_wait_long_next" : "midi_help_status_wait_next")
-        case .padReceived: MidiHelpText.text("midi_help_status_input_next")
-        case .disconnected: MidiHelpText.text("midi_help_status_disc_next")
-        }
-    }
-
-    /// The pad-signal line the help repeats under its status, so its "press any pad" step can be
-    /// followed while the help covers the status box. Nil for states without a pad signal to watch.
-    var padSignal: String? {
-        switch self {
-        case .waiting, .padReceived: nextStep
-        case .noDevice, .openFailed, .unknownModel, .disconnected: nil
-        }
-    }
-
-    /// Marks under the status: an unknown model, and firmware recognised on the connected device.
-    /// A model chosen by hand never adds a firmware mark.
-    func tags(customFirmware: MidiConnectionReport.CustomFirmware?) -> [String] {
-        var tags: [String] = []
-        if case .unknownModel = self { tags.append(MidiHelpText.text("midi_help_tag_model_unknown")) }
-        if isConnected, let customFirmware {
-            tags.append(String(format: MidiHelpText.text("midi_help_tag_custom_firmware"), customFirmware.name))
-        }
-        return tags
-    }
-
-    /// Spoken once when the box changes to it; other changes stay quiet.
     var announcement: String? {
         switch self {
-        case .padReceived: nextStep
-        case .disconnected: title
+        case .padReceived, .disconnected: accessibilityLabel
         default: nil
         }
     }
-
-    /// The help question shown open first for this status.
-    func firstHelpQuestion(customFirmware: MidiConnectionReport.CustomFirmware?) -> MidiHelpQuestion {
-        if isConnected, customFirmware != nil { return .customFirmware }
-        switch self {
-        case .noDevice, .openFailed, .disconnected: return .notFound
-        case .unknownModel, .waiting: return .noResponse
-        case .padReceived: return .noLights
-        }
-    }
 }
 
-/// Where the selected model came from. None while no device is connected.
+/// Retained for automatic confirmation and model application, without displaying provenance.
 nonisolated enum MidiModelSource: Equatable {
     case automatic, manual
-
-    var text: String {
-        MidiHelpText.text(self == .automatic ? "midi_help_source_auto" : "midi_help_source_manual")
-    }
 }
 
-/// The help's questions, in the fixed order they are listed.
-nonisolated enum MidiHelpQuestion: Int, CaseIterable, Identifiable {
-    case notFound = 1, noResponse, noLights, wrongPad, chains, customFirmware, appCloses
-
-    struct Line: Equatable {
-        let key: String
-        /// Continues the numbered step above it.
-        var continuation = false
-    }
-
-    var id: Int { rawValue }
-    var titleKey: String { "midi_help_q\(rawValue)_title" }
-
-    var lines: [Line] {
-        let numbered = { (count: Int) in (1...count).map { Line(key: "midi_help_q\(rawValue)_\($0)") } }
-        switch self {
-        case .notFound, .noLights, .wrongPad, .customFirmware: return numbered(3)
-        case .noResponse:
-            return [Line(key: "midi_help_q2_1"), Line(key: "midi_help_q2_2"),
-                    Line(key: "midi_help_q2_2_ios", continuation: true), Line(key: "midi_help_q2_3")]
-        case .chains: return [Line(key: "midi_help_q5_intro")] + numbered(3)
-        case .appCloses: return numbered(1)
-        }
-    }
-}
-
-/// The help's web pages. Set `isEnabled` to false to ship without both links while the pages are not public;
-/// the addresses themselves stay as approved.
 nonisolated enum MidiHelpLinks {
-    static let isEnabled = true
     static let guide = URL(string: "https://unipad.io/docs/guide#launchpad")!
-    static let customFirmware = URL(string: "https://unipad.io/docs/guide#custom-firmware")!
 }

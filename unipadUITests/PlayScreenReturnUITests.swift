@@ -150,7 +150,7 @@ final class PlayScreenReturnUITests: XCTestCase {
         record("sound-progress-visible")
         let loadState = app.otherElements["test.soundLoadState"]
         let holding = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "holding"), object: loadState)
-        XCTAssertEqual(XCTWaiter.wait(for: [holding], timeout: 5), .completed, "the loader must wait for connection help")
+        XCTAssertEqual(XCTWaiter.wait(for: [holding], timeout: 5), .completed, "the loader must wait for the connection screen")
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "soundPreparationFailure").firstMatch.exists,
                        "failure arrived before the screen was covered")
         UITestSupport.attachScreenshot("failure-00-loading-held", to: self)
@@ -160,11 +160,7 @@ final class PlayScreenReturnUITests: XCTestCase {
         open.tap()
         let ok = app.buttons["midi.confirm"]
         XCTAssertTrue(ok.waitForExistence(timeout: 10), "the device screen did not open")
-        // Reading the connection help stops the device screen from confirming itself after 5 s.
-        app.buttons["midi.help.open"].tap()
-        let closeHelp = app.buttons["midi.help.close"]
-        XCTAssertTrue(closeHelp.waitForExistence(timeout: 5), "the connection help did not open")
-        record("connection-help-visible")
+        record("connection-screen-visible")
         // Observe the actual failure applied to the covered play screen before returning. A delay
         // cannot establish this, and an already-failed pack never reaches the required held state.
         let failedUnderCover = XCTNSPredicateExpectation(
@@ -176,11 +172,6 @@ final class PlayScreenReturnUITests: XCTestCase {
         timeline.name = "sound-load-order"
         timeline.lifetime = .keepAlways
         add(timeline)
-        closeHelp.tap()
-        let helpClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: closeHelp)
-        XCTAssertEqual(XCTWaiter.wait(for: [helpClosed], timeout: 5), .completed, "the connection help did not close")
-        UITestSupport.attachScreenshot("failure-01-device-screen", to: self)
-
         // The real failure has completed; it must leave the device screen in place.
         XCTAssertTrue(ok.exists, "the failed load closed the device screen instead of the play screen")
         UITestSupport.attachScreenshot("failure-02-after-the-load", to: self)

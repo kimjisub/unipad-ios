@@ -79,11 +79,20 @@ grep -q '^ready:' $results/virtual-midi-device.log || { cat $results/virtual-mid
 
 cd ${0:A:h:h}
 set +e
-TEST_RUNNER_UNIPAD_VIRTUAL_MIDI_DIR=$device xcodebuild test-without-building \
+# VoiceOver activation uses the same accessibility probe as the other screen-reader suite.
+runner=(xcodebuild)
+device_options=(-destination "id=$udid" -derivedDataPath $derived -parallel-testing-enabled NO
+                -collect-test-diagnostics never)
+for suite in $selection; do
+  if [[ $suite == *VirtualMidiConnectionStatusUITests* ]]; then
+    runner=(ci/host-keys.sh $udid $derived)
+    device_options=()
+    break
+  fi
+done
+TEST_RUNNER_UNIPAD_VIRTUAL_MIDI_DIR=$device "${runner[@]}" test-without-building \
   -project unipad.xcodeproj -scheme unipad -configuration Debug \
-  -destination "id=$udid" -derivedDataPath $derived -parallel-testing-enabled NO \
-  -collect-test-diagnostics never \
-  "${selection[@]}" \
+  "${device_options[@]}" "${selection[@]}" \
   -resultBundlePath $results/MidiInput.xcresult > $results/midi-input-tests.log 2>&1
 code=$?
 set -e

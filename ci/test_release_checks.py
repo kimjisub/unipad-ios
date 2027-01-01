@@ -81,6 +81,7 @@ class ResultTests(unittest.TestCase):
         required = required_midi_tests()
         status = [name for name in required if name.startswith("VirtualMidiConnectionStatusUITests/")]
         self.assertEqual(len(status), 9)
+        self.assertIn("VirtualMidiConnectionStatusUITests/testStatusNamesStayWholeInBothLanguagesAndTextSizes", status)
         self.assertEqual(set(status), set(midi_suite_tests("unipadUITests/VirtualMidiConnectionStatusUITests")))
         for missing in [status, *[[name] for name in status]]:
             with self.subTest(missing=missing):
@@ -140,7 +141,7 @@ class ResultTests(unittest.TestCase):
         examples = {
             "unipadUITests/PlayChainLayoutTests": "PlayChainLayoutTests/testTallPackLogoInNormalMode",
             "unipadUITests/AppStoreUpdateUITests": "AppStoreUpdateUITests/testNewVersionKeepsExistingPromptAndPackPlayback",
-            "unipadTests/MidiConnectionHelpTests": "MidiConnectionHelpTests/readingHelpKeepsSelectionPreferencesAndDriver",
+            "unipadTests/MidiConnectionHelpTests": "MidiConnectionHelpTests/openingWebGuideKeepsSelectionPreferencesAndDriver",
         }
         for selection, expected in examples.items():
             with self.subTest(selection=selection):
@@ -231,6 +232,7 @@ class ResultTests(unittest.TestCase):
         self.assertIn("PlayInputEdgeUITests/testPointerClicksDragsAndChangesChain()", required)
         self.assertIn("PlayPadLayoutTests/testPadsAreCentredAndReachable()", required)
         self.assertIn("MainPanelNarrowWindowTests/testTileValuesKeepTheirRoomInTheNarrowestWindow()", required)
+        self.assertIn("MidiConnectionHelpTests/testStatusAndControlsStayWholeInANarrowAndShortIPadWindow()", required)
 
 
 class ReleaseRunnerTests(unittest.TestCase):

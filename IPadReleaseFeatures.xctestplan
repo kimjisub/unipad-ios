@@ -63,6 +63,12 @@
             "name": "MainPanelNarrowWindowTests"
           },
           {
+            "name": "MidiConnectionHelpTests",
+            "xctestMethods": [
+              "testStatusAndControlsStayWholeInANarrowAndShortIPadWindow()"
+            ]
+          },
+          {
             "name": "MultiTouchPlayUITests"
           },
           {

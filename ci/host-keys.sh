@@ -2,14 +2,15 @@
 # Runs UI tests that need a real hardware key press on an iOS simulator.
 #
 # XCTest's typeKey never delivers Escape or VoiceOver's keyboard commands to
-# an app on the iOS simulator, so tests such as MidiHelpHardwareKeyTests write
-# a request file into HOST_KEYS_DIR; this script performs it through the
-# simulator's HID input with AXe and answers with a done file. A request holds
-# `axe batch` steps, one per line (e.g. "key 41" presses Escape).
+# an app on the iOS simulator, so a test can write a request file into
+# HOST_KEYS_DIR; this script performs it through the simulator's HID input with
+# AXe and answers with a done file. A request holds `axe batch` steps, one per
+# line (e.g. "key 41" presses Escape).
 #
 # AXe reporting a press as performed does not prove the app received it, so
 # the script also builds ci/key-arrival-probe.m into HOST_KEYS_DIR; tests load
-# it into the app to see which presses actually arrived.
+# it into the app to see which presses actually arrived. VoiceOver tests such as
+# MidiHelpHardwareKeyTests use the same probe to activate the named controls.
 #
 #   ci/host-keys.sh <simulator-udid> <derived-data> <xcodebuild test args...>
 #   e.g. ci/host-keys.sh "$UDID" "$DD" test-without-building -scheme unipad \
