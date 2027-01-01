@@ -131,9 +131,12 @@ private struct HeaderIcon: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Self.image(icon) }
-            .buttonStyle(.plain)
-            .accessibilityLabel(label)
+        Button(action: action) {
+            // A check mark symbol is "selected" by itself; only the button's own state may say so.
+            Self.image(icon).accessibilityRemoveTraits(.isSelected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     static func image(_ icon: String) -> some View {

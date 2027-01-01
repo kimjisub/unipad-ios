@@ -260,6 +260,8 @@ struct MainPackPanel: View {
             Button(action: onChoosePacks) {
                 Label(String(localized: "folder_choose"), systemImage: "checkmark.square")
             }
+            // The symbol is "selected" by itself. Hiding it instead takes the whole item out of the menu.
+            .accessibilityRemoveTraits(.isSelected)
             .accessibilityIdentifier("main.pack.choose")
             if let onWebsite {
                 Button(action: onWebsite) {
